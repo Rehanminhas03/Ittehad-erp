@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Button, Dialog, Field, Input } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
@@ -145,6 +146,11 @@ export function PpfSlotDetail({ day, onClose, onAddExtra }: { day: PpfSlotDay | 
               </>
             )}
           </dl>
+          {day.ppfFormId && (
+            <Link to={`/sales/ppf-forms/${day.ppfFormId}`} className="mt-3 inline-block text-sm font-medium text-brand-700 hover:underline">
+              Open the voucher: all details and pictures →
+            </Link>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             {!day.blocked && !day.finishedOn && !day.receivedOn && (
               <Button onClick={() => run(() => receive({ id }).unwrap(), 'Car marked as received', true)}>Mark car received</Button>

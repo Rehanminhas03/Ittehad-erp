@@ -1635,6 +1635,15 @@ model PpfForm {
   receivedOn        DateTime?  @map("received_on") @db.Date
   finishedOn        DateTime?  @map("finished_on") @db.Date
   installationDate  DateTime?  @map("installation_date") @db.Date
+  /// Which salesperson gave the car (typed; the voucher may be made by the PPF team).
+  salespersonName   String?    @map("salesperson_name")
+  /// When the customer will hand the car over, and any details about it (information only).
+  handoverOn        DateTime?  @map("handover_on") @db.Date
+  handoverNote      String?    @map("handover_note")
+  /// The salesperson received the car from the customer; the PPF team's own mark is receivedOn.
+  salesReceivedAt   DateTime?  @map("sales_received_at") @db.Timestamptz(6)
+  salesReceivedById BigInt?    @map("sales_received_by_id")
+  bayReceivedById   BigInt?    @map("bay_received_by_id")
   notes             String?
   extraFields       Json       @default("{}") @map("extra_fields")
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -2335,4 +2344,19 @@ model ReminderCall {
   @@index([scheduleId], map: "reminder_call_schedule_id_index")
   @@map("reminder_call")
   @@schema("service")
+}
+
+/// A picture of a car on a PPF voucher (the file is in UPLOAD_DIR, not here).
+model PpfPhoto {
+  id           BigInt   @id @default(autoincrement())
+  dealershipId BigInt   @map("dealership_id")
+  ppfFormId    BigInt   @map("ppf_form_id")
+  side         String
+  fileName     String   @map("file_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt?  @map("created_by_id")
+
+  @@index([ppfFormId], map: "ppf_photo_ppf_form_id_index")
+  @@map("ppf_photo")
+  @@schema("sales")
 }

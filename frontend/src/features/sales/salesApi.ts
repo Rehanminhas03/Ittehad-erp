@@ -23,6 +23,8 @@ export const salesApi = enhancedApi
       // A voucher books its bay day.
       createLeadPpfForm: { invalidatesTags: ['PPF form', 'SalesTeam', 'PpfSlot'] },
       createStandalonePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam', 'PpfSlot'] },
+      markPpfHandoverReceived: { invalidatesTags: ['PPF form'] },
+      markPpfBayReceived: { invalidatesTags: ['PPF form', 'PpfSlot'] },
       updateQuotation: { invalidatesTags: ['Quotation', 'SalesTeam'] },
       updatePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam'] },
       // A new format changes how every quotation prints.

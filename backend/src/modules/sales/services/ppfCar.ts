@@ -1,0 +1,153 @@
+/**
+ * The car on a PPF voucher: when the customer hands it over, the salesperson's and the PPF team's "received" marks, and
+ * its pictures (a record only: they are never printed). The pictures are files in UPLOAD_DIR; the database keeps who
+ * added each one and when.
+ */
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { env } from '../../../config/env';
+import type { EntityCtx, Row } from '../../../entity/types';
+import { conflict, forbidden, notFound, validationError } from '../../../lib/errors';
+import { pakistanToday } from '../../../lib/dates';
+import type { z } from '../../../lib/zod';
+import { ppfForms } from '../entities';
+import { SalesPerm as P } from '../permissions';
+import type { PpfPhotoBody } from '../schemas';
+import { receivePpfSlot } from './ppfSlots';
+
+/** Pictures per voucher for each side (the salesperson's, the PPF team's). */
+export const PPF_PHOTOS_PER_SIDE = 25;
+type Side = 'sales' | 'ppf';
+
+const root = () => path.resolve(env.UPLOAD_DIR);
+const fileOf = (formId: number, name: string) => path.join(root(), 'ppf', String(formId), name);
+const thumbName = (name: string) => name.replace(/\.jpg$/, '.thumb.jpg');
+const PREFIX = 'data:image/jpeg;base64,';
+
+function jpeg(value: string, field: string) {
+  const bytes = value.startsWith(PREFIX) ? Buffer.from(value.slice(PREFIX.length), 'base64') : null;
+  if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    throw validationError([{ in: 'body', path: field, message: 'The picture could not be read: add a photo (JPG or PNG)' }]);
+  }
+  return bytes;
+}
+async function dataUrl(file: string) {
+  try {
+    return PREFIX + (await readFile(file)).toString('base64');
+  } catch {
+    return null; // the file is not on this server (e.g. the storage folder was not kept)
+  }
+}
+
+/** The voucher the caller may see, and which side of it they are: the PPF team, or the salesperson's side. */
+async function open(ctx: EntityCtx, formId: number) {
+  const form = await ppfForms.findVisible(ctx, formId);
+  const dealershipId = form.dealershipId as number;
+  const holds = (code: string) => ctx.access.grantsFor(code).some((g) => g.dealershipId === null || g.dealershipId === dealershipId);
+  const team = holds(P.ppfSlots);
+  const sales = !team && ((Number(form.ownerId) === ctx.access.userId && holds(P.ppfUpdateOwn)) || holds(P.ppfUpdate));
+  return { form, dealershipId, team, sales };
+}
+const audit = (ctx: EntityCtx, form: Row, action: string, changes: Record<string, unknown>) =>
+  ctx.audit({ entityType: 'sales.ppf_form', entityId: form.id, action, dealershipId: form.dealershipId as number, branchId: null, changes });
+
+export async function getPpfCar(ctx: EntityCtx, formId: number) {
+  const { team, sales } = await open(ctx, formId);
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({
+    where: { id: formId },
+    select: { handoverOn: true, handoverNote: true, salesReceivedAt: true, salesReceivedById: true, bayStatus: true, receivedOn: true, bayReceivedById: true },
+  });
+  const photos = await ctx.tx.ppfPhoto.findMany({ where: { ppfFormId: formId }, orderBy: [{ id: 'asc' }] });
+  const ids = [f.salesReceivedById, f.bayReceivedById, ...photos.map((p) => p.createdById)].filter((x) => x != null).map(Number);
+  const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, fullName: true } }) : [];
+  const name = new Map(users.map((u) => [Number(u.id), u.fullName]));
+  const by = (id: unknown) => (id == null ? null : (name.get(Number(id)) ?? null));
+  return {
+    handoverOn: f.handoverOn ? String(f.handoverOn).slice(0, 10) : null,
+    handoverNote: f.handoverNote,
+    salesReceivedAt: f.salesReceivedAt,
+    salesReceivedByName: by(f.salesReceivedById),
+    bayReceivedOn: f.receivedOn ? String(f.receivedOn).slice(0, 10) : null,
+    bayReceivedByName: by(f.bayReceivedById),
+    side: team ? ('ppf' as const) : sales ? ('sales' as const) : null,
+    maxPerSide: PPF_PHOTOS_PER_SIDE,
+    photos: await Promise.all(
+      photos.map(async (p) => ({
+        id: Number(p.id),
+        side: p.side as Side,
+        thumb: await dataUrl(fileOf(formId, thumbName(p.fileName))),
+        createdByName: by(p.createdById),
+        createdAt: p.createdAt,
+        canRemove: team || (sales && Number(p.createdById) === ctx.access.userId),
+      })),
+    ),
+  };
+}
+
+async function photoOf(ctx: EntityCtx, formId: number, photoId: number) {
+  const p = await ctx.tx.ppfPhoto.findUnique({ where: { id: photoId } });
+  if (!p || Number(p.ppfFormId) !== formId) throw notFound('Picture not found');
+  return p;
+}
+
+export async function getPpfPhoto(ctx: EntityCtx, formId: number, photoId: number) {
+  await open(ctx, formId);
+  const p = await photoOf(ctx, formId, photoId);
+  const data = await dataUrl(fileOf(formId, p.fileName));
+  if (!data) throw notFound('The picture file is missing on the server');
+  return { data };
+}
+
+export async function addPpfPhoto(ctx: EntityCtx, formId: number, input: z.output<typeof PpfPhotoBody>) {
+  const { form, dealershipId, team, sales } = await open(ctx, formId);
+  if (!team && !sales) throw forbidden('You cannot add pictures to this voucher');
+  const side: Side = team ? 'ppf' : 'sales';
+  if ((await ctx.tx.ppfPhoto.count({ where: { ppfFormId: formId, side } })) >= PPF_PHOTOS_PER_SIDE) {
+    throw conflict(`${PPF_PHOTOS_PER_SIDE} pictures are already added: remove one to add another`);
+  }
+  const full = jpeg(input.data, 'data');
+  const thumb = jpeg(input.thumb, 'thumb');
+  const name = `${randomUUID()}.jpg`;
+  await mkdir(path.dirname(fileOf(formId, name)), { recursive: true });
+  await writeFile(fileOf(formId, name), full);
+  await writeFile(fileOf(formId, thumbName(name)), thumb);
+  await ctx.tx.ppfPhoto.create({ data: { dealershipId, ppfFormId: formId, side, fileName: name, createdById: ctx.access.userId }, select: { id: true } });
+  await audit(ctx, form, 'photo_added', { side });
+  return { ok: true as const };
+}
+
+export async function removePpfPhoto(ctx: EntityCtx, formId: number, photoId: number) {
+  const { form, team, sales } = await open(ctx, formId);
+  const p = await photoOf(ctx, formId, photoId);
+  if (!team && !(sales && Number(p.createdById) === ctx.access.userId)) throw forbidden('Only whoever added the picture, or the PPF team, removes it');
+  await ctx.tx.ppfPhoto.delete({ where: { id: photoId } });
+  await Promise.all([fileOf(formId, p.fileName), fileOf(formId, thumbName(p.fileName))].map((f) => unlink(f).catch(() => undefined)));
+  await audit(ctx, form, 'photo_removed', { side: p.side });
+  return { ok: true as const };
+}
+
+/** The salesperson has the customer's car. */
+export async function markHandoverReceived(ctx: EntityCtx, formId: number) {
+  const { form, sales } = await open(ctx, formId);
+  if (!sales) throw forbidden('Only the salesperson side marks the car received from the customer');
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { salesReceivedAt: true } });
+  if (f.salesReceivedAt) throw conflict('The car is already marked received');
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { salesReceivedAt: new Date(), salesReceivedById: ctx.access.userId }, select: { id: true } });
+  await audit(ctx, form, 'car_received_from_customer', {});
+  return { ok: true as const };
+}
+
+/** The PPF team has the car: the same mark as on the bay day's booking. */
+export async function markBayReceived(ctx: EntityCtx, formId: number) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team marks the car received in the bay');
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true } });
+  if (f.receivedOn) throw conflict('The car is already marked received');
+  const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
+  if (slot) return receivePpfSlot(ctx, Number(slot.id));
+  const today = new Date(`${pakistanToday()}T00:00:00Z`);
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { bayStatus: 'received', receivedOn: today, bayReceivedById: ctx.access.userId }, select: { id: true } });
+  await audit(ctx, form, 'bay_received', { bayStatus: 'received' });
+  return { ok: true as const };
+}

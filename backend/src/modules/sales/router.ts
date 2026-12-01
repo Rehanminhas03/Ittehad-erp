@@ -95,6 +95,10 @@ import {
   InvoiceDeliveredBody,
   VisitRemarksBody,
   VariantImportResultSchema,
+  PpfCarSchema,
+  PpfPhotoBody,
+  PpfPhotoDataSchema,
+  PpfPhotoParams,
 } from './schemas';
 import * as svc from './services';
 
@@ -341,6 +345,69 @@ const ppfActions = new ApiRouter('/sales/ppf-forms', 'PPF form')
   params: IdParam,
   response: PpfDocumentSchema,
   handler: (ctx) => svc.ppfDocument(ctx, ctx.params.id),
+  })
+  // The car: hand-over, the two "received" marks and its pictures (never printed).
+  .route({
+    method: 'get',
+    path: '/:id/car',
+    operationId: 'getPpfCar',
+    summary: 'The car of a PPF voucher: hand-over, who received it, and its pictures',
+    permission: [P.ppfViewAll, P.ppfViewOwn],
+    params: IdParam,
+    response: PpfCarSchema,
+    handler: (ctx) => svc.getPpfCar(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'get',
+    path: '/:id/photos/:photoId',
+    operationId: 'getPpfPhoto',
+    summary: 'One picture, full size',
+    permission: [P.ppfViewAll, P.ppfViewOwn],
+    params: PpfPhotoParams,
+    response: PpfPhotoDataSchema,
+    handler: (ctx) => svc.getPpfPhoto(ctx, ctx.params.id, ctx.params.photoId),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/photos',
+    operationId: 'addPpfPhoto',
+    summary: 'Add a picture of the car',
+    permission: [P.ppfUpdate, P.ppfUpdateOwn, P.ppfSlots],
+    params: IdParam,
+    body: PpfPhotoBody,
+    response: z.object({ ok: z.literal(true) }),
+    status: 201,
+    handler: (ctx) => svc.addPpfPhoto(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'delete',
+    path: '/:id/photos/:photoId',
+    operationId: 'removePpfPhoto',
+    summary: 'Remove a picture',
+    permission: [P.ppfUpdate, P.ppfUpdateOwn, P.ppfSlots],
+    params: PpfPhotoParams,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.removePpfPhoto(ctx, ctx.params.id, ctx.params.photoId),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/handover-received',
+    operationId: 'markPpfHandoverReceived',
+    summary: 'The salesperson received the car from the customer',
+    permission: [P.ppfUpdate, P.ppfUpdateOwn],
+    params: IdParam,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.markHandoverReceived(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/bay-received',
+    operationId: 'markPpfBayReceived',
+    summary: 'The PPF team received the car',
+    permission: P.ppfSlots,
+    params: IdParam,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.markBayReceived(ctx, ctx.params.id),
   });
 
 // ---- PPF bay slots: one car starts per day; the salesperson sees the free days, the PPF team books and cancels ----

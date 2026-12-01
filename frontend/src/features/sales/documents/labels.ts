@@ -11,7 +11,7 @@ export const PPF_FINISHES = [
 ] as const;
 /** Mirrors backend PPF_PACKAGES: the protection packages (film products) offered. */
 export const PPF_PACKAGES = [
-  { value: 'nenotek_prime', label: 'Nenotek Prime' },
+  { value: 'nenotek_prime', label: 'Nanotek Prime' },
   { value: 'proskin_platinum', label: 'ProSkin (Platinum)' },
 ] as const;
 export const FILM_BRAND_PLACEHOLDER = 'Gold, Platinum, Hyper, Ultra, Matte';

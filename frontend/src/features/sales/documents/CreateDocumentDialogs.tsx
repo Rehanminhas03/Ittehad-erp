@@ -14,6 +14,7 @@ import {
   useListVariantCodesQuery,
 } from '../salesApi';
 import { LeadModelSelect } from '../leads/components/LeadModelSelect';
+import { formatCnic, maskCnic } from '@/features/crm';
 import { formatAmount, formatMoney } from '@/shared/lib';
 import type { VariantCode } from '../salesApi';
 import { VariantPicker } from '../leads/components/VariantPicker';
@@ -381,6 +382,9 @@ export function QuotationDialog({ lead, dealershipId: dealer, open, onClose, onC
 }
 
 /** The customer agreed to Paint Protection Film: what is covered and what it costs. */
+/** Whose dealerships' models a PPF voucher offers: the PPF team has no lead access, only voucher access. */
+const PPF_MODEL_ACCESS = ['sales.ppf.create'];
+
 export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated }: Props) {
   const [create, { isLoading: creating }] = useCreateLeadPpfFormMutation();
   const [createStandalone, { isLoading: creatingStandalone }] = useCreateStandalonePpfFormMutation();
@@ -394,7 +398,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     customerName: lead?.prospectName ?? '',
     customerEmail: lead?.email ?? '',
     customerAddress: lead?.customerAddress ?? '',
-    customerCnic: '',
+    salespersonName: '',
+    handoverOn: '',
+    handoverNote: '',
+    customerCnic: lead?.customerCnic ? formatCnic(lead.customerCnic) : '',
     pboNo: '',
     chassisNo: '',
     engineNo: '',
@@ -428,11 +435,12 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     // PBO, chassis and engine: required once there is a sales order (from the order, or typed here).
     const missing: Record<string, string> = {};
     if (hasOrder && !v.pboNo.trim()) missing.pboNo = 'Enter the PBO / CBO number';
-    if (hasOrder && !v.chassisNo.trim()) missing.chassisNo = 'Enter the chassis number';
-    if (hasOrder && !v.engineNo.trim()) missing.engineNo = 'Enter the engine number';
+    if (!v.chassisNo.trim()) missing.chassisNo = 'Enter the chassis number';
+    if (!v.engineNo.trim()) missing.engineNo = 'Enter the engine number';
     if (!v.customerName.trim()) missing.customerName = 'Enter the customer name';
     if (!/^\S+@\S+\.\S+$/.test(v.customerEmail.trim())) missing.customerEmail = 'Enter a valid email address';
     if (!v.customerAddress.trim()) missing.customerAddress = 'Enter the address';
+    if (v.customerCnic.replace(/\D/g, '').length !== 13) missing.customerCnic = "Enter the customer's CNIC (13 digits)";
     if (!v.protectionPackage) missing.protectionPackage = 'Choose the protection package';
     if (!v.amount.trim()) missing.amount = 'Enter the PPF price';
     if (!v.slotDate) missing.slotDate = 'Pick the day the car comes to the PPF bay';
@@ -446,7 +454,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             customerName: v.customerName.trim(),
             customerEmail: v.customerEmail.trim(),
             customerAddress: v.customerAddress.trim(),
-            customerCnic: blank(v.customerCnic),
+            customerCnic: v.customerCnic.trim(),
+            salespersonName: blank(v.salespersonName),
+            handoverOn: v.handoverOn || null,
+            handoverNote: blank(v.handoverNote),
             coverage: v.coverage as 'full_body',
             protectionPackage: v.protectionPackage as 'nenotek_prime',
             filmBrand: blank(v.filmBrand),
@@ -506,8 +517,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         <Field label="Email" htmlFor="ppf-email" required error={errors.customerEmail}>
           <Input id="ppf-email" type="email" value={v.customerEmail} onChange={set('customerEmail')} invalid={!!errors.customerEmail} placeholder="customer@example.com" />
         </Field>
-        <Field label="CNIC" htmlFor="ppf-cnic" error={errors.customerCnic}>
-          <Input id="ppf-cnic" value={v.customerCnic} onChange={set('customerCnic')} invalid={!!errors.customerCnic} placeholder="e.g. 61101-1234567-1" />
+        <Field label="CNIC" htmlFor="ppf-cnic" required error={errors.customerCnic}>
+          <Input id="ppf-cnic" inputMode="numeric" value={v.customerCnic} onChange={(e) => setV((s) => ({ ...s, customerCnic: maskCnic(e.target.value) }))} invalid={!!errors.customerCnic} placeholder="e.g. 61101-1234567-1" />
         </Field>
         <Field label="Address" htmlFor="ppf-address" required className="sm:col-span-2" error={errors.customerAddress}>
           <Input id="ppf-address" value={v.customerAddress} onChange={set('customerAddress')} invalid={!!errors.customerAddress} placeholder="House, street, sector, city" />
@@ -520,10 +531,17 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
               <Input id="ppf-phone" type="tel" inputMode="tel" maxLength={16} placeholder="03001234567" value={standalone.mobile} onChange={(e) => setStandalone((s) => ({ ...s, mobile: digitsOnly(e.target.value) }))} invalid={!!errors.customerMobile} />
             </Field>
             <Field label="Model" htmlFor="ppf-model" required error={errors.modelId}>
-              <LeadModelSelect id="ppf-model" value={standalone.modelId} onChange={(modelId) => setStandalone((s) => ({ ...s, modelId }))} invalid={!!errors.modelId} dealershipId={dealershipId} />
+              <LeadModelSelect id="ppf-model" value={standalone.modelId} onChange={(modelId) => setStandalone((s) => ({ ...s, modelId }))} invalid={!!errors.modelId} dealershipId={dealershipId} access={PPF_MODEL_ACCESS} />
             </Field>
             <Field label="Variant" htmlFor="ppf-variant">
-              <Input id="ppf-variant" value={standalone.variant} onChange={(e) => setStandalone((s) => ({ ...s, variant: e.target.value }))} />
+              <VariantPicker
+                id="ppf-variant"
+                value={standalone.variant}
+                onChange={(variant) => setStandalone((s) => ({ ...s, variant }))}
+                modelId={Number(standalone.modelId) || null}
+                dealershipId={dealershipId}
+                printedOn="voucher"
+              />
             </Field>
             <Field label="Colour" htmlFor="ppf-color">
               <Input id="ppf-color" value={standalone.color} onChange={(e) => setStandalone((s) => ({ ...s, color: e.target.value }))} />
@@ -532,7 +550,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         )}
         <p className="text-sm text-slate-600 sm:col-span-2">
           {!lead
-            ? 'Fill in the PBO / CBO, chassis and engine if you have them.'
+            ? 'Chassis and engine numbers are required; fill in the PBO / CBO if you have it.'
             : fromOrder?.orderNo
             ? 'PBO, chassis and engine are taken from the sales order; enter anything the order does not have yet.'
             : 'No sales order yet: fill in the PBO / CBO, chassis and engine if you have them. Otherwise leave them blank; the voucher shows the order’s numbers once it is raised.'}
@@ -540,10 +558,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         <Field label="PBO / CBO no." htmlFor="ppf-pbo" required={hasOrder} error={errors.pboNo} hint={locked.pboNo ? 'From the sales order' : undefined}>
           <Input id="ppf-pbo" value={v.pboNo} onChange={set('pboNo')} readOnly={locked.pboNo} invalid={!!errors.pboNo} className={locked.pboNo ? 'bg-slate-50' : undefined} />
         </Field>
-        <Field label="Chassis" htmlFor="ppf-chassis" required={hasOrder} error={errors.chassisNo} hint={locked.chassisNo ? 'From the sales order' : undefined}>
+        <Field label="Chassis" htmlFor="ppf-chassis" required error={errors.chassisNo} hint={locked.chassisNo ? 'From the sales order' : undefined}>
           <Input id="ppf-chassis" value={v.chassisNo} onChange={set('chassisNo')} readOnly={locked.chassisNo} invalid={!!errors.chassisNo} className={locked.chassisNo ? 'bg-slate-50' : undefined} />
         </Field>
-        <Field label="Engine" htmlFor="ppf-engine" required={hasOrder} error={errors.engineNo} hint={locked.engineNo ? 'From the sales order' : undefined}>
+        <Field label="Engine" htmlFor="ppf-engine" required error={errors.engineNo} hint={locked.engineNo ? 'From the sales order' : undefined}>
           <Input id="ppf-engine" value={v.engineNo} onChange={set('engineNo')} readOnly={locked.engineNo} invalid={!!errors.engineNo} className={locked.engineNo ? 'bg-slate-50' : undefined} />
         </Field>
         {customFields.map((name, i) => (
@@ -590,6 +608,15 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         </Field>
         <Field label="Paid (PKR)" htmlFor="ppf-advance" error={errors.advancePaid}>
           <Input id="ppf-advance" inputMode="decimal" value={v.advancePaid} onChange={set('advancePaid')} invalid={!!errors.advancePaid} placeholder="0" />
+        </Field>
+        <Field label="Customer hands over the car on" htmlFor="ppf-handover" hint="When the customer will bring the car (for information)">
+          <Input id="ppf-handover" type="date" value={v.handoverOn} onChange={set('handoverOn')} />
+        </Field>
+        <Field label="Hand-over details" htmlFor="ppf-handover-note">
+          <Input id="ppf-handover-note" value={v.handoverNote} onChange={set('handoverNote')} maxLength={500} placeholder="e.g. after 2 weeks, in the evening" />
+        </Field>
+        <Field label="Salesperson" htmlFor="ppf-salesperson" className="sm:col-span-2" hint="Which salesperson gave this car (shown on the PPF slot; not printed on the voucher)">
+          <Input id="ppf-salesperson" value={v.salespersonName} onChange={set('salespersonName')} maxLength={120} placeholder="Salesperson's name" />
         </Field>
         <Field label="PPF bay day" htmlFor="ppf-slot" required className="sm:col-span-2" hint="One car starts per day, shared by Hyundai, Jetour and CSM. A booked day is taken for everyone; the estimate date is set 4 working days after the day you pick.">
           <PpfSlotPicker dealershipId={dealershipId} value={v.slotDate} onChange={(slotDate) => setV((s) => ({ ...s, slotDate }))} error={errors.slotDate ?? errors.installationDate} />

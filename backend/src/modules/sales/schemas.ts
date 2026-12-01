@@ -1,4 +1,4 @@
-import { BoolQuery, Id, Money, Timestamp, z } from '../../lib/zod';
+import { BoolQuery, Id, IdQuery, Money, Timestamp, z } from '../../lib/zod';
 import { VEHICLE_STATUSES } from '../master/models';
 import { normalizeCnic, normalizeMobile } from '../master/normalize';
 import {
@@ -412,6 +412,9 @@ export const PpfFormSchema = z.object({
   customerEmail: z.string().nullable(),
   customerAddress: z.string().nullable(),
   customerCnic: z.string().nullable().optional(),
+  salespersonName: z.string().nullable().optional(),
+  handoverOn: z.string().nullable().optional(),
+  handoverNote: z.string().nullable().optional(),
   filmBrand: z.string().nullable(),
   finish: z.enum(PPF_FINISHES),
   warrantyYears: z.number().int().nullable(),
@@ -442,8 +445,13 @@ const ppfFields = {
   customerName: requiredText('Customer name'),
   customerEmail: email,
   customerAddress: requiredText('Address', 300),
-  /** The customer's CNIC (optional): printed on the voucher. */
-  customerCnic: optionalText(25),
+  /** The customer's CNIC (required): printed on the voucher. */
+  customerCnic: requiredText('CNIC', 25).refine((v) => normalizeCnic(v) !== null, 'CNIC must be 13 digits, e.g. 35202-1234567-1'),
+  /** Which salesperson gave the car (shown on the PPF slot; not printed). */
+  salespersonName: optionalText(120),
+  /** When the customer will hand the car over, and any details about it (not printed). */
+  handoverOn: isoDate.nullish(),
+  handoverNote: optionalText(500),
   filmBrand: optionalText(80),
   finish: z.enum(PPF_FINISHES),
   /** No longer on the form; kept for older vouchers. */
@@ -486,6 +494,7 @@ export const PpfSlotDaySchema = z.object({
   estimateDate: z.string(),
   /** Details of a booked day: for the PPF team (and the booker's own days). */
   bookingId: Id.nullable(),
+  ppfFormId: Id.nullable().optional(),
   customerName: z.string().nullable(),
   customerMobile: z.string().nullable(),
   vehicle: z.string().nullable(),
@@ -550,6 +559,27 @@ export const PpfSlotUpdateBody = z
   .partial()
   .openapi('PpfSlotUpdate');
 export const PpfSlotBookedSchema = z.object({ id: Id, slotDate: z.string(), estimateDate: z.string() }).openapi('PpfSlotBooked');
+/** A picture (and its small copy) as JPEG data URLs, already shrunk by the browser. */
+export const PpfPhotoBody = z.object({ data: z.string().max(900_000, 'The picture is too large'), thumb: z.string().max(60_000, 'The picture is too large') }).openapi('PpfPhotoRequest');
+export const PpfPhotoParams = z.object({ id: IdQuery, photoId: IdQuery });
+export const PpfPhotoDataSchema = z.object({ data: z.string() }).openapi('PpfPhotoData');
+export const PpfCarSchema = z
+  .object({
+    handoverOn: z.string().nullable(),
+    handoverNote: z.string().nullable(),
+    salesReceivedAt: Timestamp.nullable(),
+    salesReceivedByName: z.string().nullable(),
+    bayReceivedOn: z.string().nullable(),
+    bayReceivedByName: z.string().nullable(),
+    /** Which side the caller is (null: may only look). */
+    side: z.enum(['sales', 'ppf']).nullable(),
+    maxPerSide: z.number().int(),
+    photos: z.array(
+      z.object({ id: Id, side: z.enum(['sales', 'ppf']), thumb: z.string().nullable(), createdByName: z.string().nullable(), createdAt: Timestamp, canRemove: z.boolean() }),
+    ),
+  })
+  .openapi('PpfCar');
+
 /** The customer agreed to Paint Protection Film: what is covered and what it costs. */
 export const PpfFormCreate = z
   .object({

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Button, Dialog, ErrorState, Field, Input, PageHeader, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { LeadModelSelect } from '../leads/components/LeadModelSelect';
+import { VariantPicker } from '../leads/components/VariantPicker';
 import { P } from '../permissions';
 import { PpfCalendar } from './PpfCalendar';
 import { PpfSlotDetail } from './PpfSlotDetail';
@@ -205,10 +206,10 @@ export default function PpfSlotsPage() {
             <Input id="slot-phone" inputMode="tel" value={f.customerMobile} onChange={(e) => setF((s) => ({ ...s, customerMobile: e.target.value.replace(/[^\d+]/g, '') }))} />
           </Field>
           <Field label="Vehicle model" htmlFor="slot-model">
-            <LeadModelSelect id="slot-model" value={f.modelId} onChange={(modelId) => setF((s) => ({ ...s, modelId }))} dealershipId={Number(f.dealershipId) || dealershipId} />
+            <LeadModelSelect id="slot-model" value={f.modelId} onChange={(modelId) => setF((s) => ({ ...s, modelId }))} dealershipId={Number(f.dealershipId) || dealershipId} access={[P.ppfSlots]} />
           </Field>
           <Field label="Variant" htmlFor="slot-variant">
-            <Input id="slot-variant" value={f.variant} onChange={(e) => setF((s) => ({ ...s, variant: e.target.value }))} placeholder="e.g. T2 i-DM PHEV" />
+            <VariantPicker id="slot-variant" value={f.variant} onChange={(variant) => setF((s) => ({ ...s, variant }))} modelId={Number(f.modelId) || null} dealershipId={Number(f.dealershipId) || dealershipId} printedOn="booking" />
           </Field>
           <Field label="Engine no." htmlFor="slot-engine">
             <Input id="slot-engine" value={f.engineNo} onChange={(e) => setF((s) => ({ ...s, engineNo: e.target.value }))} />

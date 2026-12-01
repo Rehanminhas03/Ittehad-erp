@@ -407,6 +407,9 @@ export const resultExtension = {
     receivedOn: { needs: { receivedOn: true }, compute: (r: { receivedOn: Date | null }) => fromDate(r.receivedOn) },
     finishedOn: { needs: { finishedOn: true }, compute: (r: { finishedOn: Date | null }) => fromDate(r.finishedOn) },
     installationDate: { needs: { installationDate: true }, compute: (r: { installationDate: Date | null }) => fromDate(r.installationDate) },
+    handoverOn: { needs: { handoverOn: true }, compute: (r: { handoverOn: Date | null }) => fromDate(r.handoverOn) },
+    salesReceivedById: { needs: { salesReceivedById: true }, compute: (r: { salesReceivedById: bigint | null }) => fromBigInt(r.salesReceivedById) },
+    bayReceivedById: { needs: { bayReceivedById: true }, compute: (r: { bayReceivedById: bigint | null }) => fromBigInt(r.bayReceivedById) },
     createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
     updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
   },
@@ -612,5 +615,11 @@ export const resultExtension = {
     vehicleId: { needs: { vehicleId: true }, compute: (r: { vehicleId: bigint }) => fromBigInt(r.vehicleId) },
     nextCallOn: { needs: { nextCallOn: true }, compute: (r: { nextCallOn: Date | null }) => fromDate(r.nextCallOn) },
     createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint }) => fromBigInt(r.createdById) },
+  },
+  ppfPhoto: {
+    id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
+    dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },
+    ppfFormId: { needs: { ppfFormId: true }, compute: (r: { ppfFormId: bigint }) => fromBigInt(r.ppfFormId) },
+    createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
   },
 } as const;

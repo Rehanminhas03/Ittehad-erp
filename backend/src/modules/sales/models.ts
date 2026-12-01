@@ -61,7 +61,7 @@ export const REQUIRED_PDI_CHECKLIST = ['pdi_done', 'documents_ready'] as const;
 /** Paint Protection Film: coverage the customer agreed to, with its price. */
 export const PPF_COVERAGES = ['full_body', 'front_package', 'partial', 'custom'] as const;
 export const PPF_FINISHES = ['gloss', 'matte'] as const;
-/** Protection packages (film products) offered: Nenotek Prime, ProSkin (Platinum). */
+/** Protection packages (film products) offered: Nanotek Prime, ProSkin (Platinum). */
 export const PPF_PACKAGES = ['nenotek_prime', 'proskin_platinum'] as const;
 /** The PPF voucher's printed fields (in order). Labels can be renamed in the dealership's PPF format. */
 export const PPF_VOUCHER_FIELDS = ['pbo', 'customerName', 'email', 'address', 'phone', 'chassis', 'engine', 'vehicle', 'salesExecutive', 'startDate', 'promiseDate', 'ppf', 'price', 'paid', 'unpaid', 'notes'] as const;

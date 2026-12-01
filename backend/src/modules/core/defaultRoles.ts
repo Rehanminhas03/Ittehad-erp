@@ -135,7 +135,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
     patterns: [
       'sales.leave.apply',
       'core.dealerships.view', 'core.branches.view', 'master.models.view',
-      'sales.ppf.view_all', 'sales.ppf.create', 'sales.ppf.update', 'sales.ppf.slots',
+      'sales.ppf.view_all', 'sales.ppf.create', 'sales.ppf.update', 'sales.ppf.slots', 'sales.variants.view',
     ],
   },
   {

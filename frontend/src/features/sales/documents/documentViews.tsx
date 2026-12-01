@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Button, Input } from '@/shared/components/ui';
 import { usePermission } from '@/shared/hooks';
 import { useVehicleModelOptions } from '@/features/crm';
+import { PpfCarPanel } from '../ppf/PpfCarPanel';
 import { type CustomFieldProps, dealershipFilter, type EntityViewConfig, type FilterDef, idField, mono, money, muted, optionalDate, optionalText, requiredText, strong } from '@/shared/entity';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
 import { P } from '../permissions';
@@ -345,6 +346,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Customer', value: (f) => f.customerName },
       { label: 'Email', value: (f) => f.customerEmail },
       { label: 'CNIC', value: (f) => f.customerCnic },
+      { label: 'Salesperson (gave the car)', value: (f) => f.salespersonName },
       { label: 'Address', value: (f) => f.customerAddress },
       { label: 'Sales executive', value: (f) => f.ownerName },
       { label: 'PBO / CBO no.', value: (f) => f.pboNo },
@@ -374,18 +376,26 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Notes', value: (f) => f.notes },
       ...whoFields<PpfForm>(),
     ],
-    sections: (f) => <DocumentActions kind="ppf" id={f.id} />,
+    sections: (f) => (
+      <>
+        <DocumentActions kind="ppf" id={f.id} />
+        <PpfCarPanel formId={f.id} />
+      </>
+    ),
   },
   form: {
     fields: [
       // Required once the lead has a sales order (the server checks); may be blank before.
       { name: 'pboNo', label: 'PBO / CBO no.', type: 'text', hint: 'Required once the sales order is raised' },
-      { name: 'chassisNo', label: 'Chassis', type: 'text', hint: 'Required once the sales order is raised' },
-      { name: 'engineNo', label: 'Engine', type: 'text', hint: 'Required once the sales order is raised' },
+      { name: 'chassisNo', label: 'Chassis', type: 'text', required: true },
+      { name: 'engineNo', label: 'Engine', type: 'text', required: true },
       { name: 'extraFields', label: 'Other voucher fields', type: 'custom', span: 2, render: (p) => <ExtraFieldsInput {...p} /> },
       { name: 'customerName', label: 'Customer name', type: 'text', required: true },
       { name: 'customerEmail', label: 'Email', type: 'email', required: true },
-      { name: 'customerCnic', label: 'CNIC', type: 'text' },
+      { name: 'customerCnic', label: 'CNIC', type: 'text', required: true, hint: '13 digits, e.g. 35202-1234567-1' },
+      { name: 'salespersonName', label: 'Salesperson (gave the car)', type: 'text' },
+      { name: 'handoverOn', label: 'Customer hands over the car on', type: 'date' },
+      { name: 'handoverNote', label: 'Hand-over details', type: 'textarea', span: 2 },
       { name: 'customerAddress', label: 'Address', type: 'text', required: true, span: 2 },
       { name: 'coverage', label: 'Coverage', type: 'select', required: true, options: [...PPF_COVERAGES] },
       { name: 'finish', label: 'Finish', type: 'select', required: true, options: [...PPF_FINISHES] },
@@ -400,13 +410,16 @@ export const ppfView: EntityViewConfig<PpfForm> = {
     createSchema: z.object({}),
     updateSchema: z.object({
       pboNo: optionalText(40),
-      chassisNo: optionalText(40),
-      engineNo: optionalText(40),
+      chassisNo: z.string().trim().min(1, 'Enter the chassis number').max(40),
+      engineNo: z.string().trim().min(1, 'Enter the engine number').max(40),
       extraFields: z.record(z.string(), z.string()).optional(),
       customerName: requiredText(),
       customerEmail: z.email('Enter a valid email').trim(),
       customerAddress: requiredText(),
-      customerCnic: optionalText(25),
+      salespersonName: optionalText(120),
+      handoverOn: optionalDate(),
+      handoverNote: optionalText(500),
+      customerCnic: z.string().trim().refine((v) => v.replace(/\D/g, '').length === 13, "Enter the customer's CNIC (13 digits)"),
       coverage: z.enum(PPF_COVERAGES.map((c) => c.value) as [string, ...string[]]),
       finish: z.enum(PPF_FINISHES.map((c) => c.value) as [string, ...string[]]),
       protectionPackage: z.enum(PPF_PACKAGES.map((c) => c.value) as [string, ...string[]], { error: 'Choose the protection package' }),

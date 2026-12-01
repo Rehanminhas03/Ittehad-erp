@@ -39,6 +39,8 @@ const EnvSchema = z.object({
   /** JSON list: [{"pageId":"…","dealership":"JET-ITH","accessToken":"…"}] */
   META_PAGES: z.string().optional(),
   META_GRAPH_VERSION: z.string().default('v21.0'),
+  /** Where uploaded pictures are kept. On a host whose disk is wiped at each deployment, point it at a mounted volume. */
+  UPLOAD_DIR: z.string().default('uploads'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

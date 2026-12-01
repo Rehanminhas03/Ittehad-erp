@@ -16,3 +16,6 @@ documents/Ittehad DMS - Logins and Roles*.docx
 
 # Database exports (contain password hashes)
 /ittehad_motors_crm.sql
+
+# pictures uploaded in the app (customer data)
+backend/uploads/

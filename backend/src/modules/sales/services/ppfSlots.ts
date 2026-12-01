@@ -44,7 +44,7 @@ export async function listPpfSlots(ctx: EntityCtx, q: z.output<typeof PpfSlotsQu
     where: { cancelledAt: null, slotDate: { gte: new Date(`${earliest}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } },
   });
   const formIds = rows.flatMap((r) => (r.ppfFormId ? [r.ppfFormId] : []));
-  const forms = formIds.length ? await ctx.tx.ppfForm.findMany({ where: { id: { in: formIds } }, select: { id: true, formNo: true, ownerId: true, chassisNo: true, engineNo: true, installationDate: true } }) : [];
+  const forms = formIds.length ? await ctx.tx.ppfForm.findMany({ where: { id: { in: formIds } }, select: { id: true, formNo: true, ownerId: true, chassisNo: true, engineNo: true, installationDate: true, salespersonName: true } }) : [];
   const formOf = new Map(forms.map((f) => [Number(f.id), f]));
   const dealerIds = [...new Set(rows.map((r) => r.dealershipId))];
   const dealers = dealerIds.length ? await ctx.tx.dealership.findMany({ where: { id: { in: dealerIds } }, select: { id: true, name: true } }) : [];
@@ -90,13 +90,14 @@ export async function listPpfSlots(ctx: EntityCtx, q: z.output<typeof PpfSlotsQu
       finishedOn: r?.finishedOn ? day(r.finishedOn) : null,
       past: d < today,
       bookingId: canManage && r ? Number(r.id) : null,
+      ppfFormId: canManage && form ? Number(form.id) : null,
       customerName: detail ? r!.customerName : null,
       customerMobile: detail ? r!.customerMobile : null,
       vehicle: detail ? r!.vehicle : null,
       formNo: detail ? (form?.formNo ?? null) : null,
       dealershipName: canManage && r ? (dealerName.get(Number(r.dealershipId)) ?? null) : null,
       bookedByName: canManage && r && r.createdById ? (userName.get(Number(r.createdById)) ?? null) : null,
-      salespersonName: detail && form ? (userName.get(Number(form.ownerId)) ?? null) : detail ? (r!.salespersonName ?? (r!.createdById ? (userName.get(Number(r!.createdById)) ?? null) : null)) : null,
+      salespersonName: detail && form ? (form.salespersonName ?? userName.get(Number(form.ownerId)) ?? null) : detail ? (r!.salespersonName ?? (r!.createdById ? (userName.get(Number(r!.createdById)) ?? null) : null)) : null,
       chassisNo: detail ? (form?.chassisNo ?? r!.chassisNo ?? null) : null,
       engineNo: detail ? (form?.engineNo ?? r!.engineNo ?? null) : null,
       registrationNo: detail ? (r!.registrationNo ?? null) : null,
@@ -212,7 +213,7 @@ export async function receivePpfSlot(ctx: EntityCtx, id: number) {
   const today = new Date(`${pakistanToday()}T00:00:00Z`);
   await ctx.tx.ppfSlot.update({ where: { id }, data: { receivedOn: today } });
   if (slot.ppfFormId) {
-    const form = await ctx.tx.ppfForm.update({ where: { id: slot.ppfFormId }, data: { bayStatus: 'received', receivedOn: today }, select: { dealershipId: true } });
+    const form = await ctx.tx.ppfForm.update({ where: { id: slot.ppfFormId }, data: { bayStatus: 'received', receivedOn: today, bayReceivedById: ctx.access.userId }, select: { dealershipId: true } });
     await ctx.audit({ entityType: 'sales.ppf_form', entityId: Number(slot.ppfFormId), action: 'bay_received', dealershipId: Number(form.dealershipId), branchId: null, changes: { bayStatus: 'received' } });
   }
   return { ok: true as const };

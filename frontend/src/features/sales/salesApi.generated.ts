@@ -250,6 +250,56 @@ const injectedRtkApi = api
         }),
         providesTags: ["PPF form"],
       }),
+      getPpfCar: build.query<GetPpfCarApiResponse, GetPpfCarApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/car`,
+        }),
+        providesTags: ["PPF form"],
+      }),
+      getPpfPhoto: build.query<GetPpfPhotoApiResponse, GetPpfPhotoApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/photos/${queryArg.photoId}`,
+        }),
+        providesTags: ["PPF form"],
+      }),
+      removePpfPhoto: build.mutation<
+        RemovePpfPhotoApiResponse,
+        RemovePpfPhotoApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/photos/${queryArg.photoId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      addPpfPhoto: build.mutation<AddPpfPhotoApiResponse, AddPpfPhotoApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/photos`,
+          method: "POST",
+          body: queryArg.ppfPhotoRequest,
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      markPpfHandoverReceived: build.mutation<
+        MarkPpfHandoverReceivedApiResponse,
+        MarkPpfHandoverReceivedApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/handover-received`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      markPpfBayReceived: build.mutation<
+        MarkPpfBayReceivedApiResponse,
+        MarkPpfBayReceivedApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/bay-received`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
       listPpfSlots: build.query<ListPpfSlotsApiResponse, ListPpfSlotsApiArg>({
         query: (queryArg) => ({
           url: `/api/sales/ppf-slots`,
@@ -1710,6 +1760,9 @@ export type CreateLeadPpfFormApiResponse = /** status 201 Success */ {
   customerEmail: string | null;
   customerAddress: string | null;
   customerCnic?: string | null;
+  salespersonName?: string | null;
+  handoverOn?: string | null;
+  handoverNote?: string | null;
   filmBrand: string | null;
   finish: "gloss" | "matte";
   warrantyYears: number | null;
@@ -2205,6 +2258,9 @@ export type CreateStandalonePpfFormApiResponse = /** status 201 Success */ {
   customerEmail: string | null;
   customerAddress: string | null;
   customerCnic?: string | null;
+  salespersonName?: string | null;
+  handoverOn?: string | null;
+  handoverNote?: string | null;
   filmBrand: string | null;
   finish: "gloss" | "matte";
   warrantyYears: number | null;
@@ -2233,6 +2289,41 @@ export type CreateStandalonePpfFormApiArg = {
 };
 export type GetPpfDocumentApiResponse = /** status 200 Success */ PpfDocument;
 export type GetPpfDocumentApiArg = {
+  id: number;
+};
+export type GetPpfCarApiResponse = /** status 200 Success */ PpfCar;
+export type GetPpfCarApiArg = {
+  id: number;
+};
+export type GetPpfPhotoApiResponse = /** status 200 Success */ PpfPhotoData;
+export type GetPpfPhotoApiArg = {
+  id: number;
+  photoId: number;
+};
+export type RemovePpfPhotoApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type RemovePpfPhotoApiArg = {
+  id: number;
+  photoId: number;
+};
+export type AddPpfPhotoApiResponse = /** status 201 Success */ {
+  ok: true;
+};
+export type AddPpfPhotoApiArg = {
+  id: number;
+  ppfPhotoRequest: PpfPhotoRequest;
+};
+export type MarkPpfHandoverReceivedApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type MarkPpfHandoverReceivedApiArg = {
+  id: number;
+};
+export type MarkPpfBayReceivedApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type MarkPpfBayReceivedApiArg = {
   id: number;
 };
 export type ListPpfSlotsApiResponse = /** status 200 Success */ PpfSlots;
@@ -3890,7 +3981,10 @@ export type PpfFormCreate = {
   customerName: string;
   customerEmail: string;
   customerAddress: string;
-  customerCnic?: string | null;
+  customerCnic: string;
+  salespersonName?: string | null;
+  handoverOn?: string | null;
+  handoverNote?: string | null;
   filmBrand?: string | null;
   finish?: "gloss" | "matte";
   warrantyYears?: number | null;
@@ -4139,6 +4233,31 @@ export type PpfDocument = {
     balance: string;
   };
 };
+export type PpfCar = {
+  handoverOn: string | null;
+  handoverNote: string | null;
+  salesReceivedAt: string | null;
+  salesReceivedByName: string | null;
+  bayReceivedOn: string | null;
+  bayReceivedByName: string | null;
+  side: ("sales" | "ppf" | null) | null;
+  maxPerSide: number;
+  photos: {
+    id: number;
+    side: "sales" | "ppf";
+    thumb: string | null;
+    createdByName: string | null;
+    createdAt: string;
+    canRemove: boolean;
+  }[];
+};
+export type PpfPhotoData = {
+  data: string;
+};
+export type PpfPhotoRequest = {
+  data: string;
+  thumb: string;
+};
 export type PpfSlots = {
   canManage: boolean;
   days: {
@@ -4147,6 +4266,7 @@ export type PpfSlots = {
     mine: boolean;
     estimateDate: string;
     bookingId: number | null;
+    ppfFormId?: number | null;
     customerName: string | null;
     customerMobile: string | null;
     vehicle: string | null;
@@ -5353,6 +5473,9 @@ export type PpfForm = {
   customerEmail: string | null;
   customerAddress: string | null;
   customerCnic?: string | null;
+  salespersonName?: string | null;
+  handoverOn?: string | null;
+  handoverNote?: string | null;
   filmBrand: string | null;
   finish: "gloss" | "matte";
   warrantyYears: number | null;
@@ -5392,7 +5515,10 @@ export type PpfFormUpdate = {
   customerName?: string;
   customerEmail?: string;
   customerAddress?: string;
-  customerCnic?: string | null;
+  customerCnic?: string;
+  salespersonName?: string | null;
+  handoverOn?: string | null;
+  handoverNote?: string | null;
   filmBrand?: string | null;
   finish?: "gloss" | "matte";
   warrantyYears?: number | null;
@@ -5487,6 +5613,14 @@ export const {
   useCreateStandalonePpfFormMutation,
   useGetPpfDocumentQuery,
   useLazyGetPpfDocumentQuery,
+  useGetPpfCarQuery,
+  useLazyGetPpfCarQuery,
+  useGetPpfPhotoQuery,
+  useLazyGetPpfPhotoQuery,
+  useRemovePpfPhotoMutation,
+  useAddPpfPhotoMutation,
+  useMarkPpfHandoverReceivedMutation,
+  useMarkPpfBayReceivedMutation,
   useListPpfSlotsQuery,
   useLazyListPpfSlotsQuery,
   useBookPpfSlotMutation,

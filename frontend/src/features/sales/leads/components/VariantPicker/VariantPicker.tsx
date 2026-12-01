@@ -12,6 +12,8 @@ interface VariantPickerProps {
   invalid?: boolean;
   modelId: number | null;
   dealershipId?: number | null;
+  /** What the description is printed on (the hint under it). */
+  printedOn?: 'quotation' | 'voucher' | 'booking';
   /** The picked code (null when typed or none), e.g. for the quotation Ref, with the variant (its price list). */
   onCode?: (code: string | null, variant?: VariantCode) => void;
 }
@@ -20,7 +22,7 @@ interface VariantPickerProps {
  * The lead's variant: a dropdown of the chosen model's variant codes (Hyundai), with "Other (type it)"
  * for anything not in the list. Models without codes (Jetour, CSM) just type the variant.
  */
-export function VariantPicker({ id, value, onChange, invalid, modelId, dealershipId, onCode }: VariantPickerProps) {
+export function VariantPicker({ id, value, onChange, invalid, modelId, dealershipId, onCode, printedOn = 'quotation' }: VariantPickerProps) {
   const { data, isFetching } = useListVariantCodesQuery(
     { modelId: modelId ?? 0, dealershipId: dealershipId ?? undefined, isActive: 'true', pageSize: 100, sort: 'code' },
     { skip: !modelId },
@@ -80,7 +82,7 @@ export function VariantPicker({ id, value, onChange, invalid, modelId, dealershi
       {picked && (
         <div>
           <Input aria-label="Variant description (editable)" value={value} onChange={(e) => onChange(e.target.value)} invalid={invalid && !value.trim()} />
-          <p className="mt-1 text-xs text-slate-500">This is printed on the quotation. Edit it if a word is missing or wrong; the code stays {picked.code}.</p>
+          <p className="mt-1 text-xs text-slate-500">{printedOn === 'booking' ? 'This is saved with the booking.' : `This is printed on the ${printedOn}.`} Edit it if a word is missing or wrong; the code stays {picked.code}.</p>
         </div>
       )}
       {custom && (

@@ -4611,8 +4611,23 @@
           },
           "customerCnic": {
             "type": "string",
-            "nullable": true,
+            "minLength": 1,
             "maxLength": 25
+          },
+          "salespersonName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "handoverOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "handoverNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
           },
           "filmBrand": {
             "type": "string",
@@ -4673,6 +4688,7 @@
           "customerName",
           "customerEmail",
           "customerAddress",
+          "customerCnic",
           "amount"
         ]
       },
@@ -5827,6 +5843,130 @@
           "pricing"
         ]
       },
+      "PpfCar": {
+        "type": "object",
+        "properties": {
+          "handoverOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "handoverNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "salesReceivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "salesReceivedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bayReceivedOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "bayReceivedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "side": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "sales",
+              "ppf",
+              null
+            ]
+          },
+          "maxPerSide": {
+            "type": "integer"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "sales",
+                    "ppf"
+                  ]
+                },
+                "thumb": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "createdByName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "canRemove": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "side",
+                "thumb",
+                "createdByName",
+                "createdAt",
+                "canRemove"
+              ]
+            }
+          }
+        },
+        "required": [
+          "handoverOn",
+          "handoverNote",
+          "salesReceivedAt",
+          "salesReceivedByName",
+          "bayReceivedOn",
+          "bayReceivedByName",
+          "side",
+          "maxPerSide",
+          "photos"
+        ]
+      },
+      "PpfPhotoData": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PpfPhotoRequest": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "maxLength": 900000
+          },
+          "thumb": {
+            "type": "string",
+            "maxLength": 60000
+          }
+        },
+        "required": [
+          "data",
+          "thumb"
+        ]
+      },
       "PpfSlots": {
         "type": "object",
         "properties": {
@@ -5851,6 +5991,12 @@
                   "type": "string"
                 },
                 "bookingId": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "ppfFormId": {
                   "type": "integer",
                   "nullable": true,
                   "minimum": 0,
@@ -11209,6 +11355,18 @@
             "type": "string",
             "nullable": true
           },
+          "salespersonName": {
+            "type": "string",
+            "nullable": true
+          },
+          "handoverOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "handoverNote": {
+            "type": "string",
+            "nullable": true
+          },
           "filmBrand": {
             "type": "string",
             "nullable": true
@@ -11388,8 +11546,23 @@
           },
           "customerCnic": {
             "type": "string",
-            "nullable": true,
+            "minLength": 1,
             "maxLength": 25
+          },
+          "salespersonName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "handoverOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "handoverNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
           },
           "filmBrand": {
             "type": "string",
@@ -29997,6 +30170,18 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "salespersonName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "handoverOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "handoverNote": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "filmBrand": {
                       "type": "string",
                       "nullable": true
@@ -32574,6 +32759,18 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "salespersonName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "handoverOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "handoverNote": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "filmBrand": {
                       "type": "string",
                       "nullable": true
@@ -32765,6 +32962,491 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PpfDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/car": {
+      "get": {
+        "operationId": "getPpfCar",
+        "summary": "The car of a PPF voucher: hand-over, who received it, and its pictures",
+        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfCar"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/photos/{photoId}": {
+      "get": {
+        "operationId": "getPpfPhoto",
+        "summary": "One picture, full size",
+        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "photoId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfPhotoData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePpfPhoto",
+        "summary": "Remove a picture",
+        "description": "Requires: sales.ppf.update | sales.ppf.update_own | sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "photoId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/photos": {
+      "post": {
+        "operationId": "addPpfPhoto",
+        "summary": "Add a picture of the car",
+        "description": "Requires: sales.ppf.update | sales.ppf.update_own | sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfPhotoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/handover-received": {
+      "post": {
+        "operationId": "markPpfHandoverReceived",
+        "summary": "The salesperson received the car from the customer",
+        "description": "Requires: sales.ppf.update | sales.ppf.update_own",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/bay-received": {
+      "post": {
+        "operationId": "markPpfBayReceived",
+        "summary": "The PPF team received the car",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
                 }
               }
             }

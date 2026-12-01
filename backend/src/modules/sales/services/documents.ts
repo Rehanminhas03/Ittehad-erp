@@ -164,15 +164,14 @@ async function issuePpf(
   input: z.output<typeof PpfFormCreate>,
 ) {
   const leadId = l ? (l.id as number) : null;
-  // PBO, chassis and engine: typed on the voucher, or taken from the lead's sales order. Required
-  // once the lead has an order; before that they may be blank (the voucher shows the order's numbers
-  // as soon as it exists).
+  // PBO, chassis and engine: typed on the voucher, or taken from the lead's sales order.
   const order = leadId ? await leadOrderVehicle(ctx, leadId) : { orderNo: null, pboNo: null, chassisNo: null, engineNo: null };
   const pboNo = input.pboNo || order.pboNo || order.orderNo;
   const chassisNo = input.chassisNo || order.chassisNo;
   const engineNo = input.engineNo || order.engineNo;
-  const missing = !l?.salesOrderId ? [] : [
-    !pboNo && { in: 'body' as const, path: 'pboNo', message: 'Enter the PBO number' },
+  // Chassis and engine are always needed; the PBO number once there is a sales order.
+  const missing = [
+    !!l?.salesOrderId && !pboNo && { in: 'body' as const, path: 'pboNo', message: 'Enter the PBO number' },
     !chassisNo && { in: 'body' as const, path: 'chassisNo', message: 'Enter the chassis number' },
     !engineNo && { in: 'body' as const, path: 'engineNo', message: 'Enter the engine number' },
   ].filter((x) => !!x);
@@ -211,6 +210,9 @@ async function issuePpf(
     customerEmail: input.customerEmail,
     customerAddress: input.customerAddress,
     customerCnic: input.customerCnic ?? null,
+    salespersonName: input.salespersonName ?? null,
+    handoverOn: input.handoverOn ?? null,
+    handoverNote: input.handoverNote ?? null,
     filmBrand: input.filmBrand ?? null,
     finish: input.finish,
     warrantyYears: input.warrantyYears ?? null,
