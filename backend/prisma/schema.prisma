@@ -2379,6 +2379,23 @@ model Accessory {
   @@schema("sales")
 }
 
+/// Money received against an accessories voucher after its advance.
+model AccessoryPayment {
+  id           BigInt   @id @default(autoincrement())
+  dealershipId BigInt   @map("dealership_id")
+  voucherId    BigInt   @map("voucher_id")
+  amount       Decimal  @db.Decimal(14, 2)
+  method       String
+  reference    String?
+  receivedOn   DateTime @map("received_on") @db.Date
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt   @map("created_by_id")
+
+  @@index([voucherId], map: "accessory_payment_voucher_id_index")
+  @@map("accessory_payment")
+  @@schema("sales")
+}
+
 /// An accessories voucher given to a customer; its items keep the prices they were issued at.
 model AccessoryVoucher {
   id                 BigInt   @id @default(autoincrement())

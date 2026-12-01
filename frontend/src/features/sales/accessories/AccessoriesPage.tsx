@@ -1,17 +1,20 @@
 import { useMemo, useRef, useState } from 'react';
-import { Button, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, Section, Spinner } from '@/shared/components/ui';
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, Section, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { formatCnic, maskCnic } from '@/features/crm';
 import type { BuiltPdf } from '../documents/pdf';
 import { DownloadIcon, PrintIcon, usePdf } from '../documents/DocumentPreview';
+import { labelOf, PAYMENT_INSTRUMENTS } from '../permissions';
 import {
   type Accessory,
   type AccessoryVoucher,
+  useAddAccessoryPaymentMutation,
   useCreateAccessoryMutation,
   useCreateAccessoryVoucherMutation,
   useListAccessoriesQuery,
   useListAccessoryVouchersQuery,
+  useRemoveAccessoryPaymentMutation,
   useUpdateAccessoryMutation,
   useUpdateAccessoryVoucherMutation,
 } from '../salesApi';
@@ -93,6 +96,152 @@ function PriceListPrint({ items, onClose }: { items: Accessory[]; onClose: () =>
   return <PrintDialog title="Accessories price list" build={build} onClose={onClose} />;
 }
 
+function PaymentStatus({ voucher }: { voucher: AccessoryVoucher }) {
+  if (voucher.balance <= 0) return <Badge tone="green">✓ Paid</Badge>;
+  if (voucher.received > 0) return <Badge tone="amber">Part paid</Badge>;
+  return <Badge tone="gray">Not paid</Badge>;
+}
+
+/** What the listed vouchers are worth, how much of it has been received, and what is still due. */
+function Summary({ vouchers }: { vouchers: AccessoryVoucher[] }) {
+  const sum = (f: (v: AccessoryVoucher) => number) => vouchers.reduce((n, v) => n + f(v), 0);
+  const cards = [
+    { label: 'Vouchers total', value: sum((v) => v.total), icon: '🧾' },
+    { label: 'Payment received', value: sum((v) => v.received), icon: '💰' },
+    { label: 'Still due', value: sum((v) => v.balance), icon: '⏳' },
+  ];
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 12 }}>
+      {cards.map((c) => (
+        <div key={c.label} className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span aria-hidden style={{ fontSize: 22 }}>
+            {c.icon}
+          </span>
+          <span>
+            <span className="block text-xs text-slate-500">{c.label}</span>
+            <span className="block text-base font-semibold text-slate-900">PKR {money(c.value)}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The money received on a voucher: record a payment, see each one; a Manager can remove a wrong entry. */
+function PaymentsDialog({ voucher, onClose }: { voucher: AccessoryVoucher; onClose: () => void }) {
+  const toast = useToast();
+  const [add, { isLoading }] = useAddAccessoryPaymentMutation();
+  const [remove, { isLoading: removing }] = useRemoveAccessoryPaymentMutation();
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+  const [f, setF] = useState({ amount: '', method: 'cash', reference: '', receivedOn: today });
+  const value = amount(f.amount);
+  const save = async () => {
+    try {
+      await add({ id: voucher.id, accessoryPaymentCreate: { amount: value, method: f.method as 'cash', reference: f.reference.trim() || null, receivedOn: f.receivedOn } }).unwrap();
+      toast.success(`PKR ${money(value)} received on ${voucher.voucherNo}`);
+      setF((s) => ({ ...s, amount: '', reference: '' }));
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title={`Payments — ${voucher.voucherNo} · ${voucher.customerName}`}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }} className="text-sm">
+        <span>
+          Total <b>PKR {money(voucher.total)}</b>
+        </span>
+        <span className="text-emerald-700">
+          Received <b>PKR {money(voucher.received)}</b>
+        </span>
+        <span>
+          Still due <b>PKR {money(voucher.balance)}</b>
+        </span>
+        <PaymentStatus voucher={voucher} />
+      </div>
+
+      <ul className="mt-3 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+        {voucher.advance > 0 && (
+          <li className="px-3 py-2 text-sm">
+            <b>PKR {money(voucher.advance)}</b> · advance with the voucher · {formatDate(voucher.voucherDate)}
+          </li>
+        )}
+        {voucher.payments.map((p) => (
+          <li key={p.id} className="px-3 py-2 text-sm" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span>
+              <b>PKR {money(p.amount)}</b> · {labelOf(PAYMENT_INSTRUMENTS, p.method)}
+              {p.reference ? ` ${p.reference}` : ''} · {formatDate(p.receivedOn)}
+              {p.receivedByName ? ` · recorded by ${p.receivedByName}` : ''}
+            </span>
+            {voucher.canRemovePayments && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={removing}
+                onClick={async () => {
+                  if (!window.confirm('Remove this payment?')) return;
+                  try {
+                    await remove({ id: voucher.id, paymentId: p.id }).unwrap();
+                    toast.success('Payment removed');
+                  } catch (e) {
+                    toast.error(e);
+                  }
+                }}
+              >
+                Remove
+              </Button>
+            )}
+          </li>
+        ))}
+        {!voucher.advance && !voucher.payments.length && <li className="px-3 py-2 text-sm text-slate-500">Nothing received yet.</li>}
+      </ul>
+
+      {voucher.canEdit && voucher.balance > 0 && (
+        <>
+          <h3 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Record a payment received</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+            <Field label="Amount (PKR)" htmlFor="ap-amount" required>
+              <Input id="ap-amount" inputMode="numeric" value={f.amount} onChange={(e) => setF((s) => ({ ...s, amount: e.target.value }))} placeholder={money(voucher.balance)} />
+            </Field>
+            <Field label="Paid by" htmlFor="ap-method">
+              <Select id="ap-method" value={f.method} onChange={(e) => setF((s) => ({ ...s, method: e.target.value }))}>
+                {PAYMENT_INSTRUMENTS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Reference no." htmlFor="ap-ref">
+              <Input id="ap-ref" value={f.reference} onChange={(e) => setF((s) => ({ ...s, reference: e.target.value }))} />
+            </Field>
+            <Field label="Received on" htmlFor="ap-date">
+              <Input id="ap-date" type="date" max={today} value={f.receivedOn} onChange={(e) => setF((s) => ({ ...s, receivedOn: e.target.value }))} />
+            </Field>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <Button loading={isLoading} disabled={!value || value > voucher.balance || !f.receivedOn} onClick={() => void save()}>
+              Payment received
+            </Button>
+            <Button variant="secondary" onClick={() => setF((s) => ({ ...s, amount: String(voucher.balance) }))}>
+              Full balance
+            </Button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
+
 function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId: number; voucher: AccessoryVoucher | null; onClose: () => void; onSaved: (v: AccessoryVoucher) => void }) {
   const toast = useToast();
   const { data, isLoading } = useListAccessoriesQuery({ dealershipId });
@@ -112,8 +261,8 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
   });
   // The chosen items: accessory id -> its own discount (as typed).
   const [chosen, setChosen] = useState<Record<number, string>>(() => Object.fromEntries((voucher?.items ?? []).map((i) => [i.accessoryId, i.discount ? String(i.discount) : ''])));
-  // Empty until typed: 25% of the total.
-  const [advance, setAdvance] = useState<string | null>(voucher ? String(voucher.advance) : null);
+  // Money actually received with the voucher: typed (or filled with the usual 25% by its button).
+  const [advance, setAdvance] = useState(voucher?.advance ? String(voucher.advance) : '');
   const [error, setError] = useState<string | null>(null);
   // The overall discount follows the number of items until another percentage is typed (a saved voucher keeps its own).
   const [typedPct, setTypedPct] = useState<{ parts: string; labour: string } | null>(() => {
@@ -146,10 +295,11 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
   const installDiscount = Math.round((installTotal * amount(pct.labour)) / 100);
   const installTax = Math.round(((installTotal - installDiscount) * INSTALL_TAX_PCT) / 100);
   const total = priceTotal - itemDiscount - priceDiscount + installTotal - installDiscount + installTax;
-  const paid = advance === null ? Math.round(total * 0.25) : amount(advance);
+  const paid = amount(advance);
+  const later = (voucher?.payments ?? []).reduce((n, p) => n + p.amount, 0);
 
   const save = async () => {
-    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : f.customerCnic.replace(/\D/g, '').length !== 13 ? 'Enter the CNIC (13 digits)' : !/^\S+@\S+\.\S+$/.test(f.customerEmail.trim()) ? 'Enter a valid email address' : !f.chassisNo.trim() ? 'Enter the chassis number' : !f.engineNo.trim() ? 'Enter the engine number' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid > total ? 'The advance is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
+    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : f.customerCnic.replace(/\D/g, '').length !== 13 ? 'Enter the CNIC (13 digits)' : !/^\S+@\S+\.\S+$/.test(f.customerEmail.trim()) ? 'Enter a valid email address' : !f.chassisNo.trim() ? 'Enter the chassis number' : !f.engineNo.trim() ? 'Enter the engine number' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
     setError(missing);
     if (missing) return;
     const body = {
@@ -288,8 +438,13 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
           <Field label="Discount on labour / installation (%)" htmlFor="av-ip" hint={typedPct ? 'Changed by hand' : 'Automatic: 4 items 8%, 5 or more 10%'}>
             <Input id="av-ip" inputMode="decimal" value={pct.labour} onChange={(e) => setTypedPct({ ...pct, labour: e.target.value })} />
           </Field>
-          <Field label="Advance (PKR)" htmlFor="av-adv" hint={advance === null ? '25% of the total; type another amount if different' : undefined}>
-            <Input id="av-adv" inputMode="numeric" value={advance ?? String(paid)} onChange={(e) => setAdvance(e.target.value)} />
+          <Field label="Advance received (PKR)" htmlFor="av-adv" hint="Only what the customer has actually paid">
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Input id="av-adv" inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value)} placeholder="0" />
+              <Button size="sm" variant="secondary" disabled={!total} onClick={() => setAdvance(String(Math.round(total * 0.25)))}>
+                25%
+              </Button>
+            </div>
           </Field>
           <Field label="Note" htmlFor="av-note">
             <Input id="av-note" value={f.notes} onChange={set('notes')} />
@@ -308,8 +463,9 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
           {totalRow('Discounts', itemDiscount + priceDiscount + installDiscount)}
           {totalRow(`Tax on installation (${INSTALL_TAX_PCT}%)`, installTax)}
           {totalRow('Total after discount', total, true)}
-          {totalRow('Advance', paid)}
-          {totalRow('Balance', total - paid, true)}
+          {totalRow('Advance received', paid)}
+          {later > 0 && totalRow('Later payments', later)}
+          {totalRow('Balance', total - paid - later, true)}
         </div>
       </div>
     </Dialog>
@@ -421,6 +577,7 @@ export default function AccessoriesPage() {
   const [q, setQ] = useState('');
   const [form, setForm] = useState<{ voucher: AccessoryVoucher | null } | null>(null);
   const [shown, setShown] = useState<AccessoryVoucher | null>(null);
+  const [paying, setPaying] = useState<number | null>(null);
   const { data, isLoading, isError, refetch } = useListAccessoryVouchersQuery({ dealershipId: jetour?.id ?? 0, q: q.trim() || undefined }, { skip: !jetour });
 
   if (!jetour) return <EmptyState title="Accessories vouchers are for Jetour" description="Your login has no Jetour access for them." />;
@@ -445,6 +602,7 @@ export default function AccessoriesPage() {
           <div style={{ maxWidth: 420 }}>
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer, phone, CNIC, chassis, PBO or voucher no." />
           </div>
+          {!!data?.items.length && <Summary vouchers={data.items} />}
           {isLoading ? (
             <Spinner className="mx-auto my-8 size-5 text-slate-400" />
           ) : isError ? (
@@ -456,7 +614,7 @@ export default function AccessoriesPage() {
               <table className="mt-3 min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                    {['Voucher no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Balance', 'Issued by', ''].map((h) => (
+                    {['Voucher no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Received', 'Balance', 'Payment', 'Issued by', ''].map((h) => (
                       <th key={h} className="py-1.5 pr-3 font-medium">
                         {h}
                       </th>
@@ -475,7 +633,11 @@ export default function AccessoriesPage() {
                       <td className="py-1.5 pr-3">{v.vehicle}</td>
                       <td className="py-1.5 pr-3">{v.items.length}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{money(v.total)}</td>
+                      <td className="py-1.5 pr-3 font-medium whitespace-nowrap text-emerald-700">{money(v.received)}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{money(v.balance)}</td>
+                      <td className="py-1.5 pr-3 whitespace-nowrap">
+                        <PaymentStatus voucher={v} />
+                      </td>
                       <td className="py-1.5 pr-3">{v.ownerName ?? '—'}</td>
                       <td className="py-1.5 whitespace-nowrap">
                         <span style={{ display: 'inline-flex', gap: 8 }}>
@@ -483,6 +645,11 @@ export default function AccessoriesPage() {
                             <PrintIcon />
                             View
                           </Button>
+                          {(v.canEdit || v.payments.length > 0) && (
+                            <Button size="sm" variant="secondary" onClick={() => setPaying(v.id)}>
+                              {v.canEdit && v.balance > 0 ? 'Payment received' : 'Payments'}
+                            </Button>
+                          )}
                           {v.canEdit && (
                             <Button size="sm" variant="secondary" onClick={() => setForm({ voucher: v })}>
                               Edit
@@ -511,6 +678,8 @@ export default function AccessoriesPage() {
         />
       )}
       {shown && <VoucherPrint voucher={shown} onClose={() => setShown(null)} />}
+      {/* Read from the list, so the amounts follow each payment. */}
+      {data?.items.some((v) => v.id === paying) && <PaymentsDialog voucher={data.items.find((v) => v.id === paying)!} onClose={() => setPaying(null)} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 /** Accessories vouchers (Jetour): the accessories price list and the voucher given to a customer. */
 import { Id, IdQuery, Timestamp, z } from '../../lib/zod';
 import { normalizeCnic } from '../master/normalize';
+import { PAYMENT_INSTRUMENTS } from './models';
 
 const rupees = z.number().min(0).max(100_000_000);
 const percent = z.number().min(0).max(100);
@@ -72,7 +73,13 @@ export const AccessoryVoucherSchema = z
     installationTaxPct: z.number(),
     installationTax: z.number(),
     total: z.number(),
+    /** The advance and every later payment. */
+    received: z.number(),
     balance: z.number(),
+    payments: z.array(
+      z.object({ id: Id, amount: z.number(), method: z.enum(PAYMENT_INSTRUMENTS), reference: z.string().nullable(), receivedOn: z.string(), receivedByName: z.string().nullable() }),
+    ),
+    canRemovePayments: z.boolean(),
     notes: z.string().nullable(),
     ownerId: Id,
     ownerName: z.string().nullable(),
@@ -81,5 +88,15 @@ export const AccessoryVoucherSchema = z
     updatedAt: Timestamp,
   })
   .openapi('AccessoryVoucher');
+/** Money received against a voucher after (or besides) its advance. */
+export const AccessoryPaymentCreate = z
+  .object({
+    amount: z.number().positive('Enter the amount received').max(100_000_000),
+    method: z.enum(PAYMENT_INSTRUMENTS),
+    reference: optional(80),
+    receivedOn: z.iso.date(),
+  })
+  .openapi('AccessoryPaymentCreate');
+export const AccessoryPaymentParams = z.object({ id: IdQuery, paymentId: IdQuery });
 export const AccessoryVoucherListQuery = z.object({ dealershipId: IdQuery, q: z.string().trim().max(60).optional() });
 export const AccessoryVouchersSchema = z.object({ items: z.array(AccessoryVoucherSchema) }).openapi('AccessoryVouchers');

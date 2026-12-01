@@ -629,6 +629,14 @@ export const resultExtension = {
     installation: { needs: { installation: true }, compute: (r: { installation: { toFixed(dp: number): string } }) => fromDecimal(r.installation, 2) },
     updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
   },
+  accessoryPayment: {
+    id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
+    dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },
+    voucherId: { needs: { voucherId: true }, compute: (r: { voucherId: bigint }) => fromBigInt(r.voucherId) },
+    amount: { needs: { amount: true }, compute: (r: { amount: { toFixed(dp: number): string } }) => fromDecimal(r.amount, 2) },
+    receivedOn: { needs: { receivedOn: true }, compute: (r: { receivedOn: Date }) => fromDate(r.receivedOn) },
+    createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint }) => fromBigInt(r.createdById) },
+  },
   accessoryVoucher: {
     id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
     dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },

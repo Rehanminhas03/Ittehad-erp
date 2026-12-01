@@ -4,7 +4,7 @@ import { ApiRouter } from '../../http/apiRouter';
 import { IdParam, z } from '../../lib/zod';
 import { deliveryEntity, leadEntity, ppfFormEntity, quotationEntity, salesOrderEntity, stockVehicleEntity, vehicleVariantEntity } from './entities';
 import { SalesPerm as P } from './permissions';
-import { AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
+import { AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
 import {
   ActionItemSchema,
   AdvanceVehicleStatusBody,
@@ -1058,6 +1058,28 @@ const accessoryVoucherActions = new ApiRouter('/sales/accessory-vouchers', 'Acce
     body: AccessoryVoucherUpdate,
     response: AccessoryVoucherSchema,
     handler: (ctx) => svc.updateAccessoryVoucher(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/payments',
+    operationId: 'addAccessoryPayment',
+    summary: 'Record a payment received on a voucher',
+    permission: [P.accessoriesCreate, P.accessoriesManage],
+    params: IdParam,
+    body: AccessoryPaymentCreate,
+    response: AccessoryVoucherSchema,
+    status: 201,
+    handler: (ctx) => svc.addAccessoryPayment(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'delete',
+    path: '/:id/payments/:paymentId',
+    operationId: 'removeAccessoryPayment',
+    summary: 'Remove a payment recorded by mistake (Managers)',
+    permission: P.accessoriesManage,
+    params: AccessoryPaymentParams,
+    response: AccessoryVoucherSchema,
+    handler: (ctx) => svc.removeAccessoryPayment(ctx, ctx.params.id, ctx.params.paymentId),
   });
 
 // ---- Leave applications (every member of the sales department; the AM / Manager decide) ----

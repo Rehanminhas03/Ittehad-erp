@@ -7,7 +7,7 @@ import { forbidden, notFound, validationError } from '../../../lib/errors';
 import { pakistanToday } from '../../../lib/dates';
 import type { z } from '../../../lib/zod';
 import { DocType, nextDocumentNumber } from '../../core/documents';
-import type { AccessoryCreate, AccessoryListQuery, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherUpdate } from '../accessorySchemas';
+import type { AccessoryCreate, AccessoryListQuery, AccessoryPaymentCreate, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherUpdate } from '../accessorySchemas';
 import { SalesPerm as P } from '../permissions';
 
 type Line = { accessoryId: number; name: string; price: number; installation: number; discount: number };
@@ -98,13 +98,28 @@ type VoucherRow = Awaited<ReturnType<EntityCtx['tx']['accessoryVoucher']['findMa
 async function present(ctx: EntityCtx, rows: VoucherRow[]) {
   const ids = [...new Set(rows.map((r) => Number(r.ownerId)))];
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } }) : [];
-  const name = new Map(users.map((u) => [Number(u.id), u.fullName]));
+  const paid = rows.length ? await ctx.tx.accessoryPayment.findMany({ where: { voucherId: { in: rows.map((r) => r.id) } }, orderBy: [{ receivedOn: 'asc' }, { id: 'asc' }] }) : [];
+  const receivers = [...new Set(paid.map((p) => Number(p.createdById)))].filter((x) => !ids.includes(x));
+  const more = receivers.length ? await ctx.tx.user.findMany({ where: { id: { in: receivers } }, select: { id: true, fullName: true } }) : [];
+  const name = new Map([...users, ...more].map((u) => [Number(u.id), u.fullName]));
   return rows.map((r) => {
     const dealershipId = Number(r.dealershipId);
     const items = r.items as unknown as Line[];
     const pricePct = Number(r.discountPricePct);
     const installPct = Number(r.discountInstallPct);
     const advance = Number(r.advance);
+    const payments = paid
+      .filter((p) => Number(p.voucherId) === Number(r.id))
+      .map((p) => ({
+        id: Number(p.id),
+        amount: Number(p.amount),
+        method: p.method as 'cash',
+        reference: p.reference,
+        receivedOn: String(p.receivedOn).slice(0, 10),
+        receivedByName: name.get(Number(p.createdById)) ?? null,
+      }));
+    const totals = voucherTotals(items, pricePct, installPct, advance);
+    const received = advance + payments.reduce((n, p) => n + p.amount, 0);
     return {
       id: Number(r.id),
       dealershipId,
@@ -123,7 +138,11 @@ async function present(ctx: EntityCtx, rows: VoucherRow[]) {
       discountPricePct: pricePct,
       discountInstallPct: installPct,
       advance,
-      ...voucherTotals(items, pricePct, installPct, advance),
+      ...totals,
+      received,
+      balance: totals.total - received,
+      payments,
+      canRemovePayments: holds(ctx, dealershipId, P.accessoriesManage),
       notes: r.notes,
       ownerId: Number(r.ownerId),
       ownerName: name.get(Number(r.ownerId)) ?? null,
@@ -215,7 +234,39 @@ export async function updateAccessoryVoucher(ctx: EntityCtx, id: number, input: 
   const { items: chosen, ...rest } = input;
   const items = await linesOf(ctx, dealershipId, chosen, r.items as unknown as Line[]);
   checkAdvance(items, input);
+  // The total cannot drop below what has already been received.
+  const later = (await ctx.tx.accessoryPayment.findMany({ where: { voucherId: id }, select: { amount: true } })).reduce((n, p) => n + Number(p.amount), 0);
+  if (voucherTotals(items, input.discountPricePct, input.discountInstallPct, input.advance + later).balance < 0) {
+    throw validationError([{ in: 'body', path: 'advance', message: 'The total would be less than what has already been received' }]);
+  }
   await ctx.tx.accessoryVoucher.update({ where: { id }, data: { ...rest, items, updatedAt: new Date(), updatedById: ctx.access.userId }, select: { id: true } });
   await ctx.audit({ entityType: 'sales.accessory_voucher', entityId: id, action: 'update', dealershipId, branchId: null, changes: { voucherNo: r.voucherNo } });
+  return getAccessoryVoucher(ctx, id);
+}
+
+// ---- payments ----
+export async function addAccessoryPayment(ctx: EntityCtx, id: number, input: z.output<typeof AccessoryPaymentCreate>) {
+  const r = await visible(ctx, id);
+  const dealershipId = Number(r.dealershipId);
+  if (!canEdit(ctx, dealershipId, Number(r.ownerId))) throw forbidden('Only whoever issued the voucher, or a Manager, records its payments');
+  const v = (await present(ctx, [r]))[0]!;
+  if (input.amount > v.balance) throw validationError([{ in: 'body', path: 'amount', message: `Only PKR ${v.balance.toLocaleString('en-US')} is still due` }]);
+  if (input.receivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The date cannot be in the future' }]);
+  await ctx.tx.accessoryPayment.create({
+    data: { dealershipId, voucherId: id, amount: input.amount, method: input.method, reference: input.reference, receivedOn: new Date(`${input.receivedOn}T00:00:00Z`), createdById: ctx.access.userId },
+    select: { id: true },
+  });
+  await ctx.audit({ entityType: 'sales.accessory_voucher', entityId: id, action: 'payment_received', dealershipId, branchId: null, changes: { amount: input.amount, method: input.method, reference: input.reference } });
+  return getAccessoryVoucher(ctx, id);
+}
+
+export async function removeAccessoryPayment(ctx: EntityCtx, id: number, paymentId: number) {
+  const r = await visible(ctx, id);
+  const dealershipId = Number(r.dealershipId);
+  if (!holds(ctx, dealershipId, P.accessoriesManage)) throw forbidden('Only a Manager removes a recorded payment');
+  const p = await ctx.tx.accessoryPayment.findUnique({ where: { id: paymentId } });
+  if (!p || Number(p.voucherId) !== id) throw notFound('Payment not found');
+  await ctx.tx.accessoryPayment.delete({ where: { id: paymentId } });
+  await ctx.audit({ entityType: 'sales.accessory_voucher', entityId: id, action: 'payment_removed', dealershipId, branchId: null, changes: { amount: Number(p.amount), method: p.method } });
   return getAccessoryVoucher(ctx, id);
 }

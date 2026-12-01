@@ -131,6 +131,8 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   single('Total Amount after discount (Prices + Installation / Tax)', num(v.total), true, 'left', true);
   const advancePct = v.total ? Math.round((v.advance / v.total) * 100) : 0;
   single(v.advance && Math.abs(v.advance - Math.round((v.total * advancePct) / 100)) <= 1 ? `Advance (${advancePct}%)` : 'Advance', num(v.advance));
+  const later = v.received - v.advance;
+  if (later > 0) single('Payments received after the advance', num(later));
   single('Balance', num(v.balance), true, 'left');
 
   if (v.notes) {

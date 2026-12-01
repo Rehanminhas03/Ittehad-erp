@@ -982,6 +982,27 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["AccessoryVoucher"],
       }),
+      addAccessoryPayment: build.mutation<
+        AddAccessoryPaymentApiResponse,
+        AddAccessoryPaymentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers/${queryArg.id}/payments`,
+          method: "POST",
+          body: queryArg.accessoryPaymentCreate,
+        }),
+        invalidatesTags: ["AccessoryVoucher"],
+      }),
+      removeAccessoryPayment: build.mutation<
+        RemoveAccessoryPaymentApiResponse,
+        RemoveAccessoryPaymentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers/${queryArg.id}/payments/${queryArg.paymentId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["AccessoryVoucher"],
+      }),
       listLeaveApplications: build.query<
         ListLeaveApplicationsApiResponse,
         ListLeaveApplicationsApiArg
@@ -3663,6 +3684,18 @@ export type UpdateAccessoryVoucherApiArg = {
   id: number;
   accessoryVoucherUpdate: AccessoryVoucherUpdate;
 };
+export type AddAccessoryPaymentApiResponse =
+  /** status 201 Success */ AccessoryVoucher;
+export type AddAccessoryPaymentApiArg = {
+  id: number;
+  accessoryPaymentCreate: AccessoryPaymentCreate;
+};
+export type RemoveAccessoryPaymentApiResponse =
+  /** status 200 Success */ AccessoryVoucher;
+export type RemoveAccessoryPaymentApiArg = {
+  id: number;
+  paymentId: number;
+};
 export type ListLeaveApplicationsApiResponse =
   /** status 200 Success */ LeaveApplicationPage;
 export type ListLeaveApplicationsApiArg = {
@@ -5131,7 +5164,17 @@ export type AccessoryVoucher = {
   installationTaxPct: number;
   installationTax: number;
   total: number;
+  received: number;
   balance: number;
+  payments: {
+    id: number;
+    amount: number;
+    method: "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+    reference: string | null;
+    receivedOn: string;
+    receivedByName: string | null;
+  }[];
+  canRemovePayments: boolean;
   notes: string | null;
   ownerId: number;
   ownerName: string | null;
@@ -5180,6 +5223,12 @@ export type AccessoryVoucherUpdate = {
   discountInstallPct?: number;
   advance?: number;
   notes?: string | null;
+};
+export type AccessoryPaymentCreate = {
+  amount: number;
+  method: "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+  reference?: string | null;
+  receivedOn: string;
 };
 export type LeaveApplication = {
   id: number;
@@ -5928,6 +5977,8 @@ export const {
   useGetAccessoryVoucherQuery,
   useLazyGetAccessoryVoucherQuery,
   useUpdateAccessoryVoucherMutation,
+  useAddAccessoryPaymentMutation,
+  useRemoveAccessoryPaymentMutation,
   useListLeaveApplicationsQuery,
   useLazyListLeaveApplicationsQuery,
   useApplyForLeaveMutation,

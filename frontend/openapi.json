@@ -9363,8 +9363,59 @@
           "total": {
             "type": "number"
           },
+          "received": {
+            "type": "number"
+          },
           "balance": {
             "type": "number"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "pay_order",
+                    "bank_draft",
+                    "cheque",
+                    "online_transfer",
+                    "cash"
+                  ]
+                },
+                "reference": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "receivedOn": {
+                  "type": "string"
+                },
+                "receivedByName": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "amount",
+                "method",
+                "reference",
+                "receivedOn",
+                "receivedByName"
+              ]
+            }
+          },
+          "canRemovePayments": {
+            "type": "boolean"
           },
           "notes": {
             "type": "string",
@@ -9417,7 +9468,10 @@
           "installationTaxPct",
           "installationTax",
           "total",
+          "received",
           "balance",
+          "payments",
+          "canRemovePayments",
           "notes",
           "ownerId",
           "ownerName",
@@ -9642,6 +9696,41 @@
           "engineNo",
           "vehicle",
           "items"
+        ]
+      },
+      "AccessoryPaymentCreate": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 100000000
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "pay_order",
+              "bank_draft",
+              "cheque",
+              "online_transfer",
+              "cash"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "amount",
+          "method",
+          "receivedOn"
         ]
       },
       "LeaveApplicationPage": {
@@ -42664,6 +42753,163 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVoucher"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessory-vouchers/{id}/payments": {
+      "post": {
+        "operationId": "addAccessoryPayment",
+        "summary": "Record a payment received on a voucher",
+        "description": "Requires: sales.accessories.create | sales.accessories.manage_prices",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryPaymentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVoucher"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessory-vouchers/{id}/payments/{paymentId}": {
+      "delete": {
+        "operationId": "removeAccessoryPayment",
+        "summary": "Remove a payment recorded by mistake (Managers)",
+        "description": "Requires: sales.accessories.manage_prices",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "paymentId",
+            "in": "path"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
