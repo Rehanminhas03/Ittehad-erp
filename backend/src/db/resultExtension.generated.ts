@@ -622,4 +622,21 @@ export const resultExtension = {
     ppfFormId: { needs: { ppfFormId: true }, compute: (r: { ppfFormId: bigint }) => fromBigInt(r.ppfFormId) },
     createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
   },
+  accessory: {
+    id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
+    dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },
+    price: { needs: { price: true }, compute: (r: { price: { toFixed(dp: number): string } }) => fromDecimal(r.price, 2) },
+    installation: { needs: { installation: true }, compute: (r: { installation: { toFixed(dp: number): string } }) => fromDecimal(r.installation, 2) },
+    updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
+  },
+  accessoryVoucher: {
+    id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
+    dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },
+    voucherDate: { needs: { voucherDate: true }, compute: (r: { voucherDate: Date }) => fromDate(r.voucherDate) },
+    ownerId: { needs: { ownerId: true }, compute: (r: { ownerId: bigint }) => fromBigInt(r.ownerId) },
+    discountPricePct: { needs: { discountPricePct: true }, compute: (r: { discountPricePct: { toFixed(dp: number): string } }) => fromDecimal(r.discountPricePct, 2) },
+    discountInstallPct: { needs: { discountInstallPct: true }, compute: (r: { discountInstallPct: { toFixed(dp: number): string } }) => fromDecimal(r.discountInstallPct, 2) },
+    advance: { needs: { advance: true }, compute: (r: { advance: { toFixed(dp: number): string } }) => fromDecimal(r.advance, 2) },
+    updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
+  },
 } as const;

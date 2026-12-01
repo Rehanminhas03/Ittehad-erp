@@ -14,6 +14,8 @@ export const addTagTypes = [
   "Delivery",
   "DeliveryPipeline",
   "DeliveryReport",
+  "Accessory",
+  "AccessoryVoucher",
   "LeaveApplication",
 ] as const;
 const injectedRtkApi = api
@@ -901,6 +903,84 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["DeliveryReport"],
+      }),
+      listAccessories: build.query<
+        ListAccessoriesApiResponse,
+        ListAccessoriesApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessories`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+          },
+        }),
+        providesTags: ["Accessory"],
+      }),
+      createAccessory: build.mutation<
+        CreateAccessoryApiResponse,
+        CreateAccessoryApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessories`,
+          method: "POST",
+          body: queryArg.accessoryCreate,
+        }),
+        invalidatesTags: ["Accessory"],
+      }),
+      updateAccessory: build.mutation<
+        UpdateAccessoryApiResponse,
+        UpdateAccessoryApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessories/${queryArg.id}`,
+          method: "PATCH",
+          body: queryArg.accessoryUpdate,
+        }),
+        invalidatesTags: ["Accessory"],
+      }),
+      listAccessoryVouchers: build.query<
+        ListAccessoryVouchersApiResponse,
+        ListAccessoryVouchersApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+            q: queryArg.q,
+          },
+        }),
+        providesTags: ["AccessoryVoucher"],
+      }),
+      createAccessoryVoucher: build.mutation<
+        CreateAccessoryVoucherApiResponse,
+        CreateAccessoryVoucherApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers`,
+          method: "POST",
+          body: queryArg.accessoryVoucherCreate,
+        }),
+        invalidatesTags: ["AccessoryVoucher"],
+      }),
+      getAccessoryVoucher: build.query<
+        GetAccessoryVoucherApiResponse,
+        GetAccessoryVoucherApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers/${queryArg.id}`,
+        }),
+        providesTags: ["AccessoryVoucher"],
+      }),
+      updateAccessoryVoucher: build.mutation<
+        UpdateAccessoryVoucherApiResponse,
+        UpdateAccessoryVoucherApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers/${queryArg.id}`,
+          method: "PATCH",
+          body: queryArg.accessoryVoucherUpdate,
+        }),
+        invalidatesTags: ["AccessoryVoucher"],
       }),
       listLeaveApplications: build.query<
         ListLeaveApplicationsApiResponse,
@@ -3548,6 +3628,41 @@ export type GetDeliveryReportApiArg = {
   from?: string;
   to?: string;
 };
+export type ListAccessoriesApiResponse = /** status 200 Success */ Accessories;
+export type ListAccessoriesApiArg = {
+  dealershipId: number;
+};
+export type CreateAccessoryApiResponse = /** status 201 Success */ Accessory;
+export type CreateAccessoryApiArg = {
+  accessoryCreate: AccessoryCreate;
+};
+export type UpdateAccessoryApiResponse = /** status 200 Success */ Accessory;
+export type UpdateAccessoryApiArg = {
+  id: number;
+  accessoryUpdate: AccessoryUpdate;
+};
+export type ListAccessoryVouchersApiResponse =
+  /** status 200 Success */ AccessoryVouchers;
+export type ListAccessoryVouchersApiArg = {
+  dealershipId: number;
+  q?: string;
+};
+export type CreateAccessoryVoucherApiResponse =
+  /** status 201 Success */ AccessoryVoucher;
+export type CreateAccessoryVoucherApiArg = {
+  accessoryVoucherCreate: AccessoryVoucherCreate;
+};
+export type GetAccessoryVoucherApiResponse =
+  /** status 200 Success */ AccessoryVoucher;
+export type GetAccessoryVoucherApiArg = {
+  id: number;
+};
+export type UpdateAccessoryVoucherApiResponse =
+  /** status 200 Success */ AccessoryVoucher;
+export type UpdateAccessoryVoucherApiArg = {
+  id: number;
+  accessoryVoucherUpdate: AccessoryVoucherUpdate;
+};
 export type ListLeaveApplicationsApiResponse =
   /** status 200 Success */ LeaveApplicationPage;
 export type ListLeaveApplicationsApiArg = {
@@ -4960,6 +5075,112 @@ export type DeliveryReport = {
     delivered: number;
   }[];
 };
+export type Accessory = {
+  id: number;
+  dealershipId: number;
+  name: string;
+  price: number;
+  installation: number;
+  isActive: boolean;
+};
+export type Accessories = {
+  canManagePrices: boolean;
+  items: Accessory[];
+};
+export type AccessoryCreate = {
+  dealershipId: number;
+  name: string;
+  price: number;
+  installation?: number;
+};
+export type AccessoryUpdate = {
+  name?: string;
+  price?: number;
+  installation?: number;
+  isActive?: boolean;
+};
+export type AccessoryVoucher = {
+  id: number;
+  dealershipId: number;
+  voucherNo: string;
+  voucherDate: string;
+  customerName: string;
+  customerMobile: string;
+  customerEmail: string | null;
+  customerCnic: string | null;
+  chassisNo: string | null;
+  engineNo: string | null;
+  referredBy: string | null;
+  pboNo: string | null;
+  vehicle: string;
+  items: {
+    accessoryId: number;
+    name: string;
+    price: number;
+    installation: number;
+    discount: number;
+  }[];
+  discountPricePct: number;
+  discountInstallPct: number;
+  advance: number;
+  priceTotal: number;
+  installationTotal: number;
+  itemDiscount: number;
+  priceDiscount: number;
+  installationDiscount: number;
+  installationTaxPct: number;
+  installationTax: number;
+  total: number;
+  balance: number;
+  notes: string | null;
+  ownerId: number;
+  ownerName: string | null;
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+export type AccessoryVouchers = {
+  items: AccessoryVoucher[];
+};
+export type AccessoryVoucherCreate = {
+  dealershipId: number;
+  customerName: string;
+  customerMobile: string;
+  customerEmail: string;
+  customerCnic: string;
+  chassisNo: string;
+  engineNo: string;
+  referredBy?: string | null;
+  pboNo?: string | null;
+  vehicle: string;
+  items: {
+    accessoryId: number;
+    discount?: number;
+  }[];
+  discountPricePct?: number;
+  discountInstallPct?: number;
+  advance?: number;
+  notes?: string | null;
+};
+export type AccessoryVoucherUpdate = {
+  customerName: string;
+  customerMobile: string;
+  customerEmail: string;
+  customerCnic: string;
+  chassisNo: string;
+  engineNo: string;
+  referredBy?: string | null;
+  pboNo?: string | null;
+  vehicle: string;
+  items: {
+    accessoryId: number;
+    discount?: number;
+  }[];
+  discountPricePct?: number;
+  discountInstallPct?: number;
+  advance?: number;
+  notes?: string | null;
+};
 export type LeaveApplication = {
   id: number;
   dealershipId: number;
@@ -5697,6 +5918,16 @@ export const {
   useLazyGetDeliveryPipelineQuery,
   useGetDeliveryReportQuery,
   useLazyGetDeliveryReportQuery,
+  useListAccessoriesQuery,
+  useLazyListAccessoriesQuery,
+  useCreateAccessoryMutation,
+  useUpdateAccessoryMutation,
+  useListAccessoryVouchersQuery,
+  useLazyListAccessoryVouchersQuery,
+  useCreateAccessoryVoucherMutation,
+  useGetAccessoryVoucherQuery,
+  useLazyGetAccessoryVoucherQuery,
+  useUpdateAccessoryVoucherMutation,
   useListLeaveApplicationsQuery,
   useLazyListLeaveApplicationsQuery,
   useApplyForLeaveMutation,

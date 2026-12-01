@@ -20,6 +20,7 @@ export const DocType = {
   invoice: 'INV',
   leaveApplication: 'LV',
   lead: 'LD',
+  accessoryVoucher: 'AC',
   receipt: 'RC',
   disbursement: 'PV',
 } as const;

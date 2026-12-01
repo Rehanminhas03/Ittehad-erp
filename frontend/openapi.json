@@ -9125,6 +9125,525 @@
           "byMonth"
         ]
       },
+      "Accessories": {
+        "type": "object",
+        "properties": {
+          "canManagePrices": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Accessory"
+            }
+          }
+        },
+        "required": [
+          "canManagePrices",
+          "items"
+        ]
+      },
+      "Accessory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "installation": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "dealershipId",
+          "name",
+          "price",
+          "installation",
+          "isActive"
+        ]
+      },
+      "AccessoryCreate": {
+        "type": "object",
+        "properties": {
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "installation": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "default": 0
+          }
+        },
+        "required": [
+          "dealershipId",
+          "name",
+          "price"
+        ]
+      },
+      "AccessoryUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "installation": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccessoryVouchers": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessoryVoucher"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AccessoryVoucher": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "voucherNo": {
+            "type": "string"
+          },
+          "voucherDate": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerMobile": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerCnic": {
+            "type": "string",
+            "nullable": true
+          },
+          "chassisNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "engineNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "referredBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "pboNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accessoryId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "installation": {
+                  "type": "number"
+                },
+                "discount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "accessoryId",
+                "name",
+                "price",
+                "installation",
+                "discount"
+              ]
+            }
+          },
+          "discountPricePct": {
+            "type": "number"
+          },
+          "discountInstallPct": {
+            "type": "number"
+          },
+          "advance": {
+            "type": "number"
+          },
+          "priceTotal": {
+            "type": "number"
+          },
+          "installationTotal": {
+            "type": "number"
+          },
+          "itemDiscount": {
+            "type": "number"
+          },
+          "priceDiscount": {
+            "type": "number"
+          },
+          "installationDiscount": {
+            "type": "number"
+          },
+          "installationTaxPct": {
+            "type": "number"
+          },
+          "installationTax": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "ownerId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "dealershipId",
+          "voucherNo",
+          "voucherDate",
+          "customerName",
+          "customerMobile",
+          "customerEmail",
+          "customerCnic",
+          "chassisNo",
+          "engineNo",
+          "referredBy",
+          "pboNo",
+          "vehicle",
+          "items",
+          "discountPricePct",
+          "discountInstallPct",
+          "advance",
+          "priceTotal",
+          "installationTotal",
+          "itemDiscount",
+          "priceDiscount",
+          "installationDiscount",
+          "installationTaxPct",
+          "installationTax",
+          "total",
+          "balance",
+          "notes",
+          "ownerId",
+          "ownerName",
+          "canEdit",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AccessoryVoucherCreate": {
+        "type": "object",
+        "properties": {
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "customerMobile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "customerEmail": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "customerCnic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 25
+          },
+          "chassisNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "engineNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "referredBy": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "pboNo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "vehicle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accessoryId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "discount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "default": 0
+                }
+              },
+              "required": [
+                "accessoryId"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 30
+          },
+          "discountPricePct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0
+          },
+          "discountInstallPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0
+          },
+          "advance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "default": 0
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "dealershipId",
+          "customerName",
+          "customerMobile",
+          "customerEmail",
+          "customerCnic",
+          "chassisNo",
+          "engineNo",
+          "vehicle",
+          "items"
+        ]
+      },
+      "AccessoryVoucherUpdate": {
+        "type": "object",
+        "properties": {
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "customerMobile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "customerEmail": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "customerCnic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 25
+          },
+          "chassisNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "engineNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "referredBy": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "pboNo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "vehicle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accessoryId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "discount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "default": 0
+                }
+              },
+              "required": [
+                "accessoryId"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 30
+          },
+          "discountPricePct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0
+          },
+          "discountInstallPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0
+          },
+          "advance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "default": 0
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "customerName",
+          "customerMobile",
+          "customerEmail",
+          "customerCnic",
+          "chassisNo",
+          "engineNo",
+          "vehicle",
+          "items"
+        ]
+      },
       "LeaveApplicationPage": {
         "type": "object",
         "properties": {
@@ -41654,6 +42173,504 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeliveryReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessories": {
+      "get": {
+        "operationId": "listAccessories",
+        "summary": "The accessories price list",
+        "description": "Requires: sales.accessories.view_own | sales.accessories.view_all | sales.accessories.create | sales.accessories.manage_prices",
+        "tags": [
+          "Accessory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "dealershipId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accessories"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAccessory",
+        "summary": "Add an item to the price list",
+        "description": "Requires: sales.accessories.manage_prices",
+        "tags": [
+          "Accessory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accessory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessories/{id}": {
+      "patch": {
+        "operationId": "updateAccessory",
+        "summary": "Change a price, a name, or take an item off the list",
+        "description": "Requires: sales.accessories.manage_prices",
+        "tags": [
+          "Accessory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accessory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessory-vouchers": {
+      "get": {
+        "operationId": "listAccessoryVouchers",
+        "summary": "Accessories vouchers: your own, or all for the Managers",
+        "description": "Requires: sales.accessories.view_own | sales.accessories.view_all | sales.accessories.create | sales.accessories.manage_prices",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "dealershipId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVouchers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAccessoryVoucher",
+        "summary": "Issue an accessories voucher",
+        "description": "Requires: sales.accessories.create",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryVoucherCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVoucher"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessory-vouchers/{id}": {
+      "get": {
+        "operationId": "getAccessoryVoucher",
+        "summary": "One accessories voucher",
+        "description": "Requires: sales.accessories.view_own | sales.accessories.view_all | sales.accessories.create | sales.accessories.manage_prices",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVoucher"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateAccessoryVoucher",
+        "summary": "Correct an accessories voucher",
+        "description": "Requires: sales.accessories.create | sales.accessories.manage_prices",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryVoucherUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVoucher"
                 }
               }
             }

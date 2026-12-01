@@ -2360,3 +2360,51 @@ model PpfPhoto {
   @@map("ppf_photo")
   @@schema("sales")
 }
+
+/// The accessories price list of a dealership (Jetour).
+model Accessory {
+  id           BigInt   @id @default(autoincrement())
+  dealershipId BigInt   @map("dealership_id")
+  name         String
+  price        Decimal  @db.Decimal(14, 2)
+  installation Decimal  @default(0) @db.Decimal(14, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById  BigInt?  @map("updated_by_id")
+
+  @@index([dealershipId], map: "accessory_dealership_id_index")
+  @@map("accessory")
+  @@schema("sales")
+}
+
+/// An accessories voucher given to a customer; its items keep the prices they were issued at.
+model AccessoryVoucher {
+  id                 BigInt   @id @default(autoincrement())
+  dealershipId       BigInt   @map("dealership_id")
+  voucherNo          String   @unique(map: "accessory_voucher_no_uq") @map("voucher_no")
+  voucherDate        DateTime @map("voucher_date") @db.Date
+  ownerId            BigInt   @map("owner_id")
+  customerName       String   @map("customer_name")
+  customerMobile     String   @map("customer_mobile")
+  customerEmail      String?  @map("customer_email")
+  customerCnic       String?  @map("customer_cnic")
+  chassisNo          String?  @map("chassis_no")
+  engineNo           String?  @map("engine_no")
+  referredBy         String?  @map("referred_by")
+  pboNo              String?  @map("pbo_no")
+  vehicle            String
+  items              Json
+  discountPricePct   Decimal  @default(0) @map("discount_price_pct") @db.Decimal(5, 2)
+  discountInstallPct Decimal  @default(0) @map("discount_install_pct") @db.Decimal(5, 2)
+  advance            Decimal  @default(0) @db.Decimal(14, 2)
+  notes              String?
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById        BigInt?  @map("updated_by_id")
+
+  @@index([dealershipId, ownerId], map: "accessory_voucher_dealership_owner_index")
+  @@map("accessory_voucher")
+  @@schema("sales")
+}

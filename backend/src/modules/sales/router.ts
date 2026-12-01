@@ -4,6 +4,7 @@ import { ApiRouter } from '../../http/apiRouter';
 import { IdParam, z } from '../../lib/zod';
 import { deliveryEntity, leadEntity, ppfFormEntity, quotationEntity, salesOrderEntity, stockVehicleEntity, vehicleVariantEntity } from './entities';
 import { SalesPerm as P } from './permissions';
+import { AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
 import {
   ActionItemSchema,
   AdvanceVehicleStatusBody,
@@ -980,6 +981,85 @@ const deliveryReportActions = new ApiRouter('/sales/delivery-report', 'DeliveryR
   handler: (ctx) => svc.deliveryReport(ctx, ctx.query),
 });
 
+// ---- Accessories vouchers (Jetour): the price list and the customer's voucher ----
+const ACCESSORY_USERS = [P.accessoriesViewOwn, P.accessoriesViewAll, P.accessoriesCreate, P.accessoriesManage];
+const accessoryActions = new ApiRouter('/sales/accessories', 'Accessory')
+  .route({
+    method: 'get',
+    path: '/',
+    operationId: 'listAccessories',
+    summary: 'The accessories price list',
+    permission: ACCESSORY_USERS,
+    query: AccessoryListQuery,
+    response: AccessoriesSchema,
+    handler: (ctx) => svc.listAccessories(ctx, ctx.query),
+  })
+  .route({
+    method: 'post',
+    path: '/',
+    operationId: 'createAccessory',
+    summary: 'Add an item to the price list',
+    permission: P.accessoriesManage,
+    body: AccessoryCreate,
+    response: AccessorySchema,
+    status: 201,
+    handler: (ctx) => svc.createAccessory(ctx, ctx.body),
+  })
+  .route({
+    method: 'patch',
+    path: '/:id',
+    operationId: 'updateAccessory',
+    summary: 'Change a price, a name, or take an item off the list',
+    permission: P.accessoriesManage,
+    params: IdParam,
+    body: AccessoryUpdate,
+    response: AccessorySchema,
+    handler: (ctx) => svc.updateAccessory(ctx, ctx.params.id, ctx.body),
+  });
+const accessoryVoucherActions = new ApiRouter('/sales/accessory-vouchers', 'AccessoryVoucher')
+  .route({
+    method: 'get',
+    path: '/',
+    operationId: 'listAccessoryVouchers',
+    summary: 'Accessories vouchers: your own, or all for the Managers',
+    permission: ACCESSORY_USERS,
+    query: AccessoryVoucherListQuery,
+    response: AccessoryVouchersSchema,
+    handler: (ctx) => svc.listAccessoryVouchers(ctx, ctx.query),
+  })
+  .route({
+    method: 'get',
+    path: '/:id',
+    operationId: 'getAccessoryVoucher',
+    summary: 'One accessories voucher',
+    permission: ACCESSORY_USERS,
+    params: IdParam,
+    response: AccessoryVoucherSchema,
+    handler: (ctx) => svc.getAccessoryVoucher(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/',
+    operationId: 'createAccessoryVoucher',
+    summary: 'Issue an accessories voucher',
+    permission: P.accessoriesCreate,
+    body: AccessoryVoucherCreate,
+    response: AccessoryVoucherSchema,
+    status: 201,
+    handler: (ctx) => svc.createAccessoryVoucher(ctx, ctx.body),
+  })
+  .route({
+    method: 'patch',
+    path: '/:id',
+    operationId: 'updateAccessoryVoucher',
+    summary: 'Correct an accessories voucher',
+    permission: [P.accessoriesCreate, P.accessoriesManage],
+    params: IdParam,
+    body: AccessoryVoucherUpdate,
+    response: AccessoryVoucherSchema,
+    handler: (ctx) => svc.updateAccessoryVoucher(ctx, ctx.params.id, ctx.body),
+  });
+
 // ---- Leave applications (every member of the sales department; the AM / Manager decide) ----
 const LEAVE_USERS = [P.leaveApply, P.leaveApprove];
 const leaveActions = new ApiRouter('/sales/leave', 'LeaveApplication')
@@ -1052,6 +1132,8 @@ export const salesRouters = [
   variantActions,
   ppfActions,
   ppfSlotActions,
+  accessoryActions,
+  accessoryVoucherActions,
   buildEntityRouter(leadEntity, svc.leads).router,
   buildEntityRouter(salesOrderEntity, svc.orders).router,
   buildEntityRouter(deliveryEntity, svc.deliveries).router,

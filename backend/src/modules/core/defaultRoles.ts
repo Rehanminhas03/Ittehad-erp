@@ -49,6 +49,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
     delegatedBy: SALES_TEAM,
     description: 'Logs walk-ins and calls, follows them up and converts own leads. Sees only own leads and the sales orders raised for them.',
     patterns: [
+      'sales.accessories.view_own', 'sales.accessories.create',
       'sales.leave.apply',
       'core.dealerships.view', 'core.branches.view', 'master.models.view',
       'sales.leads.view_own', 'sales.leads.create', 'sales.leads.update_own', 'sales.leads.convert_own', 'sales.orders.view_own',
@@ -61,6 +62,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
     delegatedBy: SALES_TEAM,
     description: 'Works social / digital leads: at least 3 follow-ups before exhausting, marks visits, converts own leads.',
     patterns: [
+      'sales.accessories.view_own', 'sales.accessories.create',
       'sales.leave.apply',
       'core.dealerships.view', 'core.branches.view', 'master.models.view',
       'sales.leads.view_own', 'sales.leads.create', 'sales.leads.update_own', 'sales.leads.convert_own', 'sales.leads.record_visit', 'sales.orders.view_own',
@@ -76,6 +78,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
     delegatedBy: SALES_TEAM,
     description: "Oversees every lead of the dealership; logs leads for a salesperson or themselves and converts their own; converts other salespeople's leads only when sent to them as a duplicate customer; reopens exhausted leads; follows orders: marks an approved order's car in transit and schedules the delivery once the car is received.",
     patterns: [
+      'sales.accessories.view_all', 'sales.accessories.create',
       'master.customers.view',
       'sales.leave.apply', 'sales.leave.approve',
       'core.dealerships.view', 'core.branches.view', 'master.models.view', 'sales.leads.view_all', 'sales.leads.convert_escalated',
@@ -93,6 +96,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
     delegatedBy: SALES_TEAM,
     description: 'Department head: everything the Assistant Manager sees, the team report and track record, all orders and stock; logs and converts own leads (with quotations and PPF vouchers); reopens exhausted leads; approves orders (draft or submitted), marks their car in transit and schedules the delivery once the car is received; hires, resets and deactivates sales staff.',
     patterns: [
+      'sales.accessories.view_all', 'sales.accessories.create', 'sales.accessories.manage_prices',
       'master.customers.view',
       'sales.leave.apply', 'sales.leave.approve',
       'core.dealerships.view', 'core.branches.view', 'master.models.view', 'master.models.manage_brand', 'core.roles.view',

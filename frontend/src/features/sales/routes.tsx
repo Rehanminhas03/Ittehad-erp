@@ -22,6 +22,8 @@ const DeliveryStatusPage = lazy(() => import('./deliveries/DeliveryStatusPage'))
 const LeaveListPage = lazy(() => import('./leave/LeaveListPage'));
 const LeaveDetailPage = lazy(() => import('./leave/LeaveDetailPage'));
 
+const AccessoriesPage = lazy(() => import('./accessories/AccessoriesPage'));
+
 /** Sales module routes (lazy-loaded as one chunk from the app router). */
 export default function SalesRoutes() {
   return (
@@ -34,6 +36,16 @@ export default function SalesRoutes() {
       {entityRoutes('quotations', quotationView, { create: <Suspense fallback={<PageSpinner />}><StandaloneDocumentPage kind="quotation" /></Suspense> })}
       {entityRoutes('ppf-forms', ppfView, { create: <Suspense fallback={<PageSpinner />}><StandaloneDocumentPage kind="ppf" /></Suspense> })}
       {entityRoutes('variants', variantView)}
+      <Route
+        path="accessories"
+        element={
+          <RequirePermission any={['sales.accessories.view_own', 'sales.accessories.view_all']}>
+            <Suspense fallback={<PageSpinner />}>
+              <AccessoriesPage />
+            </Suspense>
+          </RequirePermission>
+        }
+      />
       <Route
         path="document-formats"
         element={

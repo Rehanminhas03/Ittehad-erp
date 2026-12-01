@@ -65,6 +65,10 @@ export const SalesPerm = definePermissions('sales', {
   ppfCreate: ['sales.ppf.create', 'Fill in PPF forms when the customer agrees (own leads, or any lead with the edit-all right)'],
   ppfUpdate: ['sales.ppf.update', 'Correct any PPF form in scope'],
   ppfUpdateOwn: ['sales.ppf.update_own', 'Correct PPF forms of your own leads'],
+  accessoriesViewOwn: ['sales.accessories.view_own', 'View own accessories vouchers'],
+  accessoriesViewAll: ['sales.accessories.view_all', 'View every accessories voucher of the dealership'],
+  accessoriesCreate: ['sales.accessories.create', 'Issue accessories vouchers and correct your own'],
+  accessoriesManage: ['sales.accessories.manage_prices', 'Change the accessories price list and correct any accessories voucher'],
   ppfSlots: ['sales.ppf.slots', 'PPF bay: book a car into a day directly (cars from our own reference), cancel bookings and see who booked each day'],
 
   deliveriesViewAll: ['sales.deliveries.view_all', 'View all deliveries in scope'],
