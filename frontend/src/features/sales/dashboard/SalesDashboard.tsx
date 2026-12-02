@@ -100,10 +100,10 @@ const arrivedColumns = (onDeliver: ((v: StockVehicle) => void) | null) => [
 /** "Car delivered" on a received car that is on an order: opens the hand-over once the car is ready for delivery. */
 function DeliverCar({ car, onDeliver }: { car: StockVehicle; onDeliver: ((v: StockVehicle) => void) | null }) {
   if (!onDeliver || !car.orderId) return null;
-  if (car.status !== 'ready_for_delivery')
+  if (car.status === 'hold')
     return (
       <Link to={`/sales/orders/${car.orderId}`} className="text-xs font-medium text-brand-700 hover:underline">
-        Mark ready first
+        On hold: open the order
       </Link>
     );
   return (
@@ -263,7 +263,6 @@ export function SalesDashboard() {
       { label: 'Waiting for a vehicle', value: orders?.awaitingVehicle, icon: 'order', tone: 'orange', to: '/sales/delivery-status?range=all&stage=waiting', hint: 'Booked, car not dispatched yet' },
       { label: 'Free stock', value: stock?.free, icon: 'car', tone: 'blue', to: '/sales/stock?allocated=false' },
       { label: 'Ready for delivery', value: stock?.byStatus.ready_for_delivery ?? 0, icon: 'check', tone: 'aqua', to: '/sales/stock?status=ready_for_delivery' },
-      { label: 'Deliveries scheduled', value: data?.deliveries?.scheduled, icon: 'truck', tone: 'violet', to: '/sales/delivery-status?range=all&stage=scheduled' },
     ],
   };
   const tiles = byLayout[layout];

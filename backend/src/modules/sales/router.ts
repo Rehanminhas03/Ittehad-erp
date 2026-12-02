@@ -870,18 +870,6 @@ const orderActions = new ApiRouter('/sales/orders', 'SalesOrder')
   })
   .route({
     method: 'post',
-    path: '/:id/deliveries',
-    operationId: 'scheduleDelivery',
-    summary: 'Schedule delivery of an approved order with a vehicle',
-    permission: P.deliveriesSchedule,
-    params: IdParam,
-    body: ScheduleDeliveryBody,
-    response: DeliveryRead,
-    status: 201,
-    handler: (ctx) => svc.scheduleDelivery(ctx, ctx.params.id, ctx.body),
-  })
-  .route({
-    method: 'post',
     path: '/:id/deliver',
     operationId: 'deliverOrder',
     summary: 'Mark as delivered: hand over the ready car of an approved order in one step',

@@ -148,7 +148,8 @@ function DeliveryTeamLogistics({ order }: { order: SalesOrder }) {
   const step = status ? VEHICLE_PIPELINE.indexOf(status as (typeof VEHICLE_PIPELINE)[number]) : -1;
   // In transit needs a booked order.
   const nextStep = step >= 0 && step < VEHICLE_PIPELINE.length - 1 ? VEHICLE_PIPELINE[step + 1] : null;
-  const next = nextStep === 'in_transit' && order.status !== 'approved' ? null : nextStep;
+  // Received is the last step: from there the car is handed over (Mark as delivered). There is no step in between.
+  const next = (nextStep === 'in_transit' && order.status !== 'approved') || nextStep === 'ready_for_delivery' ? null : nextStep;
 
   const run = async (target: string, pdi?: { done: boolean; issue: boolean; notes: string | null }) => {
     setPending(target);
@@ -173,7 +174,7 @@ function DeliveryTeamLogistics({ order }: { order: SalesOrder }) {
         <div className="space-y-4 text-sm">
           <Pipeline status={status} />
           {/* Ready: hand the car over. */}
-          {status === 'ready_for_delivery' &&
+          {(status === 'received' || status === 'ready_for_delivery') &&
             (order.status === 'approved' ? (
               perm.canIn(P.deliveriesComplete, order.dealershipId, order.branchId) && (
                 <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2">

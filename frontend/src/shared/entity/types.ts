@@ -235,6 +235,8 @@ export interface EntityViewConfig<T extends { id: number }> {
     transition: { useMutation: MutationHook<any, T>; toArg: (id: number, action: string, comment?: string) => unknown };
     /** Steps left off the progress bar for some users (e.g. "Visited" for walk-in salespeople). */
     hiddenStates?: (perm: PermissionApi) => string[];
+    /** Steps after the last state (e.g. an order's invoice received / given to the customer): done or not yet, for this record. */
+    extraSteps?: (row: T) => { key: string; label: string; done: boolean }[];
   };
 }
 

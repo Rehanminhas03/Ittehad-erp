@@ -226,11 +226,11 @@ export async function buildAcceptanceNotePdf(f: AcceptanceForm, fileLabel: strin
     doc.text(i === 9 ? '10)' : `${i + 1})`, L + 1, y + 4.4);
     doc.text(text, i === 9 ? L + 13 : L + 6.5, y + 4.4);
     doc.rect(R - 15, y, 6.4, 6.4);
-    y += 8.6;
+    y += 7.4;
   });
 
   // ---- Items handed over ----
-  y += 7;
+  y += 5;
   bar('Delivered above said vehicle to the Authorized Receiver along with the following items', 7, true);
   y += 3.5;
   font(9.2);
@@ -247,7 +247,7 @@ export async function buildAcceptanceNotePdf(f: AcceptanceForm, fileLabel: strin
   doc.rect(L + 128, y, 5.6, 5.6);
   doc.text('Keys (QTY)', L + 138, y + 4);
   doc.line(L + 158, y + 4.6, L + 172, y + 4.6);
-  y += 14;
+  y += 12;
 
   // ---- Remarks ----
   doc.setLineWidth(0.3);
@@ -259,11 +259,11 @@ export async function buildAcceptanceNotePdf(f: AcceptanceForm, fileLabel: strin
   y += 13;
 
   // ---- Acknowledgement and signatures ----
-  y += 7;
+  y += 5;
   font(8.8, 'bolditalic');
   doc.text('I hereby, acknowledge that I have taken the delivery of the said Vehicle with all relevant information documents &', W / 2, y, { align: 'center' });
   doc.text('accessories.', W / 2, y + 4.6, { align: 'center' });
-  y += 20;
+  y += 16;
   doc.line(L, y, L + 58, y);
   doc.line(R - 62, y, R, y);
   font(9.2, 'bolditalic');

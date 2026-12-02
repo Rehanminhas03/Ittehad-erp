@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BankInput } from '../../../components/BankInput/BankInput';
 import { Badge, Button, Field, Input, Section, Select, Spinner } from '@/shared/components/ui';
 import { karachiToday } from '@/shared/components';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -122,18 +123,18 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
               ))}
             </Select>
           </Field>
-          <Field label="Instrument no. / reference" htmlFor="op-ref">
-            <Input id="op-ref" value={v.reference} onChange={set('reference')} />
+          <Field label="Instrument no. / reference" htmlFor="op-ref" required={v.instrument !== 'cash'} error={errors.reference}>
+            <Input id="op-ref" value={v.reference} onChange={set('reference')} invalid={!!errors.reference} />
           </Field>
           <Field label="Bank" htmlFor="op-bank">
-            <Input id="op-bank" value={v.bank} onChange={set('bank')} />
+            <BankInput id="op-bank" value={v.bank} onChange={(bank) => setV((s) => ({ ...s, bank }))} />
           </Field>
           <Field label="Note" htmlFor="op-note" className="sm:col-span-2">
             <Input id="op-note" value={v.note} onChange={set('note')} placeholder="e.g. Full payment before delivery" />
           </Field>
           <div className="flex items-end gap-2">
             <Button
-              disabled={!v.amount.trim()}
+              disabled={!v.amount.trim() || (v.instrument !== 'cash' && !v.reference.trim())}
               loading={adding}
               onClick={async () => {
                 setErrors({});

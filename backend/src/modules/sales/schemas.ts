@@ -959,7 +959,7 @@ const TrackLeadRow = z.object({
   convertedBy: z.string().nullable(),
 });
 // ---- Delivery pipeline (Deliveries page) ----------------------------------------------------------
-const PIPELINE_STAGE = z.enum(['waiting', 'in_transit', 'received', 'scheduled', 'delivered']);
+const PIPELINE_STAGE = z.enum(['waiting', 'in_transit', 'received', 'delivered']);
 export const DeliveryPipelineQuery = z
   .object({
     stage: PIPELINE_STAGE.optional(),
@@ -978,7 +978,7 @@ export const DeliveryPipelineQuery = z
 export const DeliveryPipelineSchema = z
   .object({
     stage: PIPELINE_STAGE,
-    counts: z.object({ waiting: z.number().int(), in_transit: z.number().int(), received: z.number().int(), scheduled: z.number().int(), delivered: z.number().int() }),
+    counts: z.object({ waiting: z.number().int(), in_transit: z.number().int(), received: z.number().int(), delivered: z.number().int() }),
     items: z.array(
       z.object({
         orderId: Id,
@@ -1458,6 +1458,10 @@ export const OrderPaymentCreate = z
     receivedOn: isoDate,
     note: optionalText(500),
   })
+  // Cash has no number; every other instrument is recorded with its number or reference.
+  .superRefine((v, c) => {
+    if (v.instrument !== 'cash' && !v.reference) c.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the instrument number or reference' });
+  })
   .openapi('OrderPaymentCreate');
 export const OrderPaymentsSchema = z
   .object({
@@ -1517,6 +1521,9 @@ export const SalesOrderUpdate = z
     customerMobile: optionalText(20),
     customerCnic: optionalText(20),
     customerNtn: optionalText(20),
+    customerAddress: optionalText(300),
+    customerEmail: optionalText(160),
+    customerOccupation: optionalText(120),
     /** A corporate order's company details (kept on its lead). */
     companyName: optionalText(160),
     contactDesignation: optionalText(80),
@@ -1680,6 +1687,9 @@ export const DeliverySchema = z.object({
   salespersonId: Id,
   salespersonName: z.string().optional(),
   scheduledDate: z.string(),
+  /** Who handed the car over, and their designation (e.g. Delivery Team, Sales Admin). */
+  deliveredByName: z.string().nullable().optional(),
+  deliveredByRole: z.string().nullable().optional(),
   deliveredOn: z.string().nullable(),
   deliveredAt: Timestamp.nullable(),
   odometerKm: z.number().int().nullable(),

@@ -60,7 +60,6 @@ export const salesApi = enhancedApi
       allocateVehicle: { invalidatesTags: ['SalesOrder', 'Vehicle', 'StockVehicle'] },
       releaseVehicle: { invalidatesTags: ['SalesOrder', 'Vehicle', 'StockVehicle'] },
       advanceVehicleStatus: { invalidatesTags: ['SalesOrder', 'Vehicle', 'StockVehicle', 'Lead'] },
-      scheduleDelivery: { invalidatesTags: ['Delivery', 'SalesOrder'] },
       transitionDelivery: { invalidatesTags: ['Delivery', 'SalesOrder'] },
       completeDelivery: { invalidatesTags: ['Delivery', 'SalesOrder', 'Lead', 'Vehicle', 'StockVehicle', 'Customer', 'Search'] },
       deliverOrder: { invalidatesTags: ['Delivery', 'SalesOrder', 'Lead', 'Vehicle', 'StockVehicle', 'Customer', 'Search'] },

@@ -20,11 +20,12 @@ import type { CompleteDeliveryBody, ScheduleDeliveryBody } from '../schemas';
 // Pakistan calendar day: a car delivered at 1 AM is delivered today, not yesterday.
 const today = () => pakistanToday();
 
-export async function scheduleDelivery(ctx: EntityCtx, orderId: number, input: z.output<typeof ScheduleDeliveryBody>) {
+/** Creates the delivery record of an order. Only "Mark as delivered" does it now (`system`: the caller's right to deliver was checked). */
+export async function scheduleDelivery(ctx: EntityCtx, orderId: number, input: z.output<typeof ScheduleDeliveryBody>, system = false) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
   const branchId = input.branchId ?? ((o.branchId as number | null) ?? null);
-  if (!ctx.access.canIn(P.deliveriesSchedule, { dealershipId: o.dealershipId as number, branchId })) throw forbidden();
-  if (o.status !== 'approved') throw conflict('Only approved orders can be scheduled for delivery');
+  if (!system && !ctx.access.canIn(P.deliveriesSchedule, { dealershipId: o.dealershipId as number, branchId })) throw forbidden();
+  if (o.status !== 'approved') throw conflict('Only approved orders can be delivered');
   if (!o.vehicleId) throw conflict('Enter the vehicle (chassis / engine number) on the order first');
   // Scheduled once the car is at the dealership (the Delivery Team marked it received).
   const car = await ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { status: true } });
@@ -142,10 +143,11 @@ export async function deliverOrder(ctx: EntityCtx, orderId: number, input: z.out
   if (o.status !== 'approved') throw conflict("The order has to be booked before the car is handed over");
   if (!o.vehicleId) throw conflict('Allocate the car to the order first');
   const v = await ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { status: true } });
-  if (v?.status !== 'ready_for_delivery') throw conflict('Mark the car ready for delivery first');
+  // Received at the dealership is enough: there is no step between receiving the car and delivering it.
+  if (v?.status !== 'received' && v?.status !== 'ready_for_delivery') throw conflict('The car has to be received at the dealership first');
 
   const scheduled = await ctx.tx.delivery.findFirst({ where: { salesOrderId: orderId, status: 'scheduled' }, select: { id: true } });
-  const deliveryId = scheduled?.id ?? (await scheduleDelivery(ctx, orderId, { scheduledDate: today() })).id;
+  const deliveryId = scheduled?.id ?? (await scheduleDelivery(ctx, orderId, { scheduledDate: today() }, true)).id;
   return completeDelivery(ctx, deliveryId as number, input);
 }
 

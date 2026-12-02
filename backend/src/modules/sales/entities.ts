@@ -433,10 +433,13 @@ async function saveOrderParties(ctx: EntityCtx, row: Row, patch: Record<string, 
   const mobile = take('customerMobile');
   const cnicGiven = take('customerCnic');
   const ntn = take('customerNtn');
+  const address = take('customerAddress');
+  const email = take('customerEmail');
+  const occupation = take('customerOccupation');
   const company = { companyName: take('companyName'), contactDesignation: take('contactDesignation'), purchaseOrderNo: take('purchaseOrderNo') };
   if (!ctx.access.canIn(P.ordersUpdate, target)) return;
   const bad = (path: string, message: string) => validationError([{ in: 'body', path, message }]);
-  const c = await ctx.tx.customer.findFirst({ where: { id: row.customerId as number }, select: { fullName: true, mobile: true, cnic: true, ntn: true } });
+  const c = await ctx.tx.customer.findFirst({ where: { id: row.customerId as number }, select: { fullName: true, mobile: true, cnic: true, ntn: true, address: true, email: true, occupation: true } });
   if (!c) return;
   const next: Record<string, unknown> = {};
   if (name && name !== c.fullName) next.fullName = name;
@@ -457,6 +460,9 @@ async function saveOrderParties(ctx: EntityCtx, row: Row, patch: Record<string, 
     }
   }
   if (ntn !== undefined && ntn !== c.ntn) next.ntn = ntn;
+  if (address !== undefined && address !== c.address) next.address = address;
+  if (email !== undefined && email !== c.email) next.email = email;
+  if (occupation !== undefined && occupation !== c.occupation) next.occupation = occupation;
   if (Object.keys(next).length) {
     await ctx.tx.customer.update({ where: { id: row.customerId as number }, data: { ...next, updatedById: ctx.access.userId }, select: { id: true } });
     await ctx.audit({ entityType: 'master.customer', entityId: row.customerId as number, action: 'update', dealershipId: target.dealershipId, changes: Object.fromEntries(Object.entries(next).map(([k, v]) => [k, { from: (c as Record<string, unknown>)[k] ?? null, to: v }])) });
@@ -736,13 +742,30 @@ export const deliveryEntity: EntityConfig = {
     ],
   },
   hooks: {
-    decorate: (ctx, rows) =>
-      withNames(ctx.tx, rows, {
+    decorate: async (ctx, rows) => {
+      const named = await withNames(ctx.tx, rows, {
         orderNo: { key: 'salesOrderId', source: ORDER_NO },
         customerName: { key: 'customerId', source: CUSTOMER_NAME },
         salespersonName: { key: 'salespersonId', source: USER_NAME },
         vehicleLabel: { key: 'vehicleId', source: VEHICLE_LABEL },
-      }),
+        deliveredByName: { key: 'deliveredById', source: USER_NAME },
+      });
+      // Their designation: the role(s) they hold at the dealership.
+      const by = [...new Set(rows.map((r) => r.deliveredById).filter((x): x is number => typeof x === 'number'))];
+      const roles = by.length
+        ? await query<{ userId: number; dealershipId: number | null; roles: string }>(
+            ctx.tx,
+            sql`select ur.user_id::int as "userId", ur.dealership_id::int as "dealershipId", string_agg(distinct r.name, ', ') as roles
+                from core.user_role ur join core.role r on r.id = ur.role_id
+               where ${inArray(sql`ur.user_id`, by)} group by ur.user_id, ur.dealership_id`,
+          )
+        : [];
+      return named.map((r) => ({
+        ...r,
+        deliveredByRole:
+          roles.filter((x) => x.userId === r.deliveredById && (x.dealershipId === null || x.dealershipId === r.dealershipId)).map((x) => x.roles).join(', ') || null,
+      }));
+    },
   },
 };
 

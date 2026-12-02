@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { DateRangePicker, karachiToday, LIST_RANGES, rangeLabel, shiftDays } from '@/shared/components';
+import { DateRangePicker, karachiToday, LIST_RANGES, rangeLabel } from '@/shared/components';
 import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Pagination, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { apiErrorMessage, cn, formatDate } from '@/shared/lib';
@@ -17,32 +17,11 @@ type Stage = DeliveryPipeline['stage'];
 const STAGES: { key: Stage; label: string; hint: string }[] = [
   { key: 'waiting', label: 'Waiting for car', hint: 'Booked; the car is not dispatched yet (oldest first)' },
   { key: 'in_transit', label: 'In transit', hint: 'Dispatched from the plant / head office' },
-  { key: 'received', label: 'Received', hint: 'At the dealership; schedule the delivery' },
-  { key: 'scheduled', label: 'Scheduled', hint: 'Delivery date set' },
+  { key: 'received', label: 'Received', hint: 'At the dealership, waiting to be handed over' },
   { key: 'delivered', label: 'Delivered', hint: 'Handed over (latest first)' },
 ];
 const PAGE_SIZE = 25;
 const DEFAULT_RANGE = 'all';
-
-/** Scheduled deliveries by day: overdue, today, tomorrow, the next 7 days, later. */
-function scheduleGroups(rows: Row[]) {
-  const today = karachiToday();
-  const tomorrow = shiftDays(today, 1);
-  const week = shiftDays(today, 7);
-  const groups: { key: string; label: string; rows: Row[]; urgent?: boolean }[] = [
-    { key: 'overdue', label: 'Overdue', rows: [], urgent: true },
-    { key: 'today', label: 'Today', rows: [] },
-    { key: 'tomorrow', label: 'Tomorrow', rows: [] },
-    { key: 'week', label: 'This week', rows: [] },
-    { key: 'later', label: 'Later', rows: [] },
-  ];
-  for (const r of rows) {
-    const d = r.scheduledDate ?? '';
-    const g = d < today ? 0 : d === today ? 1 : d === tomorrow ? 2 : d <= week ? 3 : 4;
-    groups[g]!.rows.push(r);
-  }
-  return groups.filter((g) => g.rows.length);
-}
 
 /**
  * Deliveries: every booked order until its car is delivered, one tab per stage with a count. The
@@ -102,7 +81,7 @@ export default function DeliveryStatusPage() {
   const toast = useToast();
   const [requestClearance, { isLoading: requesting }] = useRequestDeliveryClearanceMutation();
   // Received / scheduled cars: the Sales Admin clears them (all payments clear) before the hand-over.
-  const showsClearance = stage === 'received' || stage === 'scheduled';
+  const showsClearance = stage === 'received';
   const canRequest = (r: Row) =>
     (r.clearanceStatus === 'none' || r.clearanceStatus === 'rejected') &&
     (perm.canIn(P.deliveriesComplete, r.dealershipId) || perm.canIn(P.deliveriesSchedule, r.dealershipId));
@@ -111,10 +90,10 @@ export default function DeliveryStatusPage() {
     else if (r.leadId) navigate(`/sales/leads/${r.leadId}`);
   };
   // The delivery note: for scheduled and delivered cars, to whoever can open deliveries.
-  const canNote = (stage === 'scheduled' || stage === 'delivered') && perm.can([P.deliveriesViewAll, P.deliveriesViewOwn]);
+  const canNote = stage === 'delivered' && perm.can([P.deliveriesViewAll, P.deliveriesViewOwn]);
   // Jetour's delivery documents (its own forms); other brands print the delivery note.
   const jetourIds = new Set([P.ordersViewAll, P.ordersViewOwn].flatMap((c) => perm.dealershipsFor(c)).filter((d) => d.brand === 'Jetour').map((d) => d.id));
-  const late = (r: Row) => !!r.expectedDeliveryDate && r.expectedDeliveryDate < today && r.stage !== 'delivered' && r.stage !== 'received' && r.stage !== 'scheduled';
+  const late = (r: Row) => !!r.expectedDeliveryDate && r.expectedDeliveryDate < today && r.stage !== 'delivered' && r.stage !== 'received';
 
   const table = (rows: Row[]) => (
     <div className="overflow-x-auto">
@@ -128,7 +107,7 @@ export default function DeliveryStatusPage() {
             {staff && <th className="px-3 py-1.5 text-left">Salesperson</th>}
             <th className="px-3 py-1.5 text-left">Chassis</th>
             <th className="px-3 py-1.5 text-left">Expected delivery</th>
-            <th className="px-3 py-1.5 text-left">{stage === 'scheduled' ? 'Delivery date' : stage === 'delivered' ? 'Delivered on' : 'Booked'}</th>
+            <th className="px-3 py-1.5 text-left">{stage === 'delivered' ? 'Delivered on' : 'Booked'}</th>
             {showsClearance && <th className="px-3 py-1.5 text-left">Payments / clearance</th>}
             {canNote && <th className="px-3 py-1.5" />}
           </tr>
@@ -154,9 +133,7 @@ export default function DeliveryStatusPage() {
                 {late(r) && <span className="ml-1 text-xs">(overdue)</span>}
               </td>
               <td className="px-3 py-1.5 text-slate-700">
-                {stage === 'scheduled'
-                  ? formatDate(r.scheduledDate)
-                  : stage === 'delivered'
+                {stage === 'delivered'
                     ? formatDate(r.deliveredOn)
                     : r.approvedAt
                       ? formatDate(r.approvedAt)
@@ -294,18 +271,6 @@ export default function DeliveryStatusPage() {
               </button>
             </div>
           )}
-        </div>
-      ) : stage === 'scheduled' ? (
-        <div className="space-y-4">
-          {scheduleGroups(data.items).map((g) => (
-            <div key={g.key} className="surface p-3">
-              <h2 className={cn('mb-2 text-sm font-semibold', g.urgent ? 'text-red-700' : 'text-slate-900')}>
-                {g.label} <span className="font-normal text-slate-500">({g.rows.length})</span>
-              </h2>
-              {table(g.rows)}
-            </div>
-          ))}
-          <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => update({ page: p === 1 ? null : String(p) })} />
         </div>
       ) : (
         <div className="surface p-3">

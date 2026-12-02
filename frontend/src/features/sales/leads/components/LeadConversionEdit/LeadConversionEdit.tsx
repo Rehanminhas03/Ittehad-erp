@@ -1,4 +1,5 @@
 import { type FilerStatus, FilerStatusInput } from '../FilerStatusInput';
+import { BankInput } from '../../../components/BankInput/BankInput';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { formatCnic, maskCnic } from '@/features/crm';
@@ -252,7 +253,7 @@ export function LeadConversionEdit({ lead }: { lead: Lead }) {
                 <Input id="ce-ref" value={v.paymentInstrumentRef} onChange={set('paymentInstrumentRef')} invalid={!!err('paymentInstrumentRef')} />
               </Field>
               <Field label="Bank" htmlFor="ce-bank" required error={err('paymentInstrumentBank')}>
-                <Input id="ce-bank" value={v.paymentInstrumentBank} onChange={set('paymentInstrumentBank')} invalid={!!err('paymentInstrumentBank')} />
+                <BankInput id="ce-bank" value={v.paymentInstrumentBank} onChange={(bank) => setV((s) => ({ ...s, paymentInstrumentBank: bank }))} invalid={!!err('paymentInstrumentBank')} />
               </Field>
             </>
           )}

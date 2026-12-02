@@ -72,6 +72,7 @@ function WorkflowSection<T extends { id: number }>({ config, row }: { config: En
       history={history?.transitions}
       busy={isLoading}
       hiddenStates={wf.hiddenStates?.(perm)}
+      extraSteps={wf.extraSteps?.(row)}
       onTransition={async (action, comment) => {
         try {
           await transition(wf.transition.toArg(row.id, action, comment)).unwrap();

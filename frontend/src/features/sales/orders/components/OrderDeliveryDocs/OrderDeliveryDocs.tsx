@@ -286,6 +286,11 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
                 ? 'The car and customer details come from the order and are locked. Only fill in who is receiving the car (or leave it to write by hand).'
                 : "Type everything for this car by hand. The receiver's details can be left empty to write on the printed document."}
             </p>
+            {order && !ro && !form.address.trim() && (
+              <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                No address is saved for this customer, so it prints empty. Add it once on the sales order (Edit → Address) and it fills in here by itself.
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
               {fields.map(([k, text, hint]) => {
                 const locked = ro || (!!order && !doc.editable.includes(k));
@@ -349,7 +354,7 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
                 <Spinner />
               </div>
             ) : (
-              <iframe ref={frame} title={`${doc.title} preview`} src={`${pdf.url}#view=FitH&toolbar=0`} className="size-full" onLoad={() => setLoadedUrl(pdf.url)} />
+              <iframe ref={frame} title={`${doc.title} preview`} src={`${pdf.url}#view=Fit&toolbar=0`} className="size-full" onLoad={() => setLoadedUrl(pdf.url)} />
             )}
           </div>
         </div>

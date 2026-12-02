@@ -57,7 +57,7 @@ export async function actionItems(ctx: EntityCtx): Promise<ActionItem[]> {
   }
   if (access.hasAny([P.deliveriesComplete])) {
     add(
-      { key: 'delivery-due', title: 'Deliveries are due today (or overdue)', to: '/sales/delivery-status?range=all&stage=scheduled', urgent: true },
+      { key: 'delivery-due', title: 'Deliveries are due today (or overdue)', to: '/sales/delivery-status?range=all&stage=received', urgent: true },
       await countOf(delivery, and(deliveries.viewCondition(access), eq(delivery.status, 'scheduled'), sql`${delivery.scheduledDate} <= ${pakistanToday()}::date`)),
     );
   }

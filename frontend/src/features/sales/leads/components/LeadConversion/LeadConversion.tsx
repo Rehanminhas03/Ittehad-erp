@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BankInput } from '../../../components/BankInput/BankInput';
 import { type FilerStatus, FilerStatusInput } from '../FilerStatusInput';
 import { Button, Checkbox, Field, Input, Section, Select, Textarea } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -327,7 +328,7 @@ export function LeadConversion({ lead }: { lead: Lead }) {
                     <Input id="cv-ref" value={v.paymentInstrumentRef} onChange={set('paymentInstrumentRef')} invalid={!!errors.paymentInstrumentRef} />
                   </Field>
                   <Field label="Bank" htmlFor="cv-bank" required error={errors.paymentInstrumentBank}>
-                    <Input id="cv-bank" value={v.paymentInstrumentBank} onChange={set('paymentInstrumentBank')} invalid={!!errors.paymentInstrumentBank} />
+                    <BankInput id="cv-bank" value={v.paymentInstrumentBank} onChange={(bank) => setV((s) => ({ ...s, paymentInstrumentBank: bank }))} invalid={!!errors.paymentInstrumentBank} />
                   </Field>
                 </>
               )}

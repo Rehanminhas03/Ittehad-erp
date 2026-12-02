@@ -13,6 +13,8 @@ export interface ApprovalWorkflowProps {
   onTransition: (action: string, comment?: string) => Promise<unknown>;
   /** Steps not drawn on the progress bar (unless the record is in one). */
   hiddenStates?: string[];
+  /** Steps drawn after the states (done ones are green); with them the final state is drawn too, so the chain reads in order. */
+  extraSteps?: { key: string; label: string; done: boolean }[];
 }
 
 const REJECTING = /reject|cancel|return|void/i;
@@ -22,11 +24,13 @@ const REJECTING = /reject|cancel|return|void/i;
  * purchase orders). The server owns the rules; this renders the definition it publishes and
  * only offers the actions the server says the user may take.
  */
-export function ApprovalWorkflow({ definition, state, availableActions, history, busy, onTransition, hiddenStates = [] }: ApprovalWorkflowProps) {
+export function ApprovalWorkflow({ definition, state, availableActions, history, busy, onTransition, hiddenStates = [], extraSteps = [] }: ApprovalWorkflowProps) {
   const [pending, setPending] = useState<WorkflowDefinition['transitions'][number] | null>(null);
   const [comment, setComment] = useState('');
   const actions = definition.transitions.filter((t) => availableActions.includes(t.action) && t.from.includes(state));
-  const path = definition.states.filter((s) => (!s.terminal && !hiddenStates.includes(s.key)) || s.key === state);
+  // A cancelled record has no invoice steps; otherwise the last state (Delivered) is shown before them.
+  const steps = state === 'cancelled' ? [] : extraSteps;
+  const path = definition.states.filter((s) => (!s.terminal && !hiddenStates.includes(s.key)) || s.key === state || (steps.length > 0 && s.terminal && s.key !== 'cancelled'));
   const currentIndex = path.findIndex((s) => s.key === state);
 
   async function run(t: WorkflowDefinition['transitions'][number], text?: string) {
@@ -52,6 +56,15 @@ export function ApprovalWorkflow({ definition, state, availableActions, history,
               )}
               aria-current={s.key === state ? 'step' : undefined}
             >
+              {s.label}
+            </span>
+          </li>
+        ))}
+        {steps.map((s) => (
+          <li key={s.key} className="flex items-center gap-1">
+            <span className={cn('h-px w-6', s.done ? 'bg-emerald-300' : 'bg-slate-200')} aria-hidden />
+            <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', s.done ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500')}>
+              {s.done ? '✓ ' : ''}
               {s.label}
             </span>
           </li>

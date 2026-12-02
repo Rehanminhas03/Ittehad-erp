@@ -764,17 +764,6 @@ const injectedRtkApi = api
         }),
         providesTags: ["SalesOrder"],
       }),
-      scheduleDelivery: build.mutation<
-        ScheduleDeliveryApiResponse,
-        ScheduleDeliveryApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/sales/orders/${queryArg.id}/deliveries`,
-          method: "POST",
-          body: queryArg.scheduleDeliveryRequest,
-        }),
-        invalidatesTags: ["SalesOrder"],
-      }),
       deliverOrder: build.mutation<DeliverOrderApiResponse, DeliverOrderApiArg>(
         {
           query: (queryArg) => ({
@@ -3445,6 +3434,8 @@ export type ListOrderDeliveriesApiResponse = /** status 200 Success */ {
   salespersonId: number;
   salespersonName?: string;
   scheduledDate: string;
+  deliveredByName?: string | null;
+  deliveredByRole?: string | null;
   deliveredOn: string | null;
   deliveredAt: string | null;
   odometerKm: number | null;
@@ -3468,44 +3459,6 @@ export type ListOrderDeliveriesApiResponse = /** status 200 Success */ {
 export type ListOrderDeliveriesApiArg = {
   id: number;
 };
-export type ScheduleDeliveryApiResponse = /** status 201 Success */ {
-  id: number;
-  deliveryNo: string;
-  dealershipId: number;
-  branchId: number | null;
-  salesOrderId: number;
-  orderNo?: string;
-  vehicleId: number;
-  vehicleLabel?: string;
-  customerId: number;
-  customerName?: string;
-  salespersonId: number;
-  salespersonName?: string;
-  scheduledDate: string;
-  deliveredOn: string | null;
-  deliveredAt: string | null;
-  odometerKm: number | null;
-  documentsHandedOver: (
-    | "invoice"
-    | "registration_book"
-    | "warranty_card"
-    | "owners_manual"
-    | "insurance_cover_note"
-  )[];
-  accessoriesHandedOver: string[];
-  checklist: ("pdi_done" | "documents_ready" | "accessories_fitted")[];
-  customerAcknowledged: boolean;
-  customerAcknowledgedAt: string | null;
-  notes: string | null;
-  status: "scheduled" | "delivered" | "cancelled";
-  createdAt: string;
-  updatedAt: string;
-  availableActions: string[];
-};
-export type ScheduleDeliveryApiArg = {
-  id: number;
-  scheduleDeliveryRequest: ScheduleDeliveryRequest;
-};
 export type DeliverOrderApiResponse = /** status 200 Success */ {
   id: number;
   deliveryNo: string;
@@ -3520,6 +3473,8 @@ export type DeliverOrderApiResponse = /** status 200 Success */ {
   salespersonId: number;
   salespersonName?: string;
   scheduledDate: string;
+  deliveredByName?: string | null;
+  deliveredByRole?: string | null;
   deliveredOn: string | null;
   deliveredAt: string | null;
   odometerKm: number | null;
@@ -3606,6 +3561,8 @@ export type CompleteDeliveryApiResponse = /** status 200 Success */ {
   salespersonId: number;
   salespersonName?: string;
   scheduledDate: string;
+  deliveredByName?: string | null;
+  deliveredByRole?: string | null;
   deliveredOn: string | null;
   deliveredAt: string | null;
   odometerKm: number | null;
@@ -3633,7 +3590,7 @@ export type CompleteDeliveryApiArg = {
 export type GetDeliveryPipelineApiResponse =
   /** status 200 Success */ DeliveryPipeline;
 export type GetDeliveryPipelineApiArg = {
-  stage?: "waiting" | "in_transit" | "received" | "scheduled" | "delivered";
+  stage?: "waiting" | "in_transit" | "received" | "delivered";
   dealershipId?: number;
   q?: string;
   overdue?: "true" | "false";
@@ -4925,11 +4882,6 @@ export type AdvanceVehicleStatusRequest = {
   status: "booked" | "in_transit" | "received" | "ready_for_delivery" | "hold";
   pdi?: PdiRequest;
 };
-export type ScheduleDeliveryRequest = {
-  scheduledDate: string;
-  branchId?: number | null;
-  notes?: string | null;
-};
 export type CompleteDeliveryRequest = {
   deliveredOn?: string;
   odometerKm: number;
@@ -5027,12 +4979,11 @@ export type DeliveryNote = {
   accessories: string[];
 };
 export type DeliveryPipeline = {
-  stage: "waiting" | "in_transit" | "received" | "scheduled" | "delivered";
+  stage: "waiting" | "in_transit" | "received" | "delivered";
   counts: {
     waiting: number;
     in_transit: number;
     received: number;
-    scheduled: number;
     delivered: number;
   };
   items: {
@@ -5062,7 +5013,7 @@ export type DeliveryPipeline = {
     bookedAt: string;
     clearanceStatus: "none" | "requested" | "approved" | "rejected";
     balanceDue: string;
-    stage: "waiting" | "in_transit" | "received" | "scheduled" | "delivered";
+    stage: "waiting" | "in_transit" | "received" | "delivered";
   }[];
   total: number;
   page: number;
@@ -5581,6 +5532,9 @@ export type SalesOrderUpdate = {
   customerMobile?: string | null;
   customerCnic?: string | null;
   customerNtn?: string | null;
+  customerAddress?: string | null;
+  customerEmail?: string | null;
+  customerOccupation?: string | null;
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
@@ -5600,6 +5554,8 @@ export type Delivery = {
   salespersonId: number;
   salespersonName?: string;
   scheduledDate: string;
+  deliveredByName?: string | null;
+  deliveredByRole?: string | null;
   deliveredOn: string | null;
   deliveredAt: string | null;
   odometerKm: number | null;
@@ -5951,7 +5907,6 @@ export const {
   useAdvanceVehicleStatusMutation,
   useListOrderDeliveriesQuery,
   useLazyListOrderDeliveriesQuery,
-  useScheduleDeliveryMutation,
   useDeliverOrderMutation,
   useExportStockSheetQuery,
   useLazyExportStockSheetQuery,

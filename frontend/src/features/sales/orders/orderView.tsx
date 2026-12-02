@@ -69,6 +69,9 @@ const commercial = {
   customerMobile: optionalText(20),
   customerCnic: optionalText(20),
   customerNtn: optionalText(20),
+  customerAddress: optionalText(300),
+  customerEmail: optionalText(160),
+  customerOccupation: optionalText(120),
   companyName: optionalText(160),
   contactDesignation: optionalText(80),
   purchaseOrderNo: optionalText(60),
@@ -203,6 +206,9 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { name: 'customerMobile', label: 'Phone', type: 'text' },
       { name: 'customerCnic', label: 'Customer CNIC', type: 'text' },
       { name: 'customerNtn', label: 'NTN', type: 'text' },
+      { name: 'customerEmail', label: 'Email', type: 'text' },
+      { name: 'customerAddress', label: 'Address', type: 'text', span: 2, hint: 'Printed on the delivery documents' },
+      { name: 'customerOccupation', label: 'Occupation', type: 'text' },
       { name: 'companyName', label: 'Company name', type: 'text', visible: (_perm, row) => !!(row as SalesOrder | undefined)?.leadId },
       { name: 'contactDesignation', label: "Contact's designation", type: 'text', visible: (_perm, row) => !!(row as SalesOrder | undefined)?.leadId },
       { name: 'purchaseOrderNo', label: 'Purchase order no.', type: 'text', visible: (_perm, row) => !!(row as SalesOrder | undefined)?.leadId },
@@ -261,5 +267,10 @@ export const orderView: EntityViewConfig<SalesOrder> = {
   workflow: {
     useDefinition: useGetSalesOrderWorkflowQuery,
     transition: { useMutation: useTransitionSalesOrderMutation, toArg: (id, action, comment) => ({ id, body: { action, comment } }) },
+    // After Delivered: the manufacturer's invoice received, and handed to the customer.
+    extraSteps: (o) => [
+      { key: 'invoice_received', label: o.invoiceNo ? `Invoice received${o.invoiceReceivedOn ? ` · ${formatDate(o.invoiceReceivedOn)}` : ''}` : 'Invoice received', done: !!o.invoiceNo },
+      { key: 'invoice_given', label: o.invoiceDeliveredAt ? `Invoice given to customer · ${formatDate(o.invoiceDeliveredAt)}` : 'Invoice given to customer', done: !!o.invoiceDeliveredAt },
+    ],
   },
 };

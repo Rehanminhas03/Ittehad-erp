@@ -8327,29 +8327,6 @@
           "status"
         ]
       },
-      "ScheduleDeliveryRequest": {
-        "type": "object",
-        "properties": {
-          "scheduledDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "branchId": {
-            "type": "integer",
-            "nullable": true,
-            "minimum": 0,
-            "exclusiveMinimum": true
-          },
-          "notes": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "scheduledDate"
-        ]
-      },
       "CompleteDeliveryRequest": {
         "type": "object",
         "properties": {
@@ -8744,7 +8721,6 @@
               "waiting",
               "in_transit",
               "received",
-              "scheduled",
               "delivered"
             ]
           },
@@ -8760,9 +8736,6 @@
               "received": {
                 "type": "integer"
               },
-              "scheduled": {
-                "type": "integer"
-              },
               "delivered": {
                 "type": "integer"
               }
@@ -8771,7 +8744,6 @@
               "waiting",
               "in_transit",
               "received",
-              "scheduled",
               "delivered"
             ]
           },
@@ -8897,7 +8869,6 @@
                     "waiting",
                     "in_transit",
                     "received",
-                    "scheduled",
                     "delivered"
                   ]
                 }
@@ -11145,6 +11116,21 @@
             "nullable": true,
             "maxLength": 20
           },
+          "customerAddress": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "customerOccupation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
           "companyName": {
             "type": "string",
             "nullable": true,
@@ -11249,6 +11235,14 @@
           },
           "scheduledDate": {
             "type": "string"
+          },
+          "deliveredByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredByRole": {
+            "type": "string",
+            "nullable": true
           },
           "deliveredOn": {
             "type": "string",
@@ -40694,6 +40688,14 @@
                       "scheduledDate": {
                         "type": "string"
                       },
+                      "deliveredByName": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "deliveredByRole": {
+                        "type": "string",
+                        "nullable": true
+                      },
                       "deliveredOn": {
                         "type": "string",
                         "nullable": true
@@ -40832,239 +40834,6 @@
             }
           }
         }
-      },
-      "post": {
-        "operationId": "scheduleDelivery",
-        "summary": "Schedule delivery of an approved order with a vehicle",
-        "description": "Requires: sales.deliveries.schedule",
-        "tags": [
-          "SalesOrder"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "exclusiveMinimum": true
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScheduleDeliveryRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "deliveryNo": {
-                      "type": "string"
-                    },
-                    "dealershipId": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "branchId": {
-                      "type": "integer",
-                      "nullable": true,
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "salesOrderId": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "orderNo": {
-                      "type": "string"
-                    },
-                    "vehicleId": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "vehicleLabel": {
-                      "type": "string"
-                    },
-                    "customerId": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "customerName": {
-                      "type": "string"
-                    },
-                    "salespersonId": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
-                    },
-                    "salespersonName": {
-                      "type": "string"
-                    },
-                    "scheduledDate": {
-                      "type": "string"
-                    },
-                    "deliveredOn": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "deliveredAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "odometerKm": {
-                      "type": "integer",
-                      "nullable": true
-                    },
-                    "documentsHandedOver": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "invoice",
-                          "registration_book",
-                          "warranty_card",
-                          "owners_manual",
-                          "insurance_cover_note"
-                        ]
-                      }
-                    },
-                    "accessoriesHandedOver": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "checklist": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "pdi_done",
-                          "documents_ready",
-                          "accessories_fitted"
-                        ]
-                      }
-                    },
-                    "customerAcknowledged": {
-                      "type": "boolean"
-                    },
-                    "customerAcknowledgedAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "notes": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "scheduled",
-                        "delivered",
-                        "cancelled"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "availableActions": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "deliveryNo",
-                    "dealershipId",
-                    "branchId",
-                    "salesOrderId",
-                    "vehicleId",
-                    "customerId",
-                    "salespersonId",
-                    "scheduledDate",
-                    "deliveredOn",
-                    "deliveredAt",
-                    "odometerKm",
-                    "documentsHandedOver",
-                    "accessoriesHandedOver",
-                    "checklist",
-                    "customerAcknowledged",
-                    "customerAcknowledgedAt",
-                    "notes",
-                    "status",
-                    "createdAt",
-                    "updatedAt",
-                    "availableActions"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/sales/orders/{id}/deliver": {
@@ -41162,6 +40931,14 @@
                     },
                     "scheduledDate": {
                       "type": "string"
+                    },
+                    "deliveredByName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "deliveredByRole": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "deliveredOn": {
                       "type": "string",
@@ -41929,6 +41706,14 @@
                     "scheduledDate": {
                       "type": "string"
                     },
+                    "deliveredByName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "deliveredByRole": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "deliveredOn": {
                       "type": "string",
                       "nullable": true
@@ -42089,7 +41874,6 @@
                 "waiting",
                 "in_transit",
                 "received",
-                "scheduled",
                 "delivered"
               ]
             },

@@ -61,7 +61,8 @@ export const BOOKING_COLUMNS: Col[] = [
   { header: 'Keys Received', value: () => '', w: 11 },
   { header: 'Invoice NO', value: (r) => text(r.invoiceNo), w: 13 },
   { header: 'Invoice Date', value: (r) => date(r.invoiceDate), w: 13 },
-  { header: 'Invoices Received', value: (r) => (r.invoiceNo ? 'RECEIVED' : ''), w: 13 },
+  { header: 'Invoice Received', value: (r) => (r.invoiceNo ? date(r.invoiceReceivedOn) || 'RECEIVED' : ''), w: 14 },
+  { header: 'Invoice Given To Customer', value: (r) => text(r.invoiceDeliveredAt), w: 20 },
   { header: 'ENGINE#', value: (r) => text(r.engineNo), w: 22 },
   { header: 'CHASSIS #', value: (r) => text(r.chassisNo), w: 22 },
   { header: 'Vehicle Delivered Date', value: (r) => date(r.deliveredOn), w: 14 },
@@ -249,6 +250,11 @@ export function ReportDialog({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState<'pdf' | 'print' | 'xlsx' | null>(null);
+  // Search the report: only the matching rows are shown, printed and downloaded.
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  const all = rows;
+  rows = needle ? all.filter((r) => !r.__group && cols.some((c) => String(c.value(r)).toLowerCase().includes(needle))) : all;
   const count = rows.filter((x) => !x.__group).length;
   const subtitle = `${count} ${title.toLowerCase().includes('stock') ? 'cars' : title.toLowerCase().includes('invoice') ? 'invoices received' : title.toLowerCase().includes('deliver') ? 'cars delivered' : 'orders booked'} ${periodLabel}`;
   const file = `${title} - ${periodLabel} - ${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })}`.replace(/[\\/:*?"<>|]/g, '');
@@ -286,6 +292,7 @@ export function ReportDialog({
       open
       onClose={onClose}
       size="full"
+      tight
       title={`${title} — ${periodLabel}`}
       footer={
         <>
@@ -304,9 +311,20 @@ export function ReportDialog({
         </>
       }
     >
-      <p className="mb-2 text-xs text-slate-500">{summary} Look it over, then print or download.</p>
-      <div className="overflow-auto rounded-lg ring-1 ring-slate-300" style={{ maxHeight: 'calc(100vh - 240px)' }}>
-        <table className="min-w-full border-collapse text-xs">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search the report (name, PBO, chassis, invoice…)"
+          aria-label="Search the report"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          style={{ width: 340, maxWidth: '100%' }}
+        />
+        <p className="text-xs text-slate-500">{needle ? `${count} of ${all.filter((x) => !x.__group).length} rows match. ` : ''}{summary} Look it over, then print or download.</p>
+      </div>
+      <div className="overflow-auto rounded-lg ring-1 ring-slate-300" style={{ maxHeight: 'calc(100vh - 150px)' }}>
+        <table className="min-w-full border-collapse" style={{ fontSize: 11 }}>
           <thead className="sticky top-0">
             <tr>
               {cols.map((c) => (
@@ -351,7 +369,9 @@ export function BookingsReportButton({ query, periodLabel, trigger }: { query: {
     try {
       const data = (await load(query).unwrap()) as Row[];
       if (!data.length) return toast.error(`No orders booked ${periodLabel}`);
-      setRows(data.map((r, i) => ({ ...r, sr: i + 1 })));
+      // Newest booking first.
+      const newest = [...data].sort((a, b) => text(b.bookedOn).localeCompare(text(a.bookedOn)) || num(b.orderId) - num(a.orderId));
+      setRows(newest.map((r, i) => ({ ...r, sr: i + 1 })));
     } catch (e) {
       toast.error(e);
     }

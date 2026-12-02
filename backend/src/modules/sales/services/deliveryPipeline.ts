@@ -21,7 +21,8 @@ import { delivery, salesOrder } from '../models';
 import { SalesPerm as P } from '../permissions';
 import type { DeliveryPipelineQuery } from '../schemas';
 
-export const PIPELINE_STAGES = ['waiting', 'in_transit', 'received', 'scheduled', 'delivered'] as const;
+// There is no scheduling: a car is waiting, on its way, received (until it is handed over), or delivered.
+export const PIPELINE_STAGES = ['waiting', 'in_transit', 'received', 'delivered'] as const;
 
 /** Orders the caller may follow here: their dealerships' orders, or (a salesperson) their own customers'. */
 export function pipelineScope(ctx: EntityCtx): SQL {
@@ -34,7 +35,6 @@ export function pipelineScope(ctx: EntityCtx): SQL {
 /** The stage of an order (see above), from its car and its (live) delivery. */
 const STAGE = sql`case
   when ${salesOrder.status} = 'delivered' or ${delivery.status} = 'delivered' then 'delivered'
-  when ${delivery.status} = 'scheduled' then 'scheduled'
   when ${vehicle.status} in ('received', 'ready_for_delivery') then 'received'
   when ${vehicle.status} = 'in_transit' then 'in_transit'
   else 'waiting' end`;
@@ -101,13 +101,11 @@ export async function deliveryPipeline(ctx: EntityCtx, q: z.output<typeof Delive
   }
   const where = and(...conds)!;
   const stage = q.stage ?? 'waiting';
-  // Oldest first while waiting; by date for scheduled; latest first once delivered.
+  // Oldest first while waiting; latest first once delivered.
   const order =
-    stage === 'scheduled'
-      ? sql`${delivery.scheduledDate} asc, ${salesOrder.id} asc`
-      : stage === 'delivered'
-        ? sql`${delivery.deliveredOn} desc nulls last, ${salesOrder.id} desc`
-        : sql`coalesce(${APPROVED_AT}, ${salesOrder.createdAt}) asc, ${salesOrder.id} asc`;
+    stage === 'delivered'
+      ? sql`${delivery.deliveredOn} desc nulls last, ${salesOrder.id} desc`
+      : sql`coalesce(${APPROVED_AT}, ${salesOrder.createdAt}) asc, ${salesOrder.id} asc`;
 
   const [counts, rows] = [
     await query<{ stage: string; n: number }>(ctx.tx, sql`select ${STAGE} as "stage", count(*)::int as "n" from ${FROM} where ${where} group by 1`),
