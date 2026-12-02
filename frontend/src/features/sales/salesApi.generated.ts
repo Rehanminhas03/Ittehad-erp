@@ -5161,8 +5161,8 @@ export type AccessoryVoucherCreate = {
   customerMobile: string;
   customerEmail: string;
   customerCnic: string;
-  chassisNo: string;
-  engineNo: string;
+  chassisNo?: string | null;
+  engineNo?: string | null;
   referredBy?: string | null;
   pboNo?: string | null;
   vehicle: string;
@@ -5180,8 +5180,8 @@ export type AccessoryVoucherUpdate = {
   customerMobile: string;
   customerEmail: string;
   customerCnic: string;
-  chassisNo: string;
-  engineNo: string;
+  chassisNo?: string | null;
+  engineNo?: string | null;
   referredBy?: string | null;
   pboNo?: string | null;
   vehicle: string;

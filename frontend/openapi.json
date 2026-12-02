@@ -9502,12 +9502,12 @@
           },
           "chassisNo": {
             "type": "string",
-            "minLength": 1,
+            "nullable": true,
             "maxLength": 40
           },
           "engineNo": {
             "type": "string",
-            "minLength": 1,
+            "nullable": true,
             "maxLength": 40
           },
           "referredBy": {
@@ -9579,8 +9579,6 @@
           "customerMobile",
           "customerEmail",
           "customerCnic",
-          "chassisNo",
-          "engineNo",
           "vehicle",
           "items"
         ]
@@ -9609,12 +9607,12 @@
           },
           "chassisNo": {
             "type": "string",
-            "minLength": 1,
+            "nullable": true,
             "maxLength": 40
           },
           "engineNo": {
             "type": "string",
-            "minLength": 1,
+            "nullable": true,
             "maxLength": 40
           },
           "referredBy": {
@@ -9685,8 +9683,6 @@
           "customerMobile",
           "customerEmail",
           "customerCnic",
-          "chassisNo",
-          "engineNo",
           "vehicle",
           "items"
         ]

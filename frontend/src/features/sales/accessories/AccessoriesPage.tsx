@@ -299,7 +299,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
   const later = (voucher?.payments ?? []).reduce((n, p) => n + p.amount, 0);
 
   const save = async () => {
-    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : f.customerCnic.replace(/\D/g, '').length !== 13 ? 'Enter the CNIC (13 digits)' : !/^\S+@\S+\.\S+$/.test(f.customerEmail.trim()) ? 'Enter a valid email address' : !f.chassisNo.trim() ? 'Enter the chassis number' : !f.engineNo.trim() ? 'Enter the engine number' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
+    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : f.customerCnic.replace(/\D/g, '').length !== 13 ? 'Enter the CNIC (13 digits)' : !/^\S+@\S+\.\S+$/.test(f.customerEmail.trim()) ? 'Enter a valid email address' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
     setError(missing);
     if (missing) return;
     const body = {
@@ -371,10 +371,10 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
         <Field label="Vehicle" htmlFor="av-vehicle" required>
           <Input id="av-vehicle" value={f.vehicle} onChange={set('vehicle')} />
         </Field>
-        <Field label="Chassis no." htmlFor="av-chassis" required>
+        <Field label="Chassis no." htmlFor="av-chassis">
           <Input id="av-chassis" value={f.chassisNo} onChange={set('chassisNo')} />
         </Field>
-        <Field label="Engine no." htmlFor="av-engine" required>
+        <Field label="Engine no." htmlFor="av-engine">
           <Input id="av-engine" value={f.engineNo} onChange={set('engineNo')} />
         </Field>
         <Field label="Referred by" htmlFor="av-referred">
