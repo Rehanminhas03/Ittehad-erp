@@ -101,11 +101,14 @@ export async function deliveryPipeline(ctx: EntityCtx, q: z.output<typeof Delive
   }
   const where = and(...conds)!;
   const stage = q.stage ?? 'waiting';
-  // Oldest first while waiting; latest first once delivered.
+  // Newest first everywhere: delivered by the day of delivery; in transit and received by when the car's chassis and engine were last
+  // entered or its status last moved; waiting by when the order was booked.
   const order =
     stage === 'delivered'
       ? sql`${delivery.deliveredOn} desc nulls last, ${salesOrder.id} desc`
-      : sql`coalesce(${APPROVED_AT}, ${salesOrder.createdAt}) asc, ${salesOrder.id} asc`;
+      : stage === 'waiting'
+        ? sql`coalesce(${APPROVED_AT}, ${salesOrder.createdAt}) desc, ${salesOrder.id} desc`
+        : sql`coalesce(${vehicle.updatedAt}, ${APPROVED_AT}, ${salesOrder.createdAt}) desc, ${salesOrder.id} desc`;
 
   const [counts, rows] = [
     await query<{ stage: string; n: number }>(ctx.tx, sql`select ${STAGE} as "stage", count(*)::int as "n" from ${FROM} where ${where} group by 1`),

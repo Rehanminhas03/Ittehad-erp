@@ -168,13 +168,14 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
   {
     name: 'Store Manager',
     description: 'Runs the store: adds parts, changes part numbers and prices, receives and issues parts, approves stock adjustments, sees the store report, and sees and prints the counter sale invoices. Assigned per dealership.',
-    patterns: ['core.dealerships.view', 'core.branches.view', 'parts.*', 'reports.parts.*', 'accounts.invoices.view', 'service.estimates.store_*'],
+    patterns: ['core.dealerships.view', 'core.branches.view', 'parts.*', 'sales.accessories.view_all', 'reports.parts.*', 'accounts.invoices.view', 'service.estimates.store_*'],
   },
   {
     name: 'Storekeeper',
     description: 'The store desk: receives parts from head office, issues them to job cards / repair orders, takes unused parts back, looks up prices.',
     patterns: [
       'core.dealerships.view', 'core.branches.view',
+      'sales.accessories.view_all',
       'parts.catalog.view', 'parts.catalog.manage', 'parts.suppliers.view', 'parts.purchase_orders.view', 'parts.purchase_orders.create', 'parts.purchase_orders.update', 'parts.purchase_orders.submit', 'parts.receipts.*', 'parts.stock.view',
       'parts.transfers.*', 'parts.requests.view', 'parts.requests.cancel', 'parts.issues.*', 'parts.adjustments.view', 'parts.adjustments.create',
       'accounts.invoices.view', 'service.estimates.store_*',

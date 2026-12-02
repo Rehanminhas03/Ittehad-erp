@@ -7936,6 +7936,24 @@
             "type": "string",
             "nullable": true
           },
+          "receivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "receivedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "deliveredByName": {
+            "type": "string",
+            "nullable": true
+          },
           "carStatus": {
             "type": "string",
             "nullable": true
@@ -7984,6 +8002,10 @@
           "notes",
           "recordedAt",
           "recordedByName",
+          "receivedAt",
+          "receivedByName",
+          "deliveredAt",
+          "deliveredByName",
           "carStatus",
           "comments"
         ]
@@ -36167,6 +36189,75 @@
         },
         "responses": {
           "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/payments/clear-balance": {
+      "post": {
+        "operationId": "clearOrderBalance",
+        "summary": "Sales Admin: clear a balance of Rs 1 to 5 in one click (the order total comes down by it)",
+        "description": "Requires: sales.payments.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
             "description": "Success",
             "content": {
               "application/json": {

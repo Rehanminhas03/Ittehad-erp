@@ -62,7 +62,19 @@ export async function getPdi(ctx: EntityCtx, orderId: number) {
     select: { pdiDone: true, pdiIssue: true, pdiNotes: true, pdiRecordedAt: true, pdiRecordedById: true },
   });
   const comments = await ctx.tx.orderPdiComment.findMany({ where: { salesOrderId: orderId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 200 });
-  const ids = [...new Set([full?.pdiRecordedById, ...comments.map((c) => c.createdById)].filter((x): x is number => typeof x === 'number'))];
+  // When the car was marked received, and by whom (the audit trail of the car's status).
+  const rec = o.vehicleId
+    ? await ctx.tx.auditLog.findFirst({
+        where: { entityType: 'master.vehicle', entityId: String(o.vehicleId), action: 'status.update', changes: { path: ['status'], equals: 'received' } },
+        orderBy: [{ occurredAt: 'desc' }],
+        select: { occurredAt: true, actorId: true },
+      })
+    : null;
+  // When the car was handed over, and by whom.
+  const handed = await ctx.tx.delivery.findFirst({ where: { salesOrderId: orderId, status: 'delivered' }, select: { deliveredAt: true, deliveredOn: true, deliveredById: true } });
+  const handedById = handed?.deliveredById ?? null;
+  const receivedById = rec ? (rec.actorId === null ? null : Number(rec.actorId)) : (full?.pdiRecordedById ?? null);
+  const ids = [...new Set([full?.pdiRecordedById, receivedById, handedById, ...comments.map((c) => c.createdById)].filter((x): x is number => typeof x === 'number'))];
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } }) : [];
   const name = new Map(users.map((u) => [u.id, u.fullName]));
   const car = o.vehicleId ? await ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { status: true } }) : null;
@@ -73,6 +85,10 @@ export async function getPdi(ctx: EntityCtx, orderId: number) {
     notes: full?.pdiNotes ?? null,
     recordedAt: full?.pdiRecordedAt ?? null,
     recordedByName: full?.pdiRecordedById ? (name.get(full.pdiRecordedById) ?? null) : null,
+    receivedAt: rec?.occurredAt ?? full?.pdiRecordedAt ?? null,
+    receivedByName: receivedById ? (name.get(receivedById) ?? null) : null,
+    deliveredAt: handed ? (handed.deliveredAt ?? (handed.deliveredOn ? new Date(`${String(handed.deliveredOn).slice(0, 10)}T00:00:00Z`) : null)) : null,
+    deliveredByName: handedById ? (name.get(Number(handedById)) ?? null) : null,
     // The car is at the dealership: the PDI is due (or can be corrected).
     carStatus: car?.status ?? null,
     comments: comments.map((c) => ({ id: c.id, body: c.body, createdById: c.createdById, createdByName: name.get(c.createdById) ?? null, createdAt: c.createdAt })),

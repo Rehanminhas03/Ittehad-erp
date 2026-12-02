@@ -605,6 +605,16 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["SalesOrder"],
       }),
+      clearOrderBalance: build.mutation<
+        ClearOrderBalanceApiResponse,
+        ClearOrderBalanceApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/payments/clear-balance`,
+          method: "POST",
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
       removeOrderPayment: build.mutation<
         RemoveOrderPaymentApiResponse,
         RemoveOrderPaymentApiArg
@@ -2572,6 +2582,11 @@ export type AddOrderPaymentApiResponse =
 export type AddOrderPaymentApiArg = {
   id: number;
   orderPaymentCreate: OrderPaymentCreate;
+};
+export type ClearOrderBalanceApiResponse =
+  /** status 200 Success */ OrderPayments;
+export type ClearOrderBalanceApiArg = {
+  id: number;
 };
 export type RemoveOrderPaymentApiResponse =
   /** status 200 Success */ OrderPayments;
@@ -4798,6 +4813,10 @@ export type Pdi = {
   notes: string | null;
   recordedAt: string | null;
   recordedByName: string | null;
+  receivedAt: string | null;
+  receivedByName: string | null;
+  deliveredAt: string | null;
+  deliveredByName: string | null;
   carStatus: string | null;
   comments: {
     id: number;
@@ -5887,6 +5906,7 @@ export const {
   useListOrderPaymentsQuery,
   useLazyListOrderPaymentsQuery,
   useAddOrderPaymentMutation,
+  useClearOrderBalanceMutation,
   useRemoveOrderPaymentMutation,
   useGetOrderPdiQuery,
   useLazyGetOrderPdiQuery,

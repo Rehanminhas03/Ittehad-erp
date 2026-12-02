@@ -726,7 +726,7 @@ export const deliveryEntity: EntityConfig = {
     deliveredFrom: { key: 'deliveredOn', schema: z.iso.date(), where: (v) => sql`${delivery.deliveredOn} >= ${v}::date` },
     deliveredTo: { key: 'deliveredOn', schema: z.iso.date(), where: (v) => sql`${delivery.deliveredOn} <= ${v}::date` },
   },
-  sort: { default: 'scheduledDate', keys: ['scheduledDate', 'deliveredOn', 'deliveryNo', 'createdAt'] },
+  sort: { default: '-createdAt', keys: ['scheduledDate', 'deliveredOn', 'deliveryNo', 'createdAt'] },
   workflow: {
     stateKey: 'status',
     initial: 'scheduled',

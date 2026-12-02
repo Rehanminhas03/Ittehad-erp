@@ -3,7 +3,7 @@ import { Button, PageHeader } from '@/shared/components/ui';
 import { useAuth, usePermission } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { Panel, StatTile } from '../dashboard/components';
-import { PpfCalendar, type PpfSlotDay } from './PpfCalendar';
+import { PpfDayList, type PpfSlotDay } from './PpfDayList';
 import { P } from '../permissions';
 import { useListPpfFormsQuery, useListPpfSlotsQuery } from '../salesApi';
 import { bayStatusBadge } from '../documents/documentViews';
@@ -61,6 +61,7 @@ function BayTable({ rows, empty, loading }: { rows: PpfSlotDay[]; empty: string;
 /** The PPF team's home page: the cars in the bay now, what is booked ahead and the free days. */
 export function PpfDashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const today = todayPk();
   const { data, isLoading } = usePpfBay(7, 28);
   const days = data?.days ?? [];
@@ -93,7 +94,7 @@ export function PpfDashboard() {
         <StatTile label="Next free day" value={undefined} icon="clock" tone="orange" to="/sales/ppf-slots" hint={free[0] ? `${dayLabel(free[0].date)} · estimate ${formatDate(free[0].estimateDate)}` : '—'} loading={isLoading} />
       </div>
       <Panel title="The bay calendar" subtitle="Every day of the next 4 weeks: free, booked (with the car and who booked it) or in the bay" to="/sales/ppf-slots" toLabel="Book / cancel">
-        <PpfCalendar days={days} details />
+        <PpfDayList days={days.filter((d) => d.date >= today || (d.booked && !d.finishedOn))} details onOpen={(d) => navigate(`/sales/ppf-slots/${d.date}`)} />
       </Panel>
       <Panel title="Cars in the bay now" subtitle="Received and being done: the salesperson, the car and its numbers" to="/sales/ppf-slots" toLabel="PPF slots">
         <BayTable rows={inBay} empty="No car is in the bay right now." loading={isLoading} />
@@ -121,7 +122,7 @@ export function PpfBayPanel() {
   return (
     <Panel title="PPF bay: book a slot" subtitle="One car starts per day, shared by every dealership. Pick a free day on the PPF voucher; booked days are taken." to="/sales/ppf-slots" toLabel="All days">
       {isLoading && <span className="text-sm text-slate-500">Loading…</span>}
-      <PpfCalendar days={days} compact onFree={() => navigate('/sales/ppf-forms/new')} />
+      <PpfDayList days={days} compact onFree={() => navigate('/sales/ppf-forms/new')} />
       <div className="mt-2">
         <Link to="/sales/ppf-forms/new">
           <Button size="sm">Book a slot (new PPF voucher)</Button>

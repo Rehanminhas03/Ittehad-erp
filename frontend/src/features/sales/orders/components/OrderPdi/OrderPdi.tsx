@@ -33,7 +33,25 @@ export function OrderPdi({ orderId, dealershipId, branchId, hasCar }: { orderId:
     >
       {isLoading || !data ? (
         <Spinner className="size-4 text-slate-400" />
-      ) : !data.recorded ? (
+      ) : (
+        <>
+          {data.receivedAt && (
+            <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-800">
+              <b>Car received</b> on {formatDateTime(data.receivedAt)}
+              {data.receivedByName ? <> by <b>{data.receivedByName}</b></> : null}
+              {' · '}
+              {data.issue ? 'PDI: not clear' : data.recorded && data.done ? 'PDI: done' : data.recorded ? 'PDI: pending' : 'PDI: not done'}
+            </p>
+          )}
+          {data.deliveredAt && (
+            <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+              <b>Car delivered</b> on {formatDateTime(data.deliveredAt)}
+              {data.deliveredByName ? <> by <b>{data.deliveredByName}</b></> : null}
+            </p>
+          )}
+        </>
+      )}
+      {isLoading || !data ? null : !data.recorded ? (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Badge tone="amber">PDI not recorded yet</Badge>
           {canRecord ? (

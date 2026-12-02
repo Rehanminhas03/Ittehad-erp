@@ -87,6 +87,29 @@ export async function addOrderPayment(ctx: EntityCtx, orderId: number, input: z.
   return orderPayments(ctx, orderId);
 }
 
+/** The most the Sales Admin may clear with one click (the last few rupees left over on an order). */
+export const SMALL_BALANCE_MAX = '5.00';
+
+/**
+ * Sales Admin: clear a balance of Rs 1 to 5 in one click. No money is recorded as received: the order total comes down by
+ * that amount (it shows as a discount on the order and in the history), so the order is fully paid.
+ */
+export async function clearSmallBalance(ctx: EntityCtx, orderId: number) {
+  const o = await orders.findVisible(ctx, orderId, { lock: true });
+  if (!ctx.access.canIn(P.paymentsManage, targetOf(o))) throw forbidden('Only the Sales Admin records payments');
+  if (o.status === 'cancelled') throw conflict('This order is cancelled');
+  const balance = subMoney(money(o.totalAmount), await receivedOn(ctx, orderId));
+  if (cmpMoney(balance, '0') <= 0) throw conflict('There is no balance due on this order');
+  if (cmpMoney(balance, SMALL_BALANCE_MAX) > 0) throw conflict(`The balance is Rs ${balance}: only a balance of Rs 5 or less is cleared this way. Record the payment instead.`);
+  await ctx.tx.salesOrder.update({
+    where: { id: orderId },
+    data: { totalAmount: subMoney(money(o.totalAmount), balance), discount: addMoney(money(o.discount), balance) },
+    select: { id: true },
+  });
+  await ctx.audit({ entityType: 'sales.order', entityId: orderId, action: 'payment.clear_balance', ...targetOf(o), changes: { cleared: balance, totalBefore: money(o.totalAmount) } });
+  return orderPayments(ctx, orderId);
+}
+
 export async function removeOrderPayment(ctx: EntityCtx, orderId: number, paymentId: number) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
   if (!ctx.access.canIn(P.paymentsManage, targetOf(o))) throw forbidden('Only the Sales Admin records payments');

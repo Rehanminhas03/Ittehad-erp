@@ -50,9 +50,9 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['receiverContact', 'Receiver Contact'],
       ['receiverCnic', 'Receiver CNIC'],
       ['userName', 'User Name', "Empty: the receiver's name is printed"],
-      ['address', 'Address', "The customer's address"],
+      ['address', 'Address', "The customer's address from the sales order; type another to change it"],
     ],
-    editable: ['time', 'regNo', 'receiverName', 'receiverContact', 'receiverCnic', 'userName'],
+    editable: ['time', 'regNo', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'address'],
     build: buildAcceptanceNotePdf,
   },
   note: {
@@ -106,7 +106,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['chassis', 'Chassis No'],
       ['engine', 'Engine No'],
     ],
-    editable: ['customerCode', 'warrantyNo', 'invoiceNo'],
+    editable: ['customerCode', 'warrantyNo', 'invoiceNo', 'address'],
     build: buildGatePassPdf,
   },
   all: {
@@ -137,7 +137,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['contact', 'Contact (customer)', "The customer's phone from the order"],
       ['address', 'Address', "The customer's address"],
     ],
-    editable: ['time', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'regNo', 'authority', 'invoiceAttached', 'invoiceNo', 'customerCode', 'warrantyNo'],
+    editable: ['time', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'regNo', 'authority', 'invoiceAttached', 'invoiceNo', 'customerCode', 'warrantyNo', 'address'],
     headings: {
       time: 'Date and time (all documents)',
       receiverName: 'Who is receiving the car (Acceptance Note and Delivery Note)',
@@ -186,7 +186,12 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
   const [isOwner, setIsOwner] = useState(false);
   const ownerCnic = data?.ownerCnic ?? '';
   useEffect(() => {
-    if (data && !form) setForm(acceptanceFormFrom(data));
+    if (data && !form) {
+      // A new document: the customer who booked the car is taken to be the receiver (untick it if someone else takes the car).
+      const f = acceptanceFormFrom(data);
+      setForm({ ...f, receiverName: f.owner, receiverContact: f.contact, receiverCnic: data.ownerCnic ?? '' });
+      setIsOwner(true);
+    }
   }, [data, form]);
   useEffect(() => {
     if (!form) return;
@@ -286,9 +291,14 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
                 ? 'The car and customer details come from the order and are locked. Only fill in who is receiving the car (or leave it to write by hand).'
                 : "Type everything for this car by hand. The receiver's details can be left empty to write on the printed document."}
             </p>
+            {order && !ro && !form.receiverCnic.trim() && isOwner && (
+              <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                No CNIC is saved for this customer. Type the receiver's CNIC in the Receiver CNIC box below (it prints on the document).
+              </p>
+            )}
             {order && !ro && !form.address.trim() && (
               <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                No address is saved for this customer, so it prints empty. Add it once on the sales order (Edit → Address) and it fills in here by itself.
+                No address is saved for this customer, so it prints empty. Type it in the Address box below, or add it once on the sales order (Edit → Address) so it fills in by itself.
               </p>
             )}
             <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
@@ -411,6 +421,12 @@ function SavedDocs({ orderId, search, onOpen }: { orderId?: number; search?: str
               {DOCS[d.kind].title}
               <span className="ml-2 font-normal text-slate-600">{d.label}</span>
             </p>
+            {(d.data.receiverName || d.data.receiverContact) && (
+              <p className="text-xs text-slate-700">
+                Receiver: <b>{d.data.receiverName || '—'}</b>
+                {d.data.receiverContact ? ` · ${d.data.receiverContact}` : ''}
+              </p>
+            )}
             <p className="text-xs text-slate-500">
               Saved {formatDateTime(d.updatedAt)}
               {d.updatedByName ? ` by ${d.updatedByName}` : ''}
@@ -446,6 +462,20 @@ function SavedDocs({ orderId, search, onOpen }: { orderId?: number; search?: str
   );
 }
 
+/** Who received the car: the receiver's name and contact from the latest saved delivery document of the order. */
+function ReceiverLine({ orderId }: { orderId: number }) {
+  const { data } = useListDeliveryDocumentsQuery({ orderId });
+  const saved = (data ?? []).find((d) => d.data.receiverName || d.data.receiverContact);
+  if (!saved) return null;
+  return (
+    <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+      <b>Car received by:</b> {saved.data.receiverName || '—'}
+      {saved.data.receiverContact ? ` · Contact ${saved.data.receiverContact}` : ''}
+      {saved.data.receiverCnic ? ` · CNIC ${saved.data.receiverCnic}` : ''}
+    </p>
+  );
+}
+
 /** The delivery documents of an order, under its vehicle: each opens filled from the order, to print before the car goes. */
 export function OrderDeliveryDocs({ order }: { order: SalesOrder }) {
   const perm = usePermission();
@@ -455,6 +485,7 @@ export function OrderDeliveryDocs({ order }: { order: SalesOrder }) {
   if (brand !== 'Jetour' || !order.vehicleId || order.status === 'cancelled') return null;
   return (
     <Section compact title="Delivery documents">
+      <ReceiverLine orderId={order.id} />
       <AllRow onOpen={() => setOpen({ kind: 'all' })} />
       <div className="space-y-2">
         {KINDS.map((k) => (

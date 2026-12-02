@@ -25,7 +25,7 @@ export const deliveryView: EntityViewConfig<Delivery> = {
   scope: { dealershipKey: 'dealershipId', branchKey: 'branchId' },
   ownerKey: 'salespersonId',
   list: {
-    defaultSort: 'scheduledDate',
+    defaultSort: '-createdAt',
     searchPlaceholder: 'Search PBO / delivery no., customer name, phone, CNIC or chassis',
     filters: [
       statusFilter(DELIVERY_STATES),

@@ -4,7 +4,7 @@ import { Button, Dialog, Field, Input } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useReceivePpfSlotMutation, useUpdatePpfSlotMutation } from '../salesApi';
-import type { PpfSlotDay } from './PpfCalendar';
+import type { PpfSlotDay } from './PpfDayList';
 
 const Row = ({ label, value }: { label: string; value: string | null | undefined }) => (
   <div className="flex gap-3 py-1 text-sm">
@@ -17,16 +17,16 @@ const Row = ({ label, value }: { label: string; value: string | null | undefined
  * Opens a booked (or closed) day for the PPF team: everything known about the car, with the actions on it: mark received,
  * mark done, correct the details, add another car on the day, or free the slot again (cancel the booking / reopen the day).
  */
-export function PpfSlotDetail({ day, onClose, onAddExtra }: { day: PpfSlotDay | null; onClose: () => void; onAddExtra: (date: string) => void }) {
+export function PpfSlotDetail({ day, onClose, onAddExtra, startEditing = false }: { day: PpfSlotDay | null; onClose: () => void; onAddExtra: (date: string) => void; startEditing?: boolean }) {
   const toast = useToast();
   const [receive] = useReceivePpfSlotMutation();
   const [finish] = useFinishPpfSlotMutation();
   const [cancel] = useCancelPpfSlotMutation();
   const [update, { isLoading: saving }] = useUpdatePpfSlotMutation();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [f, setF] = useState({ customerName: '', customerMobile: '', vehicle: '', engineNo: '', chassisNo: '', registrationNo: '', salespersonName: '', amount: '' });
   useEffect(() => {
-    setEditing(false);
+    setEditing(startEditing);
     if (day)
       setF({
         customerName: day.customerName ?? '',
@@ -137,12 +137,11 @@ export function PpfSlotDetail({ day, onClose, onAddExtra }: { day: PpfSlotDay | 
                 <Row label="Engine no." value={day.engineNo} />
                 <Row label="Chassis no." value={day.chassisNo} />
                 <Row label="Registration no." value={day.registrationNo} />
-                <Row label="Salesperson" value={day.salespersonName} />
                 <Row label="Dealership" value={day.dealershipName} />
                 <Row label="Voucher" value={day.formNo} />
                 <Row label="Amount" value={day.amount ? `PKR ${Number(day.amount).toLocaleString('en-GB')}` : null} />
                 <Row label="Estimate date" value={formatDate(day.estimateDate)} />
-                <Row label="Booked by" value={day.bookedByName} />
+                <Row label="Salesperson" value={day.salespersonName ?? day.bookedByName} />
               </>
             )}
           </dl>

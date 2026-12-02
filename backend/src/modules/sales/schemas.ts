@@ -1662,6 +1662,12 @@ export const PdiSchema = z
     notes: z.string().nullable(),
     recordedAt: Timestamp.nullable(),
     recordedByName: z.string().nullable(),
+    /** When the car was marked received at the dealership, and by whom. */
+    receivedAt: Timestamp.nullable(),
+    receivedByName: z.string().nullable(),
+    /** When the car was handed over to the customer, and by whom. */
+    deliveredAt: Timestamp.nullable(),
+    deliveredByName: z.string().nullable(),
     carStatus: z.string().nullable(),
     comments: z.array(z.object({ id: Id, body: z.string(), createdById: Id, createdByName: z.string().nullable(), createdAt: Timestamp })),
   })

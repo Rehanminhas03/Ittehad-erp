@@ -17,6 +17,8 @@ const TrackRecordPage = lazy(() => import('./team/TrackRecordPage'));
 const DocumentFormatsPage = lazy(() => import('./documents/DocumentFormatsPage'));
 const StandaloneDocumentPage = lazy(() => import('./documents/StandaloneDocumentPage'));
 const PpfSlotsPage = lazy(() => import('./ppf/PpfSlotsPage'));
+const PpfSlotDayPage = lazy(() => import('./ppf/PpfSlotDayPage'));
+const PaymentsPage = lazy(() => import('./payments/PaymentsPage'));
 const DeliveryReportPage = lazy(() => import('./deliveries/DeliveryReportPage'));
 const DeliveryStatusPage = lazy(() => import('./deliveries/DeliveryStatusPage'));
 const LeaveListPage = lazy(() => import('./leave/LeaveListPage'));
@@ -92,6 +94,26 @@ export default function SalesRoutes() {
           <RequirePermission any={[P.ppfViewAll, P.ppfViewOwn, P.ppfCreate, P.ppfSlots]}>
             <Suspense fallback={<PageSpinner />}>
               <PpfSlotsPage />
+            </Suspense>
+          </RequirePermission>
+        }
+      />
+      <Route
+        path="payments"
+        element={
+          <RequirePermission any={[P.paymentsManage]}>
+            <Suspense fallback={<PageSpinner />}>
+              <PaymentsPage />
+            </Suspense>
+          </RequirePermission>
+        }
+      />
+      <Route
+        path="ppf-slots/:date"
+        element={
+          <RequirePermission any={[P.ppfViewAll, P.ppfViewOwn, P.ppfCreate, P.ppfSlots]}>
+            <Suspense fallback={<PageSpinner />}>
+              <PpfSlotDayPage />
             </Suspense>
           </RequirePermission>
         }

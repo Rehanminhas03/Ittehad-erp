@@ -55,6 +55,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Deliveries', to: '/sales/delivery-status', any: ['sales.orders.view_all', 'sales.deliveries.view_all', 'sales.deliveries.view_own', 'sales.leads.convert_own'] },
       { label: 'Open stock', to: '/sales/stock', any: ['sales.stock.view'] },
       { label: 'Sales orders', to: '/sales/orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
+      { label: 'Payments', to: '/sales/payments', any: ['sales.payments.manage'] },
       { label: 'Cars delivered', to: '/sales/orders?status=delivered&range=all', any: ['sales.orders.view_all', 'sales.deliveries.view_all'] },
       // Not for the Delivery Team (who move the cars but do not record the invoices).
       { label: 'Invoices received', to: '/sales/orders?invoice=received&range=all', any: ['sales.orders.invoice', 'sales.orders.view_all'], hideIf: ['sales.orders.allocate'], unlessAlso: ['sales.orders.invoice'] },
@@ -104,6 +105,8 @@ const ALL_SECTIONS: NavSection[] = [
     label: 'Store (parts)',
     module: 'parts',
     items: [
+      // Jetour's accessories vouchers, for the store (who only look at them; the sales team has them under Sales).
+      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.accessories.create'] },
       { label: 'Store stock', to: '/parts/inventory', any: ['parts.stock.view'] },
       { label: 'Estimates', to: '/service/estimates', any: ['service.estimates.store_view'] },
       { label: 'Receive parts', to: '/parts/receive', any: ['parts.receipts.create'] },

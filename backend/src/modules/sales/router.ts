@@ -699,6 +699,16 @@ const orderActions = new ApiRouter('/sales/orders', 'SalesOrder')
     handler: (ctx) => svc.addOrderPayment(ctx, ctx.params.id, ctx.body),
   })
   .route({
+    method: 'post',
+    path: '/:id/payments/clear-balance',
+    operationId: 'clearOrderBalance',
+    summary: 'Sales Admin: clear a balance of Rs 1 to 5 in one click (the order total comes down by it)',
+    permission: P.paymentsManage,
+    params: IdParam,
+    response: OrderPaymentsSchema,
+    handler: (ctx) => svc.clearSmallBalance(ctx, ctx.params.id),
+  })
+  .route({
     method: 'delete',
     path: '/:id/payments/:paymentId',
     operationId: 'removeOrderPayment',

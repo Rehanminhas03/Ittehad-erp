@@ -1,13 +1,12 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, Dialog, ErrorState, Field, Input, PageHeader, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { LeadModelSelect } from '../leads/components/LeadModelSelect';
 import { VariantPicker } from '../leads/components/VariantPicker';
 import { P } from '../permissions';
-import { PpfCalendar } from './PpfCalendar';
-import { PpfSlotDetail } from './PpfSlotDetail';
-import { useBookPpfSlotMutation, useCancelPpfSlotMutation, useFinishPpfSlotMutation, useListPpfSlotsQuery, useReceivePpfSlotMutation } from '../salesApi';
+import { PpfDayList } from './PpfDayList';
+import { useBookPpfSlotMutation, useListPpfSlotsQuery, useReceivePpfSlotMutation } from '../salesApi';
 
 const dayLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -19,13 +18,15 @@ const dayLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString
 export default function PpfSlotsPage() {
   const perm = usePermission();
   const toast = useToast();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  // How far ahead to list (weeks).
+  const [weeks, setWeeks] = useState(4);
   const own = perm.dealershipsFor(P.ppfSlots);
   const dealers = own.length ? own : [...perm.dealershipsFor(P.ppfCreate), ...perm.dealershipsFor(P.ppfViewAll), ...perm.dealershipsFor(P.ppfViewOwn)];
   const dealershipId = dealers[0]?.id ?? 0;
-  const { data, isFetching, isError, refetch } = useListPpfSlotsQuery({ dealershipId, days: 28, back: 7 }, { skip: !dealershipId, refetchOnMountOrArgChange: true });
+  const { data, isFetching, isError, refetch } = useListPpfSlotsQuery({ dealershipId, days: weeks * 7, back: 7 }, { skip: !dealershipId, refetchOnMountOrArgChange: true });
   const [book, { isLoading: booking }] = useBookPpfSlotMutation();
-  const [cancel] = useCancelPpfSlotMutation();
-  const [finish] = useFinishPpfSlotMutation();
   const [receive] = useReceivePpfSlotMutation();
   // The day being booked; `extra`: another car on a day that is already booked or closed.
   const [slot, setSlot] = useState<{ date: string; extra: boolean } | null>(null);
@@ -35,9 +36,14 @@ export default function PpfSlotsPage() {
   const [f, setF] = useState({ dealershipId: String(dealershipId), ...BLANK });
   const [err, setErr] = useState<string | null>(null);
   const canManage = !!data?.canManage;
-  // A booked or closed day opened by the PPF team (read again from the list so it stays current).
-  const [opened, setOpened] = useState<string | null>(null);
-  const openedDay = opened ? (data?.days.find((x) => x.date === opened) ?? null) : null;
+  // Sent here from a day's page: "Book this day" / "Add another car".
+  useEffect(() => {
+    const add = params.get('add');
+    if (!add || !canManage) return;
+    setDialog(add, params.get('extra') === '1');
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, [params, canManage]);
 
   const submit = async (closeDay = false) => {
     try {
@@ -87,28 +93,30 @@ export default function PpfSlotsPage() {
         {!isFetching && !data?.days.length ? (
           <p className="py-8 text-center text-sm text-slate-500">No days to show.</p>
         ) : (
-          <PpfCalendar
+          <>
+          <PpfDayList
             days={data?.days ?? []}
             details={canManage}
             allowPast={canManage}
-            onBooked={canManage ? (day) => setOpened(day.date) : undefined}
+            onOpen={(day) => navigate(`/sales/ppf-slots/${day.date}`)}
             onFree={canManage ? (date) => setDialog(date) : undefined}
-            onCancelExtra={canManage ? async (id) => {
-              if (!window.confirm('Cancel this extra car?')) return;
-              try {
-                await cancel({ id }).unwrap();
-                toast.success('Extra car cancelled');
-              } catch (e) {
-                toast.error(e);
-              }
-            } : undefined}
             actions={(d) =>
-              canManage && d.booked && d.bookingId ? (
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5" onClick={(e) => e.stopPropagation()}>
-                  {!d.blocked && !d.finishedOn && !d.receivedOn && (
-                    <button
-                      type="button"
-                      className="text-[11px] font-medium text-blue-700 hover:underline"
+              canManage ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {!d.booked && (d.date >= new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10) || canManage) && (
+                    <Button size="sm" onClick={() => setDialog(d.date)}>
+                      Book this day
+                    </Button>
+                  )}
+                  {d.booked && !d.blocked && (
+                    <Button size="sm" variant="secondary" onClick={() => setDialog(d.date, true)}>
+                      + Add another car
+                    </Button>
+                  )}
+                  {d.booked && !d.blocked && !d.finishedOn && !d.receivedOn && d.bookingId && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       onClick={async () => {
                         try {
                           await receive({ id: d.bookingId! }).unwrap();
@@ -119,50 +127,25 @@ export default function PpfSlotsPage() {
                       }}
                     >
                       Mark received
-                    </button>
+                    </Button>
                   )}
-                  {!d.blocked && !d.finishedOn && (
-                    <button
-                      type="button"
-                      className="text-[11px] font-medium text-emerald-700 hover:underline"
-                      onClick={async () => {
-                        if (!window.confirm('Mark the work on this car as done today? Its salesperson is told, and the estimate date becomes today.')) return;
-                        try {
-                          await finish({ id: d.bookingId! }).unwrap();
-                          toast.success('Marked as done');
-                        } catch (e) {
-                          toast.error(e);
-                        }
-                      }}
-                    >
-                      Mark done
-                    </button>
+                  {d.booked && (
+                    <Button size="sm" variant="secondary" onClick={() => navigate(`/sales/ppf-slots/${d.date}`)}>
+                      Open
+                    </Button>
                   )}
-                  <button type="button" className="text-[11px] font-medium text-brand-700 hover:underline" onClick={() => setDialog(d.date, true)}>
-                    Add another car
-                  </button>
-                  <button
-                    type="button"
-                    className="text-[11px] font-medium text-red-600 hover:underline"
-                    onClick={async () => {
-                      if (!window.confirm(d.blocked ? 'Reopen this day?' : `Cancel the booking of ${dayLabel(d.date)}?`)) return;
-                      try {
-                        await cancel({ id: d.bookingId! }).unwrap();
-                        toast.success(d.blocked ? 'Day reopened' : 'Booking cancelled');
-                      } catch (e) {
-                        toast.error(e);
-                      }
-                    }}
-                  >
-                    {d.blocked ? 'Reopen day' : 'Cancel booking'}
-                  </button>
                 </div>
               ) : null
             }
           />
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
+            <Button size="sm" variant="secondary" onClick={() => setWeeks((w) => Math.min(12, w + 4))} disabled={weeks >= 12}>
+              {weeks >= 12 ? 'That is as far ahead as the list goes (12 weeks)' : 'Show 4 more weeks'}
+            </Button>
+          </div>
+          </>
         )}
       </div>
-      <PpfSlotDetail day={openedDay} onClose={() => setOpened(null)} onAddExtra={(date) => setDialog(date, true)} />
       <Dialog
         open={!!dialog}
         onClose={() => setDialog(null)}

@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { BankInput } from '../../../components/BankInput/BankInput';
 import { Badge, Button, Field, Input, Section, Select, Spinner } from '@/shared/components/ui';
 import { karachiToday } from '@/shared/components';
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate, formatMoney } from '@/shared/lib';
 import { labelOf, ORDER_PAYMENT_KINDS, P, PAYMENT_INSTRUMENTS } from '../../../permissions';
-import { type SalesOrder, useAddOrderPaymentMutation, useListOrderPaymentsQuery, useRemoveOrderPaymentMutation } from '../../../salesApi';
+import { type SalesOrder, useAddOrderPaymentMutation, useClearOrderBalanceMutation, useListOrderPaymentsQuery, useRemoveOrderPaymentMutation } from '../../../salesApi';
 
 /**
  * Payments against the order: the booking amount, part payments and the final payment (Sales Admin).
@@ -17,8 +18,22 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
   const { data, isLoading } = useListOrderPaymentsQuery({ id: order.id });
   const [add, { isLoading: adding }] = useAddOrderPaymentMutation();
   const [remove, { isLoading: removing }] = useRemoveOrderPaymentMutation();
+  const [clearBalance, { isLoading: clearing }] = useClearOrderBalanceMutation();
   const canRecord = order.status !== 'cancelled' && perm.canIn(P.paymentsManage, order.dealershipId, order.branchId);
   const [open, setOpen] = useState(false);
+  // From the Payments list ("Add payment"): the form is open and in view.
+  const [params, setParams] = useSearchParams();
+  const top = useRef<HTMLDivElement>(null);
+  const wanted = params.get('addPayment') === '1';
+  useEffect(() => {
+    if (!wanted || !canRecord) return;
+    setOpen(true);
+    setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    const next = new URLSearchParams(params);
+    next.delete('addPayment');
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the order opens
+  }, [wanted, canRecord]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const blank = { kind: 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), note: '' };
   const [v, setV] = useState(blank);
@@ -26,6 +41,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
   const balance = Number(data?.balance ?? 0);
 
   return (
+    <div ref={top} style={{ scrollMarginTop: 80 }}>
     <Section compact
       title="Payments"
       actions={
@@ -56,6 +72,26 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
               <p className={balance > 0 ? 'text-lg font-semibold text-amber-800' : 'text-lg font-semibold text-emerald-800'}>{formatMoney(data.balance)}</p>
             </div>
           </div>
+          {canRecord && balance >= 1 && balance <= 5 && (
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <span>Only {formatMoney(data.balance)} is left.</span>
+              <Button
+                size="sm"
+                loading={clearing}
+                onClick={async () => {
+                  if (!window.confirm(`Clear the last ${formatMoney(data.balance)}? The order total comes down by that amount and the order is fully paid.`)) return;
+                  try {
+                    await clearBalance({ id: order.id }).unwrap();
+                    toast.success('Balance cleared: all payments are clear');
+                  } catch (e) {
+                    toast.error(e);
+                  }
+                }}
+              >
+                All payments cleared
+              </Button>
+            </div>
+          )}
           {data.items.length === 0 ? (
             <p className="text-sm text-slate-500">No payments recorded yet.</p>
           ) : (
@@ -170,5 +206,6 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
         </div>
       )}
     </Section>
+    </div>
   );
 }

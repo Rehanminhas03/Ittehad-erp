@@ -172,6 +172,8 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     ctx.tx.dealership.findFirst({ where: { id: o.dealershipId as number }, select: { name: true, code: true, brand: true } }),
     o.leadId ? ctx.tx.lead.findFirst({ where: { id: o.leadId as number }, select: { customerType: true, companyName: true } }) : null,
   ]);
+  // Not on the customer: the CNIC and address written on the customer's PPF voucher.
+  const ppf = (!buyer?.cnic || !buyer?.address) && o.leadId ? await ctx.tx.ppfForm.findFirst({ where: { leadId: o.leadId as number }, select: { customerCnic: true, customerAddress: true }, orderBy: { id: 'desc' } }) : null;
   return {
     dealership: { name: dealer?.name ?? '', code: dealer?.code ?? '', brand: dealer?.brand ?? '' },
     pboNo: (o.pboNo as string | null) ?? null,
@@ -179,8 +181,8 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     invoiceNo: (o.invoiceNo as string | null) ?? null,
     owner: corp?.customerType === 'corporate' && corp.companyName ? corp.companyName : (buyer?.fullName ?? null),
     ownerContact: buyer?.mobile ?? null,
-    ownerCnic: buyer?.cnic ?? null,
-    address: buyer?.address ?? null,
+    ownerCnic: buyer?.cnic || ppf?.customerCnic || null,
+    address: buyer?.address || ppf?.customerAddress || null,
     vehicle: {
       make: model?.brand ?? null,
       model: model?.name ?? null,

@@ -130,7 +130,7 @@ export function LeadOrder({ lead }: { lead: Lead }) {
         </p>
       )}
       {/* The car's PDI (done / issue), so the salesperson can tell the customer. */}
-      {lead.status === 'processing' && !!lead.vehicleStage && <OrderPdi orderId={lead.salesOrderId} dealershipId={lead.dealershipId} branchId={lead.branchId} hasCar />}
+      {(lead.status === 'completed' || (lead.status === 'processing' && !!lead.vehicleStage)) && <OrderPdi orderId={lead.salesOrderId} dealershipId={lead.dealershipId} branchId={lead.branchId} hasCar />}
       </>
     );
   }
