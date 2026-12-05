@@ -2407,6 +2407,7 @@ model AccessoryVoucher {
   customerMobile     String   @map("customer_mobile")
   customerEmail      String?  @map("customer_email")
   customerCnic       String?  @map("customer_cnic")
+  customerNtn        String?  @map("customer_ntn")
   chassisNo          String?  @map("chassis_no")
   engineNo           String?  @map("engine_no")
   referredBy         String?  @map("referred_by")

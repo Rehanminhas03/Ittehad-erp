@@ -39,7 +39,8 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   doc.setDrawColor(150).setLineWidth(0.2).setTextColor(0);
   const details: [string, string][] = [
     ['Customer Name', v.customerName],
-    ['CNIC', formatCnic(v.customerCnic)],
+    ...(v.customerCnic ? ([['CNIC', formatCnic(v.customerCnic)]] as [string, string][]) : []),
+    ...(v.customerNtn ? ([['NTN', v.customerNtn]] as [string, string][]) : []),
     ['Contact No', v.customerMobile],
     ['Email', v.customerEmail ?? ''],
     ['PBO No', v.pboNo ?? ''],

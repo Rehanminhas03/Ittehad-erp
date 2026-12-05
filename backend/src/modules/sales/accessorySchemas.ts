@@ -25,11 +25,28 @@ export const AccessoryCreate = z
 export const AccessoryUpdate = z.object({ name: text('Item name', 160), price: rupees, installation: rupees, isActive: z.boolean() }).partial().openapi('AccessoryUpdate');
 
 const line = z.object({ accessoryId: Id, discount: rupees.default(0) });
+/** The customer's CNIC (13 digits), when given. */
+const cnicField = z
+  .string()
+  .trim()
+  .max(25)
+  .nullish()
+  .transform((v) => v || null)
+  .refine((v) => v === null || normalizeCnic(v) !== null, 'CNIC must be 13 digits, e.g. 35202-1234567-1');
+/** The customer's NTN (7 or 8 digits, dashes and spaces ignored), when given. Stored as digits. */
+const ntnField = z
+  .string()
+  .trim()
+  .max(15)
+  .nullish()
+  .transform((v) => (v ? v.replace(/[\s-]/g, '') : null))
+  .refine((v) => v === null || /^\d{7,8}$/.test(v), 'NTN must be 7 or 8 digits');
 const voucherFields = {
   customerName: text('Customer name', 160),
   customerMobile: text('Contact number', 30),
   customerEmail: z.string().trim().max(160).pipe(z.email('Enter a valid email address')),
-  customerCnic: text('CNIC', 25).refine((v) => normalizeCnic(v) !== null, 'CNIC must be 13 digits, e.g. 35202-1234567-1'),
+  customerCnic: cnicField,
+  customerNtn: ntnField,
   chassisNo: optional(40),
   engineNo: optional(40),
   referredBy: optional(120),
@@ -43,8 +60,11 @@ const voucherFields = {
   advance: rupees.default(0),
   notes: optional(500),
 };
-export const AccessoryVoucherCreate = z.object({ dealershipId: Id, ...voucherFields }).openapi('AccessoryVoucherCreate');
-export const AccessoryVoucherUpdate = z.object(voucherFields).openapi('AccessoryVoucherUpdate');
+/** A voucher needs the customer's CNIC or NTN (or both). */
+const cnicOrNtn = (v: { customerCnic: string | null; customerNtn: string | null }) => v.customerCnic !== null || v.customerNtn !== null;
+const cnicOrNtnMessage = { message: 'Enter the customer\'s CNIC or NTN (at least one is required)', path: ['customerCnic'] };
+export const AccessoryVoucherCreate = z.object({ dealershipId: Id, ...voucherFields }).refine(cnicOrNtn, cnicOrNtnMessage).openapi('AccessoryVoucherCreate');
+export const AccessoryVoucherUpdate = z.object(voucherFields).refine(cnicOrNtn, cnicOrNtnMessage).openapi('AccessoryVoucherUpdate');
 
 export const AccessoryVoucherSchema = z
   .object({
@@ -56,6 +76,7 @@ export const AccessoryVoucherSchema = z
     customerMobile: z.string(),
     customerEmail: z.string().nullable(),
     customerCnic: z.string().nullable(),
+    customerNtn: z.string().nullable(),
     chassisNo: z.string().nullable(),
     engineNo: z.string().nullable(),
     referredBy: z.string().nullable(),

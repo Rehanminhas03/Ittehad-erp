@@ -129,6 +129,7 @@ async function present(ctx: EntityCtx, rows: VoucherRow[]) {
       customerMobile: r.customerMobile,
       customerEmail: r.customerEmail,
       customerCnic: r.customerCnic,
+      customerNtn: r.customerNtn,
       chassisNo: r.chassisNo,
       engineNo: r.engineNo,
       referredBy: r.referredBy,
@@ -164,7 +165,7 @@ export async function listAccessoryVouchers(ctx: EntityCtx, q: z.output<typeof A
     where: {
       dealershipId: q.dealershipId,
       ...(all ? {} : { ownerId: ctx.access.userId }),
-      ...(like ? { OR: [{ customerName: like }, { customerMobile: like }, { voucherNo: like }, { pboNo: like }, { chassisNo: like }, { customerCnic: like }] } : {}),
+      ...(like ? { OR: [{ customerName: like }, { customerMobile: like }, { voucherNo: like }, { pboNo: like }, { chassisNo: like }, { customerCnic: like }, { customerNtn: like }] } : {}),
     },
     orderBy: [{ id: 'desc' }],
     take: 200,
