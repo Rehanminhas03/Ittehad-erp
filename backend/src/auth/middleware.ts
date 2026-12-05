@@ -12,6 +12,9 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   if (!claims) throw unauthorized('Invalid or expired token');
   const access = await loadAccess(claims.userId, claims.tokenVersion);
   if (!access) throw unauthorized('Session is no longer valid');
-  req.access = access;
+  // A user who reaches every dealership may look at one of them (the dealership picker): the header narrows their data to it.
+  const picked = /^[0-9]{1,9}$/.test(String(req.headers['x-dealership-id'] ?? '')) ? Number(req.headers['x-dealership-id']) : null;
+  const isAuthCall = req.originalUrl.startsWith('/api/auth');
+  req.access = picked && !isAuthCall && access.hasAnyGlobal() ? access.narrowedTo(picked) : access;
   next();
 }

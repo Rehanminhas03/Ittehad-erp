@@ -138,14 +138,16 @@ export const leadView: EntityViewConfig<Lead> = {
     createLabel: 'New Lead',
     // Latest activity first; the list opens on the last 30 days (an old lead converted today counts as today).
     defaultSort: '-updatedAt',
-    dateRange: { label: 'Activity', fromParam: 'activityFrom', toParam: 'activityTo', defaultPreset: '30d' },
+    dateRange: { label: 'Activity', fromParam: 'activityFrom', toParam: 'activityTo', defaultPreset: (perm) => (perm.can('core.roles.manage') ? 'today' : '30d') },
     searchPlaceholder: 'Search customer name, phone (e.g. 03001234567), PBO, CNIC or chassis',
     // Managers (who see every lead, not being CROs): Leads is the salespeople's leads; the social media ones have their own tab.
     defaults: (perm): Record<string, string> => (perm.can([P.leadsViewAll]) && !perm.can([P.leadsViewSocial]) ? { group: 'salespeople' } : {}),
     // Select several leads and give them to one salesperson / CRO. The Assistant Manager / Manager: any lead;
     // the CRO: own leads and social media ones.
     bulk: {
+      // The administrator only looks (no selection boxes); the team leads hand leads over.
       canSelect: (l, perm) =>
+        !perm.can('core.roles.manage') &&
         l.status !== 'completed' &&
         (perm.canIn(P.leadsReassign, l.dealershipId, l.branchId) ||
           (perm.canIn(P.leadsTransfer, l.dealershipId, l.branchId) && (l.ownerId === perm.userId || l.source === 'social'))),
@@ -190,7 +192,7 @@ export const leadView: EntityViewConfig<Lead> = {
         header: 'Customer',
         sortKey: 'prospectName',
         render: (l) => (
-          <span className="inline-flex items-center gap-2">
+          <span className="flex max-w-[18rem] flex-wrap items-center gap-x-2 gap-y-1">
             {strong(l.prospectName)}
             {l.escalatedAt && (OPEN_LEAD_STATES as readonly string[]).includes(l.status) && <Badge tone="amber">Sent to AM</Badge>}
             {!!l.previousPurchases && <Badge tone="green">{`Returning customer · ${l.previousPurchases} car${l.previousPurchases > 1 ? 's' : ''} before`}</Badge>}

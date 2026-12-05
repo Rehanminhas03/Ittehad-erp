@@ -18,7 +18,7 @@ export function RoleDashboards() {
   const perm = usePermission();
   const [params, setParams] = useSearchParams();
   const { data: all, isLoading } = useListDashboardsQuery();
-  const available = all?.filter((d) => isModuleEnabled(d.key as ModuleKey));
+  const available = all?.filter((d) => d.key === 'overview' || isModuleEnabled(d.key as ModuleKey));
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);

@@ -32,13 +32,13 @@ export type ListDashboardsApiResponse = /** status 200 Success */ DashboardList;
 export type ListDashboardsApiArg = void;
 export type GetDashboardApiResponse = /** status 200 Success */ Dashboard;
 export type GetDashboardApiArg = {
-  key: "sales" | "service" | "parts" | "accounts";
+  key: "overview" | "sales" | "service" | "parts" | "accounts";
   dealershipId?: number;
   from?: string;
   to?: string;
 };
 export type DashboardList = {
-  key: "sales" | "service" | "parts" | "accounts";
+  key: "overview" | "sales" | "service" | "parts" | "accounts";
   title: string;
   mode: "group" | "dealership" | "own";
 }[];
@@ -56,6 +56,8 @@ export type DashboardMetric = {
   value: string | number | (any | null);
   hint: string | null;
   to: string | null;
+  group?: string | null;
+  previous?: string | number | (any | null);
 };
 export type DashboardChart = {
   key: string;
@@ -80,7 +82,7 @@ export type DashboardTable = {
   }[];
 };
 export type Dashboard = {
-  key: "sales" | "service" | "parts" | "accounts";
+  key: "overview" | "sales" | "service" | "parts" | "accounts";
   title: string;
   mode: "group" | "dealership" | "own";
   period: {

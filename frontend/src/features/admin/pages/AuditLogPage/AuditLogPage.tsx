@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { describeChanges } from '@/shared/components';
 import { EmptyState, ErrorState, Input, PageHeader, Pagination, Select, Spinner } from '@/shared/components/ui';
-import { usePermission } from '@/shared/hooks';
+import { useAppSelector, usePermission } from '@/shared/hooks';
 import { apiErrorMessage, formatDateTime, humanize } from '@/shared/lib';
 import { useListAuditLogQuery } from '../../adminApi';
 import { P } from '../../permissions';
@@ -13,7 +13,8 @@ export default function AuditLogPage() {
   const perm = usePermission();
   const page = Number(params.get('page') ?? 1) || 1;
   const entityType = params.get('entityType') ?? '';
-  const dealershipId = params.get('dealershipId') ?? '';
+  const picked = useAppSelector((s) => s.ui.dealershipId);
+  const dealershipId = params.get('dealershipId') ?? (picked ? String(picked) : '');
   const action = params.get('action') ?? '';
 
   const set = (k: string, v: string) => {

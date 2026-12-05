@@ -55,12 +55,6 @@ export async function actionItems(ctx: EntityCtx): Promise<ActionItem[]> {
       await countOf(salesOrder, and(scope, sql`${salesOrder.status} in ('draft', 'submitted', 'approved')`, sql`${salesOrder.vehicleId} is null`)),
     );
   }
-  if (access.hasAny([P.deliveriesComplete])) {
-    add(
-      { key: 'delivery-due', title: 'Deliveries are due today (or overdue)', to: '/sales/delivery-status?range=all&stage=received', urgent: true },
-      await countOf(delivery, and(deliveries.viewCondition(access), eq(delivery.status, 'scheduled'), sql`${delivery.scheduledDate} <= ${pakistanToday()}::date`)),
-    );
-  }
 
   // ---- Overdue deliveries ----
   // Past the expected delivery (a month is stored as its last day) and the car has not arrived.
@@ -75,17 +69,16 @@ export async function actionItems(ctx: EntityCtx): Promise<ActionItem[]> {
       ),
     );
   }
-  // At the dealership for over 3 days (received, the last change to the car) with no delivery date.
-  if (access.hasAny([P.deliveriesSchedule])) {
+  // At the dealership for over 3 days (received, the last change to the car) and still not handed over.
+  if (access.hasAny([P.deliveriesSchedule, P.deliveriesComplete])) {
     add(
-      { key: 'received-not-scheduled', title: 'Cars received over 3 days ago with no delivery scheduled', to: '/sales/delivery-status?range=all&stage=received', urgent: true },
+      { key: 'received-not-handed-over', title: 'Cars received over 3 days ago and not handed over yet', to: '/sales/delivery-status?range=all&stage=received', urgent: true },
       await countOf(
         salesOrder,
         and(
           orders.viewCondition(access),
           eq(salesOrder.status, 'approved'),
           sql`exists (select 1 from ${vehicle} where ${vehicle.id} = ${salesOrder.vehicleId} and ${vehicle.status} = 'received' and ${vehicle.updatedAt} < now() - interval '3 days')`,
-          sql`not exists (select 1 from ${delivery} where ${delivery.salesOrderId} = ${salesOrder.id} and ${delivery.status} = 'scheduled')`,
         ),
       ),
     );

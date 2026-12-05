@@ -37,6 +37,29 @@ export class Access {
     private readonly grants: ReadonlyMap<string, readonly Grant[]>,
   ) {}
 
+  /** Holds any permission for all dealerships (the System Admin, the CEO, Management). */
+  hasAnyGlobal(): boolean {
+    for (const grants of this.grants.values()) if (grants.some((g) => g.dealershipId === null)) return true;
+    return false;
+  }
+
+  /**
+   * The same person looking at one dealership only: every data permission that reaches all dealerships (or that dealership) is
+   * narrowed to it. Administration (core.*: users, roles, dealerships, audit) keeps its own reach. Never widens anything.
+   */
+  narrowedTo(dealershipId: number): Access {
+    const next = new Map<string, Grant[]>();
+    for (const [code, grants] of this.grants) {
+      if (code.startsWith('core.')) {
+        next.set(code, [...grants]);
+        continue;
+      }
+      const kept = grants.flatMap((g): Grant[] => (g.dealershipId === null ? [{ dealershipId, branchId: null }] : g.dealershipId === dealershipId ? [g] : []));
+      if (kept.length) next.set(code, kept);
+    }
+    return new Access(this.user, next);
+  }
+
   get userId(): number {
     return this.user.id;
   }

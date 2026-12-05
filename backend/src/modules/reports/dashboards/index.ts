@@ -4,6 +4,7 @@ import type { z } from '../../../lib/zod';
 import { ReportsPerm as P } from '../permissions';
 import type { Dashboard, DashboardKey, DashboardQuery } from '../schemas';
 import { accountsDashboard } from './accounts';
+import { overviewDashboard } from './overview';
 import { partsDashboard } from './parts';
 import { salesDashboard } from './sales';
 import { serviceDashboard } from './service';
@@ -18,6 +19,7 @@ interface DashboardDef {
 
 /** Registry: a new dashboard is one entry here plus its builder. */
 export const DASHBOARDS: readonly DashboardDef[] = [
+  { key: 'overview', title: 'Overview', view: P.salesView, build: overviewDashboard },
   { key: 'sales', title: 'Sales', view: P.salesView, viewOwn: P.salesViewOwn, build: salesDashboard },
   { key: 'service', title: 'Service', view: P.serviceView, viewOwn: P.serviceViewOwn, build: serviceDashboard },
   { key: 'parts', title: 'Parts & inventory', view: P.partsView, build: partsDashboard },

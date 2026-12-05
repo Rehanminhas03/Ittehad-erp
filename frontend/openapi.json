@@ -16081,6 +16081,7 @@
             "key": {
               "type": "string",
               "enum": [
+                "overview",
                 "sales",
                 "service",
                 "parts",
@@ -16112,6 +16113,7 @@
           "key": {
             "type": "string",
             "enum": [
+              "overview",
               "sales",
               "service",
               "parts",
@@ -16211,6 +16213,23 @@
           "to": {
             "type": "string",
             "nullable": true
+          },
+          "group": {
+            "type": "string",
+            "nullable": true
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "nullable": true
+              }
+            ]
           }
         },
         "required": [
@@ -54194,6 +54213,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "overview",
                 "sales",
                 "service",
                 "parts",

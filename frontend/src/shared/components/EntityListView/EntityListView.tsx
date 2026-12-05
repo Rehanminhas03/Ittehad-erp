@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { EntityViewConfig } from '@/shared/entity';
-import { usePermission } from '@/shared/hooks';
+import { useAppSelector, usePermission } from '@/shared/hooks';
 import { apiErrorMessage, cn } from '@/shared/lib';
 import { DateRangePicker, LIST_RANGES as RANGES, rangeLabel } from '../DateRangePicker';
 import {
@@ -48,11 +48,13 @@ export function EntityListView<T extends { id: number }>({ config }: { config: E
   const page = Number(params.get('page') ?? 1) || 1;
   const sort = params.get('sort') ?? list.defaultSort;
   const q = params.get('q') ?? '';
-  const defaults = list.defaults?.(perm) ?? {};
+  const picked = useAppSelector((s) => s.ui.dealershipId);
+  const defaults: Record<string, string> = { ...(picked ? { dealershipId: String(picked) } : {}), ...(list.defaults?.(perm) ?? {}) };
   const filterValues = Object.fromEntries((list.filters ?? []).map((f) => [f.param, params.get(f.param) ?? defaults[f.param] ?? '']));
   // Date filter: a quick range (re-evaluated, so "today" stays today) or custom dates from the URL.
   const dr = list.dateRange;
-  const rangeKey = dr ? (params.get('range') ?? (params.get(dr.fromParam) ? 'custom' : (dr.defaultPreset ?? 'all'))) : 'all';
+  const defaultPreset = typeof dr?.defaultPreset === 'function' ? dr.defaultPreset(perm) : dr?.defaultPreset;
+  const rangeKey = dr ? (params.get('range') ?? (params.get(dr.fromParam) ? 'custom' : (defaultPreset ?? 'all'))) : 'all';
   const dateRange = !dr
     ? {}
     : rangeKey === 'custom'
@@ -115,7 +117,7 @@ export function EntityListView<T extends { id: number }>({ config }: { config: E
   // Filters set by a link (no dropdown), shown as removable chips.
   const linkFilters = (list.filters ?? []).filter((f) => f.type === 'hidden' && filterValues[f.param]);
   const activeFilters =
-    visibleFilters.filter((f) => filterValues[f.param]).length + linkFilters.length + (dr && rangeKey !== (dr.defaultPreset ?? 'all') ? 1 : 0);
+    visibleFilters.filter((f) => filterValues[f.param]).length + linkFilters.length + (dr && rangeKey !== (defaultPreset ?? 'all') ? 1 : 0);
   const toggleSort = (key: string) => update({ sort: sort === key ? `-${key}` : key, page: null });
   // Dealerships where the user can see any of this entity's records (all or own).
   const viewDealerships = [...new Map(config.permissions.view.flatMap((c) => perm.dealershipsFor(c)).map((d) => [d.id, d])).values()];
@@ -228,7 +230,7 @@ export function EntityListView<T extends { id: number }>({ config }: { config: E
               custom={rangeKey === 'custom' ? dateRange : undefined}
               onChange={(key, r) =>
                 update({
-                  range: key === (dr.defaultPreset ?? 'all') ? null : key,
+                  range: key === (defaultPreset ?? 'all') ? null : key,
                   [dr.fromParam]: key === 'custom' ? (r.from ?? null) : null,
                   [dr.toParam]: key === 'custom' ? (r.to ?? null) : null,
                   page: null,

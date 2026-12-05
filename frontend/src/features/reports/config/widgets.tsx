@@ -13,6 +13,7 @@ import { useListEstimatesQuery, useListJobCardsQuery, useListVisitsQuery } from 
 import { useListOpenJobCardsQuery, useListPartsRequestsQuery, useListPurchaseOrdersQuery } from '@/features/parts/partsApi';
 import { useListInvoicesQuery } from '@/features/accounts/accountsApi';
 import { DashboardWidget } from '@/shared/components';
+import { useAppSelector } from '@/shared/hooks';
 import type { ModuleKey } from '@/shared/config';
 import { usePermission } from '@/shared/hooks';
 import { apiErrorMessage, formatDateTime, formatMoney, humanize } from '@/shared/lib';
@@ -365,7 +366,9 @@ function UnpaidInvoicesKpi() {
 }
 
 function RecentActivity() {
-  const { data, isLoading, error } = useListAuditLogQuery({ pageSize: 8 });
+  // The dealership picked in the menu (if any): only its activity.
+  const picked = useAppSelector((s) => s.ui.dealershipId);
+  const { data, isLoading, error } = useListAuditLogQuery({ pageSize: 8, dealershipId: picked ?? undefined });
   return (
     <DashboardWidget
       kind="table"

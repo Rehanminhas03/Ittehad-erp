@@ -24,7 +24,32 @@ export interface PermissionApi {
  * UI gating only (hiding buttons/links the server would reject anyway).
  * The server is the authority for every permission check.
  */
-export function buildPermissionApi(me: Me | null): PermissionApi {
+/** Someone who reaches every dealership can pick one in the menu. */
+export const canPickDealership = (me: Me) => me.dealerships.length > 1 && me.permissions.some((p) => p.global);
+
+/**
+ * Looking at one dealership (picked in the menu): data permissions that reach all dealerships narrow to it. Administration
+ * (core.*) keeps its reach. The server applies the same rule from the x-dealership-id header.
+ */
+export function scopeMe(me: Me | null, dealershipId: number | null): Me | null {
+  if (!me || !dealershipId || !canPickDealership(me) || !me.dealerships.some((d) => d.id === dealershipId)) return me;
+  const inside = new Set(me.branches.filter((b) => b.dealershipId === dealershipId).map((b) => b.id));
+  return {
+    ...me,
+    dealerships: me.dealerships.filter((d) => d.id === dealershipId),
+    branches: me.branches.filter((b) => b.dealershipId === dealershipId),
+    permissions: me.permissions.flatMap((p) => {
+      if (p.code.startsWith('core.')) return [p];
+      if (p.global) return [{ ...p, global: false, dealershipIds: [dealershipId], branchIds: [] }];
+      const dealershipIds = p.dealershipIds.filter((d) => d === dealershipId);
+      const branchIds = p.branchIds.filter((b) => inside.has(b));
+      return dealershipIds.length || branchIds.length ? [{ ...p, dealershipIds, branchIds }] : [];
+    }),
+  };
+}
+
+export function buildPermissionApi(meFull: Me | null, dealershipId: number | null = null): PermissionApi {
+  const me = scopeMe(meFull, dealershipId);
   const perms = new Map((me?.permissions ?? []).map((p) => [p.code, p]));
   const dealerships = me?.dealerships ?? [];
   const branches = me?.branches ?? [];
@@ -51,5 +76,6 @@ export function buildPermissionApi(me: Me | null): PermissionApi {
 
 export function usePermission(): PermissionApi {
   const me = useAppSelector((s) => s.auth.me);
-  return useMemo(() => buildPermissionApi(me), [me]);
+  const scope = useAppSelector((s) => s.ui.dealershipId);
+  return useMemo(() => buildPermissionApi(me, scope), [me, scope]);
 }

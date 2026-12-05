@@ -5,6 +5,7 @@ import { setMobileNavOpen, toggleSidebar } from '@/features/ui/uiSlice';
 import { useAppDispatch, useAppSelector, usePermission } from '@/shared/hooks';
 import { cn } from '@/shared/lib';
 import { NAVIGATION } from '../navigation';
+import { DealershipSwitch } from './DealershipSwitch';
 import { NavIcon } from './navIcons';
 
 /** Ittehad Automotive logo from public/logo, or a text mark until it loads. */
@@ -84,10 +85,26 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const sections = NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => (!i.any.length || perm.can(i.any)) && (!i.brand || i.any.some((c) => perm.dealershipsFor(c).some((d) => d.brand === i.brand))) && !(i.hideIf && perm.can(i.hideIf) && !(i.unlessAlso && perm.can(i.unlessAlso)))) })).filter(
     (s) => s.items.length,
   );
-  const active = activeNavItem(sections.flatMap((s) => s.items.map((i) => i.to)), location.pathname, location.search);
+  // The administrator's Sales menu: the leads, orders, deliveries and delivered cars first, then the rest; no separate salesperson leads.
+  const admin = perm.can('core.roles.manage');
+  const ADMIN_SALES_FIRST = ['Leads', 'Sales orders', 'Deliveries', 'Cars delivered', 'Open stock'];
+  const shaped = admin
+    ? sections.map((s) =>
+        s.title !== 'Sales'
+          ? s
+          : {
+              ...s,
+              items: [
+                ...ADMIN_SALES_FIRST.flatMap((label) => s.items.filter((i) => i.label === label)),
+                ...s.items.filter((i) => !ADMIN_SALES_FIRST.includes(i.label) && i.label !== 'Salesperson leads'),
+              ],
+            },
+      )
+    : sections;
+  const active = activeNavItem(shaped.flatMap((s) => s.items.map((i) => i.to)), location.pathname, location.search);
   return (
     <nav className="scrollbar-thin flex-1 space-y-2 overflow-y-auto px-3 pt-2 pb-4" aria-label="Main">
-      {sections.map((s) => {
+      {shaped.map((s) => {
         const holdsActive = s.items.some((i) => i.to === active);
         // Open: the section of the current page, the overview, or what the person chose.
         const isOpen = chosen[s.title] ?? (holdsActive || s.title === 'Overview');
@@ -172,6 +189,7 @@ export function Sidebar() {
               </svg>
             </button>
           </div>
+          <DealershipSwitch />
           <NavList />
         </div>
       </aside>
@@ -197,6 +215,7 @@ export function Sidebar() {
               </svg>
             </button>
           </div>
+          <DealershipSwitch />
           <NavList onNavigate={close} />
         </aside>
       </div>

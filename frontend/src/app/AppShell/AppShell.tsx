@@ -3,7 +3,7 @@ import { Outlet } from 'react-router';
 import { CsvPreviewHost } from '@/features/sales/exports/CsvPreviewHost';
 import { LiveNotifications } from '@/features/notifications';
 import { setReportDealership } from '@/features/sales/exports/exporters';
-import { useAuth } from '@/shared/hooks';
+import { useAppSelector, useAuth } from '@/shared/hooks';
 import { GlassBackdrop, PageSpinner, Toasts } from '@/shared/components/ui';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -14,11 +14,13 @@ import { Topbar } from './Topbar';
  */
 export function AppShell() {
   const { me } = useAuth();
+  const picked = useAppSelector((s) => s.ui.dealershipId);
   // The report PDFs carry the letterhead of the user's dealership (when they work in one brand).
   useEffect(() => {
-    const brands = new Set((me?.dealerships ?? []).map((d) => d.code.slice(0, 3)));
-    setReportDealership(brands.size === 1 ? me!.dealerships[0]!.code : null);
-  }, [me]);
+    const list = (picked ? me?.dealerships.filter((d) => d.id === picked) : me?.dealerships) ?? [];
+    const brands = new Set(list.map((d) => d.code.slice(0, 3)));
+    setReportDealership(brands.size === 1 ? list[0]!.code : null);
+  }, [me, picked]);
   return (
     <div className="relative isolate flex min-h-screen">
       <GlassBackdrop fixed />
@@ -27,7 +29,8 @@ export function AppShell() {
         <Topbar />
         <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-4 pb-10 sm:px-6 lg:px-8">
           <Suspense fallback={<PageSpinner />}>
-            <Outlet />
+            {/* A different dealership picked: the page starts afresh. */}
+            <Outlet key={picked ?? 'all'} />
             <CsvPreviewHost />
           </Suspense>
         </main>

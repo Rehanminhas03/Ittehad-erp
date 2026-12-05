@@ -5,6 +5,7 @@ import { Button, PageHeader } from '@/shared/components/ui';
 import { isModuleEnabled } from '@/shared/config';
 import { useAuth, usePermission } from '@/shared/hooks';
 import { cn } from '@/shared/lib';
+import { AdminDashboard } from './AdminDashboard';
 import { SalesReportButton } from '../../components/SalesReport';
 import { RoleDashboards } from '../../components/RoleDashboards';
 import { WIDGETS } from '../../config/widgets';
@@ -28,8 +29,10 @@ const SALES_VIEWS = [
  */
 export default function DashboardPage() {
   const perm = usePermission();
-  // The PPF team's home: the bay dashboard (cars in the bay, booked ahead, free days).
-  if (isModuleEnabled('sales') && perm.can(SP.ppfSlots)) return <PpfDashboard />;
+  // The administrator's home (System Admin, CEO, Management: everyone who reaches all dealerships and reads the audit log).
+  if (perm.isGlobal('core.users.view') && perm.can('core.audit.view')) return <AdminDashboard />;
+  // The PPF team's home: the bay dashboard (cars in the bay, booked ahead, free days). Not for those who see every lead (managers).
+  if (isModuleEnabled('sales') && perm.can(SP.ppfSlots) && !perm.can(SP.leadsViewAll)) return <PpfDashboard />;
   if (isModuleEnabled('sales') && perm.can(SALES_VIEWS)) return <SalesDashboard />;
   return <GeneralDashboard />;
 }

@@ -179,7 +179,7 @@ export interface EntityViewConfig<T extends { id: number }> {
      * A date filter (quick ranges + custom dates) sent as two query params, e.g. the leads list by
      * latest activity. `defaultPreset` applies when the URL names none (e.g. 'today').
      */
-    dateRange?: { label: string; fromParam: string; toParam: string; defaultPreset?: string };
+    dateRange?: { label: string; fromParam: string; toParam: string; defaultPreset?: string | ((perm: PermissionApi) => string) };
     /** Filter values that apply when the address names none (they may depend on the user), e.g. managers' Leads: not the social media ones. */
     defaults?: (perm: PermissionApi) => Record<string, string>;
     /**

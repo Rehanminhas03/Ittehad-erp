@@ -4,14 +4,16 @@ import { NotificationBell } from '@/features/notifications';
 import { ActionBell } from '@/features/sales';
 import { setMobileNavOpen, toggleSidebar } from '@/features/ui/uiSlice';
 import { isModuleEnabled } from '@/shared/config';
-import { useAppDispatch, useAuth } from '@/shared/hooks';
+import { useAppDispatch, useAppSelector, useAuth } from '@/shared/hooks';
 import { UserMenu } from './UserMenu';
 
 /** Glass top bar: navigation toggle, (global search), dealership scope, account menu. */
 export function Topbar() {
   const { me } = useAuth();
   const dispatch = useAppDispatch();
-  const scopeLabel = me && me.dealerships.length === 1 ? me.dealerships[0]!.name : me ? `${me.dealerships.length} dealerships` : '';
+  const picked = useAppSelector((s) => s.ui.dealershipId);
+  const pickedName = me?.dealerships.find((d) => d.id === picked)?.name;
+  const scopeLabel = pickedName ? pickedName : me && me.dealerships.length === 1 ? me.dealerships[0]!.name : me ? `${me.dealerships.length} dealerships` : '';
 
   const toggle = () => {
     // Desktop collapses the floating sidebar; smaller screens open the drawer.

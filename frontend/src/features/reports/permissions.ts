@@ -8,10 +8,11 @@ export const P = {
   accountsView: 'reports.accounts.view',
 } as const;
 
-export type DashboardKey = 'sales' | 'service' | 'parts' | 'accounts';
+export type DashboardKey = 'overview' | 'sales' | 'service' | 'parts' | 'accounts';
 
 /** Which permissions open each dashboard (the server decides the actual reach). */
 export const DASHBOARD_PERMISSIONS: Record<DashboardKey, string[]> = {
+  overview: [P.salesView],
   sales: [P.salesView, P.salesViewOwn],
   service: [P.serviceView, P.serviceViewOwn],
   parts: [P.partsView],

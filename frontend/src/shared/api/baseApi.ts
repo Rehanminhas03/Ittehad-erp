@@ -14,6 +14,9 @@ const rawBaseQuery = fetchBaseQuery({
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as { auth: AuthState }).auth.accessToken;
     if (token) headers.set('authorization', `Bearer ${token}`);
+    // The dealership picked in the menu (someone who reaches all of them): the server narrows the data to it.
+    const scope = (getState() as { ui?: { dealershipId: number | null } }).ui?.dealershipId;
+    if (scope) headers.set('x-dealership-id', String(scope));
     return headers;
   },
 });

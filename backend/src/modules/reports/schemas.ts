@@ -1,6 +1,6 @@
 import { z } from '../../lib/zod';
 
-export const DASHBOARD_KEYS = ['sales', 'service', 'parts', 'accounts'] as const;
+export const DASHBOARD_KEYS = ['overview', 'sales', 'service', 'parts', 'accounts'] as const;
 export type DashboardKey = (typeof DASHBOARD_KEYS)[number];
 
 export const DashboardQuery = z.object({
@@ -22,7 +22,19 @@ export const DashboardSchema = z
     mode: z.enum(['group', 'dealership', 'own']),
     period: z.object({ from: z.string(), to: z.string() }),
     metrics: z.array(
-      z.object({ key: z.string(), label: z.string(), format: Format, value: Value, hint: z.string().nullable(), to: z.string().nullable() }).openapi('DashboardMetric'),
+      z
+        .object({
+          key: z.string(),
+          label: z.string(),
+          format: Format,
+          value: Value,
+          hint: z.string().nullable(),
+          to: z.string().nullable(),
+          /** The section of the dashboard it belongs to (the overview), and the same figure for the same dates a month earlier. */
+          group: z.string().nullable().optional(),
+          previous: Value.optional(),
+        })
+        .openapi('DashboardMetric'),
     ),
     charts: z.array(
       z
