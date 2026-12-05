@@ -61,6 +61,28 @@ async function periodStats(ctx: EntityCtx, scope: ReportScope, service: ReportSc
            where ${and(scope.where({ dealership: sql`op.dealership_id` }), scope.inPeriod(sql`op.received_on`))} group by op.dealership_id`,
     ),
   );
+  // PPF vouchers issued, and the accessories vouchers and their payments (Jetour).
+  stats.put(
+    await query<{ d: number; ppf: number; ppfValue: string }>(
+      ctx.tx,
+      sql`select pf.dealership_id as "d", count(*)::int as "ppf", coalesce(sum(pf.total_amount), 0)::numeric(14, 2)::text as "ppfValue"
+            from sales.ppf_form pf where ${and(scope.where({ dealership: sql`pf.dealership_id` }), scope.inPeriod(sql`pf.created_at`))} group by pf.dealership_id`,
+    ),
+  );
+  stats.put(
+    await query<{ d: number; accessories: number }>(
+      ctx.tx,
+      sql`select av.dealership_id as "d", count(*)::int as "accessories"
+            from sales.accessory_voucher av where ${and(scope.where({ dealership: sql`av.dealership_id` }), scope.inPeriod(sql`av.created_at`))} group by av.dealership_id`,
+    ),
+  );
+  stats.put(
+    await query<{ d: number; accessoriesPaid: string }>(
+      ctx.tx,
+      sql`select ap.dealership_id as "d", coalesce(sum(ap.amount), 0)::numeric(14, 2)::text as "accessoriesPaid"
+            from sales.accessory_payment ap where ${and(scope.where({ dealership: sql`ap.dealership_id` }), scope.inPeriod(sql`ap.received_on`))} group by ap.dealership_id`,
+    ),
+  );
   if (service) {
     stats.put(
       await query<{ d: number; visits: number }>(
@@ -99,6 +121,21 @@ async function nowStats(ctx: EntityCtx, stats: StatsByDealership, scope: ReportS
                  coalesce(sum(${salesOrder.totalAmount} - coalesce((select sum(op.amount) from sales.order_payment op where op.sales_order_id = ${salesOrder.id}), 0)), 0)::numeric(14, 2)::text as "balanceDue"
             from ${salesOrder} left join ${vehicle} on ${eq(vehicle.id, salesOrder.vehicleId)}
            where ${and(orderScope, eq(salesOrder.status, 'approved'))} group by ${salesOrder.dealershipId}`,
+    ),
+  );
+  // The PPF bay: cars received and being worked on, and days booked from today.
+  stats.put(
+    await query<{ d: number; ppfInBay: number }>(
+      ctx.tx,
+      sql`select pf.dealership_id as "d", count(*)::int as "ppfInBay"
+            from sales.ppf_form pf where ${and(scope.where({ dealership: sql`pf.dealership_id` }), sql`pf.bay_status = 'received'`)} group by pf.dealership_id`,
+    ),
+  );
+  stats.put(
+    await query<{ d: number; ppfBooked: number }>(
+      ctx.tx,
+      sql`select ps.dealership_id as "d", count(*)::int as "ppfBooked"
+            from sales.ppf_slot ps where ${and(scope.where({ dealership: sql`ps.dealership_id` }), sql`ps.cancelled_at is null and ps.blocked = false and ps.finished_on is null and ps.slot_date >= ${today}::date`)} group by ps.dealership_id`,
     ),
   );
   if (service) {
@@ -143,7 +180,7 @@ export async function overviewDashboard(ctx: EntityCtx, q: z.output<typeof Dashb
   await nowStats(ctx, stats, scope, service, parts);
   const prev = await periodStats(ctx, before, serviceBefore);
 
-  const G = { money: 'Sales and money', pipeline: 'Leads and orders', cars: 'Stock and delivery', after: 'After sales' };
+  const G = { money: 'Sales and money', pipeline: 'Leads and orders', cars: 'Stock and delivery', ppf: 'PPF and accessories', after: 'After sales' };
   const metrics: (MetricDef & { group: string; previous?: (s: Record<string, string | number>) => string | number | null })[] = [
     { group: G.money, key: 'bookedValue', label: 'Booked value', format: 'money', value: (s) => m(s, 'bookedValue'), previous: (s) => m(s, 'bookedValue'), hint: (s) => `${n(s, 'booked')} orders`, to: '/sales/orders', compare: true },
     { group: G.money, key: 'deliveredValue', label: 'Delivered sales value', format: 'money', value: (s) => m(s, 'deliveredValue'), previous: (s) => m(s, 'deliveredValue'), hint: (s) => `${n(s, 'delivered')} cars delivered`, to: '/sales/delivery-status?stage=delivered&range=all' },
@@ -160,6 +197,13 @@ export async function overviewDashboard(ctx: EntityCtx, q: z.output<typeof Dashb
     { group: G.cars, key: 'overdue', label: 'Past expected delivery', format: 'number', value: (s) => n(s, 'overdue'), to: '/sales/delivery-status?range=all&overdue=true' },
     { group: G.cars, key: 'invoicePending', label: 'Invoices not received', format: 'number', value: (s) => n(s, 'invoicePending'), to: '/sales/orders?invoice=pending&range=all' },
   ];
+  metrics.push(
+    { group: G.ppf, key: 'ppfValue', label: 'PPF sold', format: 'money', value: (s) => m(s, 'ppfValue'), previous: (s) => m(s, 'ppfValue'), hint: (s) => `${n(s, 'ppf')} vouchers`, to: '/sales/ppf-forms' },
+    { group: G.ppf, key: 'ppfInBay', label: 'PPF cars in the bay', format: 'number', value: (s) => n(s, 'ppfInBay'), to: '/sales/ppf-slots' },
+    { group: G.ppf, key: 'ppfBooked', label: 'PPF days booked ahead', format: 'number', value: (s) => n(s, 'ppfBooked'), to: '/sales/ppf-slots' },
+    { group: G.ppf, key: 'accessories', label: 'Accessories vouchers', format: 'number', value: (s) => n(s, 'accessories'), previous: (s) => n(s, 'accessories'), to: '/sales/accessories' },
+    { group: G.ppf, key: 'accessoriesPaid', label: 'Accessories payments received', format: 'money', value: (s) => m(s, 'accessoriesPaid'), previous: (s) => m(s, 'accessoriesPaid'), to: '/sales/accessories' },
+  );
   if (service) {
     metrics.push(
       { group: G.after, key: 'visits', label: 'Service visits', format: 'number', value: (s) => n(s, 'visits'), previous: (s) => n(s, 'visits'), to: '/service/visits', compare: true },
@@ -167,7 +211,7 @@ export async function overviewDashboard(ctx: EntityCtx, q: z.output<typeof Dashb
       { group: G.after, key: 'estimatesWaiting', label: 'Estimates awaiting approval', format: 'number', value: (s) => n(s, 'estimatesWaiting'), to: '/service/estimates' },
     );
   }
-  if (parts) metrics.push({ group: G.after, key: 'stockValue', label: 'Parts stock value', format: 'money', value: (s) => m(s, 'stockValue'), hint: (s) => (n(s, 'stockValue') ? fmtMoney(m(s, 'stockValue')) : null), to: '/parts/inventory' });
+  if (parts) metrics.push({ group: G.after, key: 'stockValue', label: 'Parts stock value', format: 'money', value: (s) => m(s, 'stockValue'), to: '/parts/inventory' });
 
   const out = await assemble('overview', 'Overview', scope, stats, metrics);
   const priorTotal = prev.total();

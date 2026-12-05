@@ -1,5 +1,5 @@
 import { createSlice, nanoid, type PayloadAction } from '@reduxjs/toolkit';
-import { sessionCleared } from '@/features/auth/authSlice';
+import { sessionCleared, sessionReceived } from '@/features/auth/authSlice';
 
 export interface Toast {
   id: string;
@@ -42,8 +42,7 @@ const uiSlice = createSlice({
     setScopeDealership(state, action: PayloadAction<number | null>) {
       state.dealershipId = action.payload;
       try {
-        if (action.payload) sessionStorage.setItem(SCOPE_KEY, String(action.payload));
-        else sessionStorage.removeItem(SCOPE_KEY);
+        sessionStorage.setItem(SCOPE_KEY, String(action.payload ?? 0));
       } catch {
         /* private window: the choice just is not remembered */
       }
@@ -62,6 +61,20 @@ const uiSlice = createSlice({
   },
   // Signing out: the next sign-in starts on All dealerships.
   extraReducers: (builder) => {
+    // Someone who reaches every dealership starts on Jetour Ittehad (they can pick another, or All dealerships, in the menu).
+    builder.addCase(sessionReceived, (state, action) => {
+      const me = action.payload.me;
+      try {
+        if (state.dealershipId !== null || sessionStorage.getItem(SCOPE_KEY) !== null) return;
+        if (!me.permissions.some((p) => p.global) || me.dealerships.length < 2) return;
+        const jetour = me.dealerships.find((d) => d.brand.toLowerCase() === 'jetour');
+        if (!jetour) return;
+        state.dealershipId = jetour.id;
+        sessionStorage.setItem(SCOPE_KEY, String(jetour.id));
+      } catch {
+        /* no storage: the choice is just not remembered */
+      }
+    });
     builder.addCase(sessionCleared, (state) => {
       state.dealershipId = null;
       try {

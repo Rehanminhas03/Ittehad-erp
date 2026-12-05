@@ -9,7 +9,7 @@ import { type GetDashboardApiArg, useGetDashboardQuery } from '../../reportsApi'
  * decides the figures and their reach; this component only lays them out.
  */
 /** "▲ 12% vs last month" when the dashboard gives the figure for the same dates a month earlier. */
-function change(m: { value: string | number | null; previous?: string | number | null }): string | null {
+export function changeLabel(m: { value: string | number | null; previous?: string | number | null }): string | null {
   if (m.previous === undefined || m.previous === null || m.value === null) return null;
   const now = Number(m.value);
   const was = Number(m.previous);
@@ -37,7 +37,7 @@ export function ReportDashboard({ arg }: { arg: GetDashboardApiArg }) {
           {group && <h3 className="mb-2 text-sm font-semibold text-slate-900">{group}</h3>}
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
             {list.map((m) => (
-              <DashboardWidget key={m.key} kind="kpi" title={m.label} value={formatValue(m.value, m.format)} hint={[m.hint, change(m)].filter(Boolean).join(' · ') || undefined} to={m.to ?? undefined} />
+              <DashboardWidget key={m.key} kind="kpi" title={m.label} value={formatValue(m.value, m.format)} hint={[m.hint, changeLabel(m)].filter(Boolean).join(' · ') || undefined} to={m.to ?? undefined} />
             ))}
           </div>
         </section>
