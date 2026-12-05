@@ -13,7 +13,7 @@ import { addMoney, cmpMoney, subMoney } from '../../../lib/money';
 import type { z } from '../../../lib/zod';
 import { orders } from '../entities';
 import { SalesPerm as P } from '../permissions';
-import type { ClearanceDecisionBody, ClearanceRequestBody, OrderPaymentCreate } from '../schemas';
+import type { ClearanceDecisionBody, ClearanceRequestBody, OrderPaymentCreate, OrderPaymentUpdate } from '../schemas';
 import { pakistanToday } from '../../../lib/dates';
 
 const targetOf = (o: Record<string, unknown>) => ({ dealershipId: o.dealershipId as number, branchId: (o.branchId as number | null) ?? null });
@@ -107,6 +107,50 @@ export async function clearSmallBalance(ctx: EntityCtx, orderId: number) {
     select: { id: true },
   });
   await ctx.audit({ entityType: 'sales.order', entityId: orderId, action: 'payment.clear_balance', ...targetOf(o), changes: { cleared: balance, totalBefore: money(o.totalAmount) } });
+  return orderPayments(ctx, orderId);
+}
+
+/** Sales Admin: correct a payment (amount, date, instrument, reference, bank, note). A reason is required and is kept in the history. */
+export async function updateOrderPayment(ctx: EntityCtx, orderId: number, paymentId: number, input: z.output<typeof OrderPaymentUpdate>) {
+  const o = await orders.findVisible(ctx, orderId, { lock: true });
+  if (!ctx.access.canIn(P.paymentsManage, targetOf(o))) throw forbidden('Only the Sales Admin changes payments');
+  if (o.status === 'cancelled') throw conflict('This order is cancelled');
+  if (o.clearanceStatus === 'approved') throw conflict('The car is already cleared for delivery: payments can no longer be changed');
+  const p = await ctx.tx.orderPayment.findFirst({ where: { id: paymentId, salesOrderId: orderId } });
+  if (!p) throw notFound('Payment');
+  if (input.receivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The payment date cannot be in the future' }]);
+  const others = subMoney(await receivedOn(ctx, orderId), money(p.amount));
+  if (cmpMoney(addMoney(others, input.amount), money(o.totalAmount)) > 0) {
+    throw validationError([{ in: 'body', path: 'amount', message: `More than the order total (${money(o.totalAmount)}): check the amount` }]);
+  }
+  await ctx.tx.orderPayment.update({
+    where: { id: paymentId },
+    data: {
+      kind: input.kind,
+      amount: input.amount,
+      instrument: input.instrument,
+      reference: input.reference ?? null,
+      bank: input.bank ?? null,
+      receivedOn: new Date(`${input.receivedOn}T00:00:00Z`),
+      note: input.note ?? null,
+    },
+    select: { id: true },
+  });
+  await ctx.audit({
+    entityType: 'sales.order',
+    entityId: orderId,
+    action: 'payment.edit',
+    ...targetOf(o),
+    changes: {
+      paymentId,
+      reason: input.reason,
+      amount: { from: money(p.amount), to: input.amount },
+      instrument: { from: p.instrument, to: input.instrument },
+      reference: { from: p.reference, to: input.reference ?? null },
+      bank: { from: p.bank, to: input.bank ?? null },
+      receivedOn: { from: String(p.receivedOn).slice(0, 10), to: input.receivedOn },
+    },
+  });
   return orderPayments(ctx, orderId);
 }
 

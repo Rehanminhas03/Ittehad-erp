@@ -50,6 +50,7 @@ export const salesApi = enhancedApi
       commentOnPdi: { invalidatesTags: ['SalesOrder'] },
       addOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       clearOrderBalance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
+      updateOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       removeOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       requestDeliveryClearance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline', 'Delivery'] },
       decideDeliveryClearance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline', 'Delivery'] },

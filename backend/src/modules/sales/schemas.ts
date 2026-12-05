@@ -1448,21 +1448,25 @@ export const TodaySchema = z
   .openapi('SalesToday');
 
 // ---- Payments and delivery clearance -------------------------------------------------------
-export const OrderPaymentCreate = z
-  .object({
-    kind: z.enum(ORDER_PAYMENT_KINDS),
-    amount: Money.refine((v) => Number(v) > 0, 'Enter the amount received'),
-    instrument: z.enum(PAYMENT_INSTRUMENTS),
-    reference: optionalText(60),
-    bank: optionalText(80),
-    receivedOn: isoDate,
-    note: optionalText(500),
-  })
-  // Cash has no number; every other instrument is recorded with its number or reference.
-  .superRefine((v, c) => {
-    if (v.instrument !== 'cash' && !v.reference) c.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the instrument number or reference' });
-  })
-  .openapi('OrderPaymentCreate');
+const OrderPaymentBody = z.object({
+  kind: z.enum(ORDER_PAYMENT_KINDS),
+  amount: Money.refine((v) => Number(v) > 0, 'Enter the amount received'),
+  instrument: z.enum(PAYMENT_INSTRUMENTS),
+  reference: optionalText(60),
+  bank: optionalText(80),
+  receivedOn: isoDate,
+  note: optionalText(500),
+});
+// Cash has no number and no bank; every other instrument is recorded with its number or reference, and its bank.
+const instrumentDetails = (v: { instrument: string; reference?: string | null; bank?: string | null }, c: z.core.$RefinementCtx) => {
+  if (v.instrument !== 'cash' && !v.reference) c.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the instrument number or reference' });
+  if (v.instrument !== 'cash' && !v.bank) c.addIssue({ code: 'custom', path: ['bank'], message: 'Choose the bank' });
+};
+export const OrderPaymentCreate = OrderPaymentBody.superRefine(instrumentDetails).openapi('OrderPaymentCreate');
+/** The Sales Admin corrects a payment: the same details, and why. */
+export const OrderPaymentUpdate = OrderPaymentBody.extend({ reason: z.string().trim().min(3, 'Say why the payment is being changed').max(300) })
+  .superRefine(instrumentDetails)
+  .openapi('OrderPaymentUpdate');
 export const OrderPaymentsSchema = z
   .object({
     total: z.string(),

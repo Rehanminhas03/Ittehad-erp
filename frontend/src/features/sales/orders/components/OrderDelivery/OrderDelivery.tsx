@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Section, StatusBadge } from '@/shared/components/ui';
 import { usePermission } from '@/shared/hooks';
-import { formatDate } from '@/shared/lib';
+import { formatDate, formatDateTime } from '@/shared/lib';
 import { DeliveryNoteButton } from '../../../documents/DocumentPreview';
 import { P } from '../../../permissions';
 import { type SalesOrder, useListOrderDeliveriesQuery } from '../../../salesApi';
@@ -30,10 +30,13 @@ export function OrderDelivery({ order }: { order: SalesOrder }) {
               <span className="font-mono text-xs text-slate-800">{d.deliveryNo}</span>
             )}
             <span className="flex flex-wrap items-center gap-2 text-slate-600">
-              <span>
-                Delivered {formatDate(d.deliveredOn)}
-                {d.deliveredByName ? ` by ${d.deliveredByName}` : ''}
-                {d.deliveredByRole ? ` (${d.deliveredByRole})` : ''}
+              <span className="flex flex-col">
+                <span>Car handed over on {formatDate(d.deliveredOn)}</span>
+                <span className="text-xs text-slate-500">
+                  Delivery note created {d.deliveredAt ? formatDateTime(d.deliveredAt) : formatDate(d.deliveredOn)}
+                  {d.deliveredByName ? ` by ${d.deliveredByName}` : ''}
+                  {d.deliveredByRole ? ` (${d.deliveredByRole})` : ''}
+                </span>
               </span>
               <StatusBadge status={d.status} />
               {canOpen && <DeliveryNoteButton deliveryId={d.id} />}

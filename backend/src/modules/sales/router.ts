@@ -39,6 +39,7 @@ import {
   ClearanceDecisionBody,
   ClearanceRequestBody,
   OrderPaymentCreate,
+  OrderPaymentUpdate,
   OrderPaymentsSchema,
   ExportQuery,
   ExportRowsSchema,
@@ -707,6 +708,17 @@ const orderActions = new ApiRouter('/sales/orders', 'SalesOrder')
     params: IdParam,
     response: OrderPaymentsSchema,
     handler: (ctx) => svc.clearSmallBalance(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'patch',
+    path: '/:id/payments/:paymentId',
+    operationId: 'updateOrderPayment',
+    summary: 'Sales Admin: correct a payment (a reason is required; not once the car is cleared)',
+    permission: P.paymentsManage,
+    params: IdParam.extend({ paymentId: z.coerce.number().int().positive() }),
+    body: OrderPaymentUpdate,
+    response: OrderPaymentsSchema,
+    handler: (ctx) => svc.updateOrderPayment(ctx, ctx.params.id, ctx.params.paymentId, ctx.body),
   })
   .route({
     method: 'delete',

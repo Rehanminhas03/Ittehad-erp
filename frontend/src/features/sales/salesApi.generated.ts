@@ -615,6 +615,17 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["SalesOrder"],
       }),
+      updateOrderPayment: build.mutation<
+        UpdateOrderPaymentApiResponse,
+        UpdateOrderPaymentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/payments/${queryArg.paymentId}`,
+          method: "PATCH",
+          body: queryArg.orderPaymentUpdate,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
       removeOrderPayment: build.mutation<
         RemoveOrderPaymentApiResponse,
         RemoveOrderPaymentApiArg
@@ -2587,6 +2598,13 @@ export type ClearOrderBalanceApiResponse =
   /** status 200 Success */ OrderPayments;
 export type ClearOrderBalanceApiArg = {
   id: number;
+};
+export type UpdateOrderPaymentApiResponse =
+  /** status 200 Success */ OrderPayments;
+export type UpdateOrderPaymentApiArg = {
+  id: number;
+  paymentId: number;
+  orderPaymentUpdate: OrderPaymentUpdate;
 };
 export type RemoveOrderPaymentApiResponse =
   /** status 200 Success */ OrderPayments;
@@ -4806,6 +4824,17 @@ export type OrderPaymentCreate = {
   receivedOn: string;
   note?: string | null;
 };
+export type OrderPaymentUpdate = {
+  kind: "booking" | "partial" | "final";
+  amount: string;
+  instrument:
+    "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+  reference?: string | null;
+  bank?: string | null;
+  receivedOn: string;
+  note?: string | null;
+  reason: string;
+};
 export type Pdi = {
   recorded: boolean;
   done: boolean;
@@ -5910,6 +5939,7 @@ export const {
   useLazyListOrderPaymentsQuery,
   useAddOrderPaymentMutation,
   useClearOrderBalanceMutation,
+  useUpdateOrderPaymentMutation,
   useRemoveOrderPaymentMutation,
   useGetOrderPdiQuery,
   useLazyGetOrderPdiQuery,

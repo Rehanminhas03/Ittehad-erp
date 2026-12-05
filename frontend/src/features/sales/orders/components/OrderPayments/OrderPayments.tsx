@@ -6,7 +6,7 @@ import { karachiToday } from '@/shared/components';
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate, formatMoney } from '@/shared/lib';
 import { labelOf, ORDER_PAYMENT_KINDS, P, PAYMENT_INSTRUMENTS } from '../../../permissions';
-import { type SalesOrder, useAddOrderPaymentMutation, useClearOrderBalanceMutation, useListOrderPaymentsQuery, useRemoveOrderPaymentMutation } from '../../../salesApi';
+import { type SalesOrder, useAddOrderPaymentMutation, useClearOrderBalanceMutation, useUpdateOrderPaymentMutation, useListOrderPaymentsQuery, useRemoveOrderPaymentMutation } from '../../../salesApi';
 
 /**
  * Payments against the order: the booking amount, part payments and the final payment (Sales Admin).
@@ -19,6 +19,9 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
   const [add, { isLoading: adding }] = useAddOrderPaymentMutation();
   const [remove, { isLoading: removing }] = useRemoveOrderPaymentMutation();
   const [clearBalance, { isLoading: clearing }] = useClearOrderBalanceMutation();
+  const [update, { isLoading: updating }] = useUpdateOrderPaymentMutation();
+  // The payment being corrected (its form is the same as a new payment's, with a reason).
+  const [editingId, setEditingId] = useState<number | null>(null);
   const canRecord = order.status !== 'cancelled' && perm.canIn(P.paymentsManage, order.dealershipId, order.branchId);
   const [open, setOpen] = useState(false);
   // From the Payments list ("Add payment"): the form is open and in view.
@@ -35,7 +38,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the order opens
   }, [wanted, canRecord]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const blank = { kind: 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), note: '' };
+  const blank = { kind: 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), note: '', reason: '' };
   const [v, setV] = useState(blank);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   const balance = Number(data?.balance ?? 0);
@@ -112,6 +115,21 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
                       <Button
                         size="sm"
                         variant="ghost"
+                        onClick={() => {
+                          setEditingId(p.id);
+                          setErrors({});
+                          setV({ kind: p.kind, amount: String(Number(p.amount)), instrument: p.instrument, reference: p.reference ?? '', bank: p.bank ?? '', receivedOn: p.receivedOn, note: p.note ?? '', reason: '' });
+                          setOpen(true);
+                          setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {canRecord && order.clearanceStatus !== 'approved' && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
                         loading={removing}
                         onClick={async () => {
                           if (!window.confirm('Remove this payment? Use this only for a payment entered by mistake.')) return;
@@ -135,6 +153,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
       )}
       {open && (
         <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-3">
+          {editingId !== null && <p className="text-sm font-semibold text-slate-900 sm:col-span-3">Correct this payment</p>}
           <Field label="Payment" htmlFor="op-kind" required>
             <Select id="op-kind" value={v.kind} onChange={set('kind')}>
               {ORDER_PAYMENT_KINDS.map((k) => (
@@ -162,33 +181,42 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
           <Field label="Instrument no. / reference" htmlFor="op-ref" required={v.instrument !== 'cash'} error={errors.reference}>
             <Input id="op-ref" value={v.reference} onChange={set('reference')} invalid={!!errors.reference} />
           </Field>
-          <Field label="Bank" htmlFor="op-bank">
+          <Field label="Bank" htmlFor="op-bank" required={v.instrument !== 'cash'} error={errors.bank}>
             <BankInput id="op-bank" value={v.bank} onChange={(bank) => setV((s) => ({ ...s, bank }))} />
           </Field>
           <Field label="Note" htmlFor="op-note" className="sm:col-span-2">
             <Input id="op-note" value={v.note} onChange={set('note')} placeholder="e.g. Full payment before delivery" />
           </Field>
+          {editingId !== null && (
+            <Field label="Reason for the change" htmlFor="op-reason" required error={errors.reason} className="sm:col-span-3">
+              <Input id="op-reason" value={v.reason} onChange={set('reason')} invalid={!!errors.reason} placeholder="e.g. Wrong cheque number entered" />
+            </Field>
+          )}
           <div className="flex items-end gap-2">
             <Button
-              disabled={!v.amount.trim() || (v.instrument !== 'cash' && !v.reference.trim())}
-              loading={adding}
+              disabled={!v.amount.trim() || (v.instrument !== 'cash' && (!v.reference.trim() || !v.bank.trim())) || (editingId !== null && v.reason.trim().length < 3)}
+              loading={adding || updating}
               onClick={async () => {
                 setErrors({});
+                const body = {
+                  kind: v.kind as 'partial',
+                  amount: v.amount.trim(),
+                  instrument: v.instrument as 'pay_order',
+                  reference: v.reference.trim() || null,
+                  bank: v.bank.trim() || null,
+                  receivedOn: v.receivedOn,
+                  note: v.note.trim() || null,
+                };
                 try {
-                  await add({
-                    id: order.id,
-                    orderPaymentCreate: {
-                      kind: v.kind as 'partial',
-                      amount: v.amount.trim(),
-                      instrument: v.instrument as 'pay_order',
-                      reference: v.reference.trim() || null,
-                      bank: v.bank.trim() || null,
-                      receivedOn: v.receivedOn,
-                      note: v.note.trim() || null,
-                    },
-                  }).unwrap();
-                  toast.success('Payment recorded');
+                  if (editingId !== null) {
+                    await update({ id: order.id, paymentId: editingId, orderPaymentUpdate: { ...body, reason: v.reason.trim() } }).unwrap();
+                    toast.success('Payment corrected: the change is kept in the history');
+                  } else {
+                    await add({ id: order.id, orderPaymentCreate: body }).unwrap();
+                    toast.success('Payment recorded');
+                  }
                   setV(blank);
+                  setEditingId(null);
                   setOpen(false);
                 } catch (e) {
                   const issues = (e as { data?: { error?: { details?: { path: string; message: string }[] } } }).data?.error?.details;
@@ -197,9 +225,16 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
                 }
               }}
             >
-              Save payment
+              {editingId !== null ? 'Save changes' : 'Save payment'}
             </Button>
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOpen(false);
+                setEditingId(null);
+                setV(blank);
+              }}
+            >
               Cancel
             </Button>
           </div>
