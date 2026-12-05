@@ -5,6 +5,8 @@ import { Button, PageHeader } from '@/shared/components/ui';
 import { isModuleEnabled } from '@/shared/config';
 import { useAuth, usePermission } from '@/shared/hooks';
 import { cn } from '@/shared/lib';
+import { DealershipSelect } from '@/features/ui/DealershipSelect';
+import { canPickDealership } from '@/shared/hooks/usePermission';
 import { AdminDashboard } from './AdminDashboard';
 import { SalesReportButton } from '../../components/SalesReport';
 import { RoleDashboards } from '../../components/RoleDashboards';
@@ -28,6 +30,25 @@ const SALES_VIEWS = [
  * their own scope); everyone else gets the live work queues and the performance dashboards.
  */
 export default function DashboardPage() {
+  const { me } = useAuth();
+  // Someone who reaches every dealership can pick one here too (top left), as in the left menu.
+  const picker = me && canPickDealership(me) ? (
+    <div className="mb-3 flex items-center gap-2">
+      <label htmlFor="dash-dealership" className="text-sm font-medium text-slate-600">
+        Dealership
+      </label>
+      <DealershipSelect id="dash-dealership" className="min-w-52" />
+    </div>
+  ) : null;
+  return (
+    <>
+      {picker}
+      <DashboardBody />
+    </>
+  );
+}
+
+function DashboardBody() {
   const perm = usePermission();
   // The administrator's home (System Admin, CEO, Management: everyone who reaches all dealerships and reads the audit log).
   if (perm.isGlobal('core.users.view') && perm.can('core.audit.view')) return <AdminDashboard />;
