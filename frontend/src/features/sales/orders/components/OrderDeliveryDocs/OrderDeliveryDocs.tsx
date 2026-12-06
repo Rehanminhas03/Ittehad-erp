@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, Field, Input, Section, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { apiErrorMessage, formatDateTime } from '@/shared/lib';
-import { type AcceptanceForm, acceptanceFormFrom, blankAcceptanceForm, buildAcceptanceNotePdf, buildAllDocumentsPdf, buildDeliveryNoteSheetPdf, buildGatePassPdf, buildUndertakingsPdf } from '../../../documents/acceptanceNote';
+import { type AcceptanceForm, acceptanceFormFrom, blankAcceptanceForm, buildAcceptanceNotePdf, buildAllDocumentsPdf, buildDeliveryNoteSheetPdf, buildGatePassPdf, buildSsiPdf, buildUndertakingsPdf } from '../../../documents/acceptanceNote';
 import { DownloadIcon, PrintIcon, usePdf } from '../../../documents/DocumentPreview';
 import { P } from '../../../permissions';
 import {
@@ -18,7 +18,7 @@ import {
 
 type Key = keyof AcceptanceForm;
 type FieldDef = [key: Key, label: string, hint?: string];
-export type DeliveryDocKind = 'acceptance' | 'note' | 'undertakings' | 'gatepass' | 'all';
+export type DeliveryDocKind = 'acceptance' | 'note' | 'undertakings' | 'gatepass' | 'ssi' | 'all';
 
 const RECEIVER: Key[] = ['receiverName', 'receiverContact', 'receiverCnic'];
 
@@ -109,9 +109,33 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
     editable: ['customerCode', 'warrantyNo', 'invoiceNo', 'address'],
     build: buildGatePassPdf,
   },
+  ssi: {
+    title: 'SSI (Sales Satisfaction Index)',
+    text: 'The customer satisfaction form: the customer, the car and the salesperson are filled in; the customer ticks the ratings.',
+    fields: [
+      ['date', 'Date', "Today's date"],
+      ['owner', 'Customer Name'],
+      ['city', 'City', "From the customer or the lead; type it if empty"],
+      ['address', 'Customer Address', "From the customer; type it if empty"],
+      ['contact', 'Cell', "The customer's phone from the order"],
+      ['email', 'Email', "From the customer or the lead; type it if empty"],
+      ['model', 'Model'],
+      ['year', 'Year'],
+      ['variant', 'Variant'],
+      ['mileage', 'Mileage', 'The odometer reading at hand-over'],
+      ['purchaseDate', 'Car purchase date', 'The day the car was handed over'],
+      ['dealerName', 'Selling Dealer Name'],
+      ['servicingDealer', 'Servicing Dealer Name', 'Optional: written by hand if empty'],
+      ['engine', 'Engine No'],
+      ['chassis', 'Chassis No'],
+      ['salesperson', 'Sales Person Name', 'The salesperson of the order'],
+    ],
+    editable: ['date', 'city', 'address', 'contact', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson'],
+    build: buildSsiPdf,
+  },
   all: {
     title: 'All delivery documents',
-    text: 'The Acceptance Note, the Delivery Note (front and back), the undertakings and the Gate Pass, filled in and printed together.',
+    text: 'The Acceptance Note, the Delivery Note (front and back), the undertakings, the Gate Pass and the SSI form, filled in and printed together.',
     fields: [
       ['time', 'Time', 'Optional: printed after the date; empty: written by hand'],
       ['receiverName', "Receiver's Name", 'Who takes the car'],
@@ -136,19 +160,27 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['owner', 'Owner / Name of Customer'],
       ['contact', 'Contact (customer)', "The customer's phone from the order"],
       ['address', 'Address', "The customer's address"],
+      ['city', 'City (SSI)', 'From the customer or the lead; type it if empty'],
+      ['email', 'Email (SSI)', 'From the customer or the lead; type it if empty'],
+      ['mileage', 'Mileage (SSI)', 'The odometer reading at hand-over'],
+      ['purchaseDate', 'Car purchase date (SSI)', 'The day the car was handed over'],
+      ['dealerName', 'Selling Dealer Name (SSI)'],
+      ['servicingDealer', 'Servicing Dealer Name (SSI)', 'Optional: written by hand if empty'],
+      ['salesperson', 'Sales Person Name (SSI)', 'The salesperson of the order'],
     ],
-    editable: ['time', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'regNo', 'authority', 'invoiceAttached', 'invoiceNo', 'customerCode', 'warrantyNo', 'address'],
+    editable: ['time', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'regNo', 'authority', 'invoiceAttached', 'invoiceNo', 'customerCode', 'warrantyNo', 'address', 'city', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson'],
     headings: {
       time: 'Date and time (all documents)',
       receiverName: 'Who is receiving the car (Acceptance Note and Delivery Note)',
       userName: 'Vehicle Delivery Acceptance Note',
       authority: 'Delivery Note (back page)',
       invoiceNo: 'Gate Pass',
+      city: 'SSI (Sales Satisfaction Index)',
     },
     build: buildAllDocumentsPdf,
   },
 };
-const KINDS: DeliveryDocKind[] = ['acceptance', 'note', 'undertakings', 'gatepass'];
+const KINDS: DeliveryDocKind[] = ['acceptance', 'note', 'undertakings', 'gatepass', 'ssi'];
 
 const SELECTS: Partial<Record<Key, [value: string, text: string][]>> = {
   authority: [
@@ -396,7 +428,7 @@ function AllRow({ onOpen }: { onOpen: () => void }) {
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3.5 ring-1 ring-brand-200">
       <div>
         <p className="text-sm font-semibold text-slate-900">All documents together</p>
-        <p className="text-xs text-slate-600">Opens every document filled in, document by document, and prints them all in one go (5 pages).</p>
+        <p className="text-xs text-slate-600">Opens every document filled in, document by document, and prints them all in one go (6 pages, the last is the SSI form).</p>
       </div>
       <Button size="sm" onClick={onOpen}>
         <PrintIcon />

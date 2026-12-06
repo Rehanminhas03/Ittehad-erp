@@ -40,6 +40,12 @@ import {
   ClearanceRequestBody,
   OrderPaymentCreate,
   OrderPaymentUpdate,
+  CancelOrderBody,
+  CancellationListQuery,
+  CancellationListSchema,
+  CancellationSchema,
+  ChequeGivenBody,
+  ChequeReceivedBody,
   OrderPaymentsSchema,
   ExportQuery,
   ExportRowsSchema,
@@ -710,6 +716,50 @@ const orderActions = new ApiRouter('/sales/orders', 'SalesOrder')
     handler: (ctx) => svc.clearSmallBalance(ctx, ctx.params.id),
   })
   .route({
+    method: 'post',
+    path: '/:id/cancel-order',
+    operationId: 'cancelOrder',
+    summary: 'Cancel an order: who cancelled it, why, and the refund',
+    permission: P.ordersCancel,
+    params: IdParam,
+    body: CancelOrderBody,
+    response: CancellationSchema,
+    status: 201,
+    handler: (ctx) => svc.cancelOrder(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'get',
+    path: '/:id/cancellation',
+    operationId: 'getOrderCancellation',
+    summary: "The order's cancellation (who, why, the refund cheque), or nothing",
+    permission: [P.ordersViewAll, P.ordersViewOwn],
+    params: IdParam,
+    response: CancellationSchema.nullable(),
+    handler: (ctx) => svc.getCancellation(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/cancellation/cheque-received',
+    operationId: 'markRefundChequeReceived',
+    summary: 'The head office refund cheque reached the dealership: number, bank and date',
+    permission: P.ordersCancel,
+    params: IdParam,
+    body: ChequeReceivedBody,
+    response: CancellationSchema,
+    handler: (ctx) => svc.chequeReceived(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/cancellation/cheque-given',
+    operationId: 'markRefundChequeGiven',
+    summary: 'The refund cheque was given to the customer',
+    permission: P.ordersCancel,
+    params: IdParam,
+    body: ChequeGivenBody,
+    response: CancellationSchema,
+    handler: (ctx) => svc.chequeGiven(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
     method: 'patch',
     path: '/:id/payments/:paymentId',
     operationId: 'updateOrderPayment',
@@ -1148,7 +1198,19 @@ const leaveActions = new ApiRouter('/sales/leave', 'LeaveApplication')
     handler: (ctx) => svc.leaveDocument(ctx, ctx.params.id),
   });
 
+const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation').route({
+  method: 'get',
+  path: '/',
+  operationId: 'listCancellations',
+  summary: 'Cancelled orders (a salesperson: their own customers\') with the refund status',
+  permission: [P.ordersViewAll, P.ordersViewOwn],
+  query: CancellationListQuery,
+  response: CancellationListSchema,
+  handler: (ctx) => svc.listCancellations(ctx, ctx.query),
+});
+
 export const salesRouters = [
+  cancellationActions,
   leaveActions,
   dashboardActions,
   deliveryPipelineActions,

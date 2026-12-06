@@ -1412,6 +1412,8 @@ model Lead {
   prospectName             String         @map("prospect_name")
   prospectMobile           String         @map("prospect_mobile")
   prospectMobileNormalized String         @map("prospect_mobile_normalized")
+  /// The customer's other number (office, home, a PTCL line).
+  altPhone                 String?        @map("alt_phone")
   email                    String?
   source                   String         @default("walk_in")
   interestedModelId        BigInt?        @map("interested_model_id")
@@ -2376,6 +2378,37 @@ model Accessory {
 
   @@index([dealershipId], map: "accessory_dealership_id_index")
   @@map("accessory")
+  @@schema("sales")
+}
+
+/// A cancelled order: who cancelled it and why, and the refund (the head office's cheque, received by the dealership and given to the customer).
+model OrderCancellation {
+  id                 BigInt    @id @default(autoincrement())
+  dealershipId       BigInt    @map("dealership_id")
+  salesOrderId       BigInt    @unique @map("sales_order_id")
+  /// customer | dealership | head_office
+  cancelledBy        String    @map("cancelled_by")
+  reason             String
+  docDate            DateTime  @map("doc_date") @db.Date
+  salespersonId      BigInt?   @map("salesperson_id")
+  remarks            String
+  refundAmount       Decimal   @default(0) @map("refund_amount") @db.Decimal(14, 2)
+  /// none (nothing to refund) | pending (waiting for the cheque) | cheque_received | given (to the customer)
+  refundStatus       String    @default("none") @map("refund_status")
+  chequeNo           String?   @map("cheque_no")
+  chequeBank         String?   @map("cheque_bank")
+  chequeReceivedOn   DateTime? @map("cheque_received_on") @db.Date
+  chequeReceivedById BigInt?   @map("cheque_received_by_id")
+  givenOn            DateTime? @map("given_on") @db.Date
+  givenById          BigInt?   @map("given_by_id")
+  givenTo            String?   @map("given_to")
+  givenNote          String?   @map("given_note")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById        BigInt    @map("created_by_id")
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([dealershipId, createdAt], map: "order_cancellation_dealership_id_created_at_index")
+  @@map("order_cancellation")
   @@schema("sales")
 }
 

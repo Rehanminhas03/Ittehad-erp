@@ -18,6 +18,7 @@ import {
 } from '@/shared/entity';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
 import { ExpectedDeliveryInput, formatExpectedDelivery, type ExpectedDeliveryValue } from './components/ExpectedDelivery';
+import { OrderCancellation } from './components/OrderCancellation/OrderCancellation';
 import { OrderClearance } from './components/OrderClearance';
 import { OrderDelivery } from './components/OrderDelivery';
 import { InvoiceBadge, OrderInvoice } from './components/OrderInvoice';
@@ -184,6 +185,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
     ],
     sections: (o) => (
       <>
+        <OrderCancellation order={o} />
         <OrderPayments order={o} />
         <OrderVehicle order={o} />
         <OrderDeliveryDocs order={o} />

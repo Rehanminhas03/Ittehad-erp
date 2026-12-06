@@ -13,7 +13,7 @@ import {
   requiredText,
   strong,
 } from '@/shared/entity';
-import { formatDate, formatDateTime, formatMoney, humanize } from '@/shared/lib';
+import { formatDate, formatDateTime, formatMoney, humanize, isValidPhone, PHONE_ERROR, PHONE_HINT } from '@/shared/lib';
 import { BulkTransfer } from './components/BulkTransfer';
 import { DuplicateLeadNotice } from './components/DuplicateLeadNotice';
 import { SocialVisitNotice } from './components/SocialVisitNotice';
@@ -106,10 +106,8 @@ function lastActivity(l: Lead) {
 /** Walk-in / first contact: the customer's name, phone and model are required (variant, colour, email at conversion). */
 const fields = {
   prospectName: requiredText(),
-  prospectMobile: z
-    .string()
-    .trim()
-    .refine((v) => v.replace(/\D/g, '').length >= 10, 'Enter a valid phone number, e.g. 03001234567'),
+  prospectMobile: z.string().trim().refine(isValidPhone, PHONE_ERROR),
+  altPhone: z.union([z.literal(''), z.string().trim().refine(isValidPhone, PHONE_ERROR)]).optional(),
   email: z.union([z.literal(''), z.email('Enter a valid email address')]).optional(),
   source: z.enum(LEAD_SOURCES.map((s) => s.value) as [string, ...string[]]),
   interestedModelId: idField('Model'),
@@ -120,7 +118,7 @@ const fields = {
   branchId: optionalId(),
 };
 // Empty email -> null; no salesperson chosen -> the lead is yours (the server's default).
-const nullIfEmpty = (v: Record<string, unknown>) => ({ ...v, email: v.email || null, ownerId: v.ownerId || undefined });
+const nullIfEmpty = (v: Record<string, unknown>) => ({ ...v, email: v.email || null, altPhone: v.altPhone || null, ownerId: v.ownerId || undefined });
 
 export const leadView: EntityViewConfig<Lead> = {
   singular: 'Lead',
@@ -237,6 +235,7 @@ export const leadView: EntityViewConfig<Lead> = {
       { label: 'Lead no.', value: (l) => (l.leadNo ? <span className="font-mono">{l.leadNo}</span> : null) },
       { label: 'Status', value: (l) => <StatusBadge status={l.status} /> },
       { label: 'Phone', value: (l) => l.prospectMobile },
+      { label: 'Other number', value: (l) => l.altPhone },
       { label: 'Email', value: (l) => l.email },
       { label: 'CNIC', value: (l) => l.customerCnic },
       { label: 'NTN', value: (l) => l.customerNtn },
@@ -311,7 +310,8 @@ export const leadView: EntityViewConfig<Lead> = {
       // Team leaders (Assistant Manager, Sales Manager) can log a lead for a salesperson.
       { name: 'ownerId', label: 'Salesperson', type: 'select', mode: 'create', useOptions: useLeadOwnerOptions, hint: 'Empty: the lead is yours', visible: (perm) => perm.can([P.leadsViewAll]) },
       { name: 'prospectName', label: 'Customer name', type: 'text', required: true },
-      { name: 'prospectMobile', label: 'Phone', type: 'tel', required: true, placeholder: '03001234567', hint: 'Digits only' },
+      { name: 'prospectMobile', label: 'Contact number', type: 'tel', required: true, placeholder: '03001234567', hint: PHONE_HINT },
+      { name: 'altPhone', label: 'Other number (optional)', type: 'tel', placeholder: '0511234567', hint: 'Office, home or a PTCL line' },
       { name: 'source', label: 'Source', type: 'select', required: true, options: LEAD_SOURCES },
       { name: 'email', label: 'Email', type: 'email' },
       // The dealership's own brand only (Hyundai Islamabad: Hyundai models).

@@ -4210,6 +4210,23 @@
             "type": "string",
             "maxLength": 30
           },
+          "altPhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
           "email": {
             "anyOf": [
               {
@@ -6321,6 +6338,7 @@
               "note",
               "undertakings",
               "gatepass",
+              "ssi",
               "all"
             ]
           },
@@ -6389,6 +6407,7 @@
               "note",
               "undertakings",
               "gatepass",
+              "ssi",
               "all"
             ]
           },
@@ -7911,6 +7930,256 @@
           "receivedOn"
         ]
       },
+      "Cancellation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "orderId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "orderNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "pboNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "dealershipName": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerMobile": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "received": {
+            "type": "string"
+          },
+          "cancelledBy": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "dealership",
+              "head_office"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "docDate": {
+            "type": "string"
+          },
+          "remarks": {
+            "type": "string"
+          },
+          "salespersonName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refundAmount": {
+            "type": "string"
+          },
+          "refundStatus": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "cheque_received",
+              "given"
+            ]
+          },
+          "chequeNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "chequeBank": {
+            "type": "string",
+            "nullable": true
+          },
+          "chequeReceivedOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "chequeReceivedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "givenOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "givenByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "givenTo": {
+            "type": "string",
+            "nullable": true
+          },
+          "givenNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNo",
+          "pboNo",
+          "dealershipId",
+          "dealershipName",
+          "customerName",
+          "customerMobile",
+          "model",
+          "variant",
+          "color",
+          "totalAmount",
+          "received",
+          "cancelledBy",
+          "reason",
+          "docDate",
+          "remarks",
+          "salespersonName",
+          "cancelledByName",
+          "cancelledAt",
+          "refundAmount",
+          "refundStatus",
+          "chequeNo",
+          "chequeBank",
+          "chequeReceivedOn",
+          "chequeReceivedByName",
+          "givenOn",
+          "givenByName",
+          "givenTo",
+          "givenNote"
+        ]
+      },
+      "CancelOrderRequest": {
+        "type": "object",
+        "properties": {
+          "cancelledBy": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "dealership",
+              "head_office"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "salespersonId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "remarks": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "refundAmount": {
+            "type": "string",
+            "example": "1250000.00"
+          }
+        },
+        "required": [
+          "cancelledBy",
+          "reason",
+          "remarks"
+        ]
+      },
+      "ChequeReceivedRequest": {
+        "type": "object",
+        "properties": {
+          "chequeNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "chequeBank": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "chequeNo",
+          "receivedOn"
+        ]
+      },
+      "ChequeGivenRequest": {
+        "type": "object",
+        "properties": {
+          "givenOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "givenTo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "givenOn"
+        ]
+      },
       "OrderPaymentUpdate": {
         "type": "object",
         "properties": {
@@ -8118,6 +8387,26 @@
             "type": "string",
             "nullable": true
           },
+          "ownerEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "salesperson": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "odometerKm": {
+            "type": "number",
+            "nullable": true
+          },
           "vehicle": {
             "type": "object",
             "properties": {
@@ -8175,6 +8464,11 @@
           "ownerContact",
           "ownerCnic",
           "address",
+          "ownerEmail",
+          "city",
+          "salesperson",
+          "deliveredOn",
+          "odometerKm",
           "vehicle"
         ]
       },
@@ -10001,6 +10295,32 @@
           }
         ]
       },
+      "CancellationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cancellation"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
       "LeadPage": {
         "type": "object",
         "properties": {
@@ -10066,6 +10386,10 @@
           },
           "prospectMobile": {
             "type": "string"
+          },
+          "altPhone": {
+            "type": "string",
+            "nullable": true
           },
           "email": {
             "type": "string",
@@ -10448,6 +10772,23 @@
             "type": "string",
             "maxLength": 30
           },
+          "altPhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
           "email": {
             "anyOf": [
               {
@@ -10537,6 +10878,23 @@
           "prospectMobile": {
             "type": "string",
             "maxLength": 30
+          },
+          "altPhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "nullable": true
+              }
+            ]
           },
           "email": {
             "anyOf": [
@@ -28852,6 +29210,10 @@
                     "prospectMobile": {
                       "type": "string"
                     },
+                    "altPhone": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "email": {
                       "type": "string",
                       "nullable": true
@@ -29497,6 +29859,10 @@
                     "prospectMobile": {
                       "type": "string"
                     },
+                    "altPhone": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "email": {
                       "type": "string",
                       "nullable": true
@@ -29969,6 +30335,10 @@
                     },
                     "prospectMobile": {
                       "type": "string"
+                    },
+                    "altPhone": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "email": {
                       "type": "string",
@@ -31130,6 +31500,10 @@
                     "prospectMobile": {
                       "type": "string"
                     },
+                    "altPhone": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "email": {
                       "type": "string",
                       "nullable": true
@@ -31669,6 +32043,10 @@
                     "prospectMobile": {
                       "type": "string"
                     },
+                    "altPhone": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "email": {
                       "type": "string",
                       "nullable": true
@@ -32141,6 +32519,10 @@
                     },
                     "prospectMobile": {
                       "type": "string"
+                    },
+                    "altPhone": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "email": {
                       "type": "string",
@@ -34718,6 +35100,7 @@
                 "note",
                 "undertakings",
                 "gatepass",
+                "ssi",
                 "all"
               ]
             },
@@ -36349,6 +36732,316 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderPayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/cancel-order": {
+      "post": {
+        "operationId": "cancelOrder",
+        "summary": "Cancel an order: who cancelled it, why, and the refund",
+        "description": "Requires: sales.orders.cancel",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cancellation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/cancellation": {
+      "get": {
+        "operationId": "getOrderCancellation",
+        "summary": "The order's cancellation (who, why, the refund cheque), or nothing",
+        "description": "Requires: sales.orders.view_all | sales.orders.view_own",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Cancellation"
+                    },
+                    {
+                      "nullable": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/cancellation/cheque-received": {
+      "post": {
+        "operationId": "markRefundChequeReceived",
+        "summary": "The head office refund cheque reached the dealership: number, bank and date",
+        "description": "Requires: sales.orders.cancel",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeReceivedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cancellation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/cancellation/cheque-given": {
+      "post": {
+        "operationId": "markRefundChequeGiven",
+        "summary": "The refund cheque was given to the customer",
+        "description": "Requires: sales.orders.cancel",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeGivenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cancellation"
                 }
               }
             }
@@ -43359,6 +44052,137 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LeaveDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/cancellations": {
+      "get": {
+        "operationId": "listCancellations",
+        "summary": "Cancelled orders (a salesperson: their own customers') with the refund status",
+        "description": "Requires: sales.orders.view_all | sales.orders.view_own",
+        "tags": [
+          "Cancellation"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "pending",
+                "cheque_received",
+                "given"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "dealershipId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000,
+              "default": 25
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationList"
                 }
               }
             }

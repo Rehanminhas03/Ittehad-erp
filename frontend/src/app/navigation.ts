@@ -55,6 +55,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Deliveries', to: '/sales/delivery-status', any: ['sales.orders.view_all', 'sales.deliveries.view_all', 'sales.deliveries.view_own', 'sales.leads.convert_own'] },
       { label: 'Open stock', to: '/sales/stock', any: ['sales.stock.view'] },
       { label: 'Sales orders', to: '/sales/orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
+      { label: 'Cancelled orders', to: '/sales/cancelled-orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
       { label: 'Payments', to: '/sales/payments', any: ['sales.payments.manage'] },
       { label: 'Cars delivered', to: '/sales/orders?status=delivered&range=all', any: ['sales.orders.view_all', 'sales.deliveries.view_all'] },
       // Not for the Delivery Team (who move the cars but do not record the invoices).

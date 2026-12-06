@@ -11,9 +11,23 @@ export function normalizeMobile(input: string): string | null {
   if (digits.startsWith('0092')) return checkLength(`+92${digits.slice(4)}`);
   if (digits.startsWith('92') && digits.length === 12) return `+${digits}`;
   if (digits.startsWith('0') && digits.length === 11) return `+92${digits.slice(1)}`;
+  // A landline with its area code: 051 + 7 digits (10 digits), 042 + 8 digits (11).
+  if (digits.startsWith('0') && digits.length === 10 && !digits.startsWith('03')) return `+92${digits.slice(1)}`;
   if (digits.startsWith('3') && digits.length === 10) return `+92${digits}`;
   if (trimmed.startsWith('+') || trimmed.startsWith('00')) return checkLength(`+${digits.replace(/^00/, '')}`);
   return null;
+}
+
+/**
+ * The phone numbers we take when someone types one: a mobile of 11 digits (03001234567), a landline with its area code
+ * (051 and 7 digits, or 042 and 8), or an international number (starting + or 00). Written with dashes or spaces too.
+ */
+export function isValidPhone(input: string): boolean {
+  const t = input.trim();
+  const d = t.replace(/\D/g, '');
+  if (t.startsWith('+') || t.startsWith('00')) return normalizeMobile(t) !== null;
+  if (/^03\d{9}$/.test(d)) return true;
+  return /^0[^3]\d{8,9}$/.test(d);
 }
 
 /**

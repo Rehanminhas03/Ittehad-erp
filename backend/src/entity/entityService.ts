@@ -100,7 +100,7 @@ export class EntityService {
     const wf = this.config.workflow;
     if (!wf) return [];
     const state = row[wf.stateKey] as string;
-    return wf.transitions.filter((t) => !t.system && t.from.includes(state) && this.canTransition(access, row, t));
+    return wf.transitions.filter((t) => !t.system && !t.hidden && t.from.includes(state) && this.canTransition(access, row, t));
   }
 
   async present(ctx: EntityCtx, rows: Row[]): Promise<Row[]> {

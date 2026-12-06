@@ -82,7 +82,13 @@ export function ExportButtons({
   return (
     <div className="mb-3 flex flex-wrap justify-end gap-2">
       {kind === 'orders' && arg.status === 'delivered' && <DeliveredReportButton period={{ from: arg.from, to: arg.to }} periodLabel={periodLabel} dealershipId={arg.dealershipId} by="bookedOn" />}
-      {kind === 'orders' && query.invoice === 'received' && <InvoiceReportButton period={{ from: arg.from, to: arg.to }} periodLabel={periodLabel} dealershipId={arg.dealershipId} />}
+      {kind === 'orders' && query.invoice === 'received' && (
+        <>
+          <InvoiceReportButton period={{ from: arg.from, to: arg.to }} periodLabel={periodLabel} dealershipId={arg.dealershipId} />
+          <InvoiceReportButton which="not_given" period={{ from: arg.from, to: arg.to }} periodLabel={periodLabel} dealershipId={arg.dealershipId} />
+          <InvoiceReportButton which="given" period={{ from: arg.from, to: arg.to }} periodLabel={periodLabel} dealershipId={arg.dealershipId} />
+        </>
+      )}
       {kind === 'orders' && <BookingsReportButton query={arg} periodLabel={periodLabel} />}
       <Button size="sm" variant="secondary" loading={busy === 'csv'} onClick={() => void run('csv')} title="Every detail, one column each — opens in Excel">
         <DownloadIcon />

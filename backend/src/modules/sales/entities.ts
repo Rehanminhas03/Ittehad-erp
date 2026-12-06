@@ -1,4 +1,5 @@
 import type { Access } from '../../auth/access';
+import { CANCELLING } from './services/cancelFlag';
 import { POLICIES } from '../../config/policies';
 import { query } from '../../db/client';
 import { type SQL, and, eq, inArray, isNull, or, sql } from '../../db/sql';
@@ -535,6 +536,8 @@ export const salesOrderEntity: EntityConfig = {
     bookedFrom: { key: 'createdAt', schema: z.iso.date(), where: (v) => sql`(${salesOrder.createdAt} at time zone 'Asia/Karachi')::date >= ${v}::date` },
     bookedTo: { key: 'createdAt', schema: z.iso.date(), where: (v) => sql`(${salesOrder.createdAt} at time zone 'Asia/Karachi')::date <= ${v}::date` },
   },
+  // Cancelled orders have their own list (Cancelled orders): this one shows the others, unless a status is asked for.
+  listDefault: (f) => (f.status !== undefined ? undefined : sql`${salesOrder.status} <> 'cancelled'`),
   sort: { default: '-createdAt', keys: ['createdAt', 'orderNo', 'totalAmount', 'expectedDeliveryDate', 'status'] },
   workflow: {
     stateKey: 'status',
@@ -557,6 +560,9 @@ export const salesOrderEntity: EntityConfig = {
         to: 'cancelled',
         permission: P.ordersCancel,
         requiresComment: true,
+        // Run by the cancel-order operation (cancelled by, reason, refund): not offered as a plain button, and refused elsewhere.
+        hidden: true,
+        guard: (ctx) => (CANCELLING.has(ctx) ? null : 'Cancel the order with the Cancel order button on its page: it records who cancelled it and why'),
         // A scheduled delivery is cancelled with the order, its vehicle freed and its lead reopened.
         effect: async (ctx, row) => {
           await ctx.tx.delivery.updateMany({

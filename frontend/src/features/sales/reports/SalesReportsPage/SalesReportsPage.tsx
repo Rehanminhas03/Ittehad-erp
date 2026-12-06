@@ -196,6 +196,21 @@ export default function SalesReportsPage() {
             dealershipId={dealershipId}
             trigger={card({ icon: 'invoice', tone: 'violet', title: 'Invoices received report', text: 'The vehicle invoices received: number, invoice date, day received and whether it was handed to the customer.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />
+          <InvoiceReportButton
+            which="not_given"
+            period={period}
+            periodLabel={periodText}
+            dealershipId={dealershipId}
+            trigger={card({ icon: 'invoice', tone: 'amber', title: 'Invoices received, not given to the customer', text: 'The vehicle invoices that arrived and are still with us: the customer has not been given the invoice yet.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
+          />
+          <InvoiceReportButton
+            which="given"
+            period={period}
+            periodLabel={periodText}
+            dealershipId={dealershipId}
+            trigger={card({ icon: 'invoice', tone: 'green', title: 'Invoices received and given to the customer', text: 'The vehicle invoices already handed to the customer: the day, and who took it.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
+          />
+          <ReportCard icon="bookings" tone="rose" title="Cancelled orders report" text="Every cancelled order: who cancelled it, why, the salesperson, and the refund (the cheque received and given to the customer)." tags={['Preview', 'Print', 'PDF', 'Excel']} to="/sales/cancelled-orders" />
           {delivery && <ReportCard icon="delivery" tone="amber" title="Delivery report" text="Cars delivered this month, this year or in a period, by model and by dealership, with the average days to deliver." tags={['Charts', 'CSV', 'Print']} to="/sales/delivery-report" />}
         </Group>
       )}

@@ -3,7 +3,7 @@
 const common = {
   system: 'Ittehad Automotive Dealership Management System',
   dealerships: 'Hyundai Islamabad · Jetour Ittehad · CSM Ittehad',
-  version: 'Version 3.0 · December 2026',
+  version: 'Version 3.1 · December 2026',
   screenNote:
     'The screenshots were taken in the portal with a login for each role at Jetour Ittehad. Phone numbers, CNICs, emails and addresses are hidden. Hyundai Islamabad and CSM Ittehad work the same way; only the car models and a few menu items (such as Accessories vouchers, which are Jetour only) differ.',
 };
@@ -80,7 +80,7 @@ const guides = [
         intro: 'Sell accessories and fitting from Jetour’s price list.',
         steps: [
           { t: 'Click Accessories vouchers in the menu, then New voucher.', img: 'sales/07-accessories.png' },
-          { t: 'Enter the customer’s name, contact number, CNIC and email. PBO, chassis and engine numbers and “Referred by” are optional. Tick the items: the discount is worked out from the number of items, and the installation carries 5% tax. Click Save and view.', img: 'sales/08-accessories-new.png' },
+          { t: 'Enter the customer’s name, contact number and email, and the CNIC or the NTN (one of the two is required). PBO, chassis and engine numbers and “Referred by” are optional. Tick the items: the discount is worked out from the number of items, and the installation carries 5% tax. Click Save and view.', img: 'sales/08-accessories-new.png' },
           { t: 'Record what the customer paid with Payments, then print the voucher. “Price list” → Print list prints Jetour’s list for the customer.' },
         ],
       },
@@ -159,7 +159,7 @@ const guides = [
         steps: [
           { t: 'Quotation: Quotations in the menu → Create quotation, or + Vehicle quotation on a lead. Print, Download PDF or Send on WhatsApp.', img: 'cro/05-quotations.png' },
           { t: 'PPF voucher: PPF cars & vouchers → Create PPF voucher (or + PPF voucher on a lead). The customer’s CNIC is required. Pick a free day for the car.', img: 'cro/07-ppf-new.png' },
-          { t: 'Accessories voucher (Jetour only): Accessories vouchers → New voucher. Tick the items, then Save and view. Record the payment and print.', img: 'cro/09-accessories-new.png' },
+          { t: 'Accessories voucher (Jetour only): Accessories vouchers → New voucher. Enter the name, contact number, email and a CNIC or an NTN, tick the items, then Save and view. Record the payment and print.', img: 'cro/09-accessories-new.png' },
         ],
       },
       {
@@ -218,10 +218,11 @@ const guides = [
         steps: [
           { t: 'Click Payments in the menu. Search by PBO, order number, customer or phone; the filters show All, Balance due or Fully paid. Click Add payment on an order.', img: 'admin/02-payments.png' },
           { t: 'On the order, under Payments, you see the order total, what is received and the balance due. Click + Record payment.', img: 'admin/05-order-payments.png' },
-          { t: 'Choose the payment (booking, part payment, final), the amount and the date received, the instrument (pay order, cheque, online…), the reference number (required) and the bank from the list. Click Save payment.', img: 'admin/06-payment-form.png' },
+          { t: 'Choose the payment (booking, part payment, final), the amount and the date received, the instrument (pay order, cheque, online…), the reference number and the bank from the list. The reference and the bank are required for every instrument except cash. Click Save payment.', img: 'admin/06-payment-form.png' },
+          { t: 'To correct a payment, click Edit next to it. The form opens filled in: change what is wrong (amount, date, instrument, reference, bank, note), write the reason (required) and click Save changes. The old and new values and your reason are kept in the order’s history.', img: 'admin/24-payment-edit.png' },
           { t: 'If only Rs 1 to 5 is left, a button “All payments cleared” appears: one click clears it (the order total comes down by that amount).' },
         ],
-        note: 'A payment entered by mistake can be removed with Remove next to it (not once the car is cleared for delivery).',
+        note: 'A payment entered by mistake can be removed with Remove, and a wrong one corrected with Edit. Neither is possible once the car is cleared for delivery.',
       },
       {
         t: 'The car: chassis, in transit, received',
@@ -249,6 +250,7 @@ const guides = [
           { t: 'The receiver starts as the customer. If someone else takes the car, untick the box and type their name, contact and CNIC. If the address or CNIC is empty, type it in the box on the left. Look at the preview, click Save, then Print or Download PDF.', img: 'admin/13-all-documents.png' },
           { t: 'Click Mark as delivered. Tick PDI done and Documents ready, enter the date delivered and the odometer reading (km), then click Mark as delivered. The order closes and the customer becomes the owner. Who delivered the car is recorded for you.', img: 'admin/11-delivered-form.png' },
           { t: 'The order then shows “Car received on [date and time] by [name]” and “Car delivered on [date and time] by [name]”, with the PDI status.', img: 'admin/15-received-delivered.png' },
+          { t: 'The Delivery card at the bottom of the order says what was done: “Car handed over on [date]” and, below it, “Delivery note created [date and time] by [name] ([role])”, with the Delivery note button to print it again.', img: 'admin/23-delivery-section.png' },
         ],
         note: 'If the order still has a balance, the car must be cleared first (Delivery clearance on the order), or the balance paid.',
       },
@@ -356,7 +358,7 @@ const guides = [
     subtitle: 'User Guide',
     audience: 'For: the Delivery Team',
     oneLine: 'You register incoming cars in open stock, give them to booked orders, move them through logistics (in transit, received), record the PDI and hand the car over to the customer.',
-    menu: 'Your menu: Dashboard · Sales: Deliveries, Open stock, Sales orders, Cars delivered, Leave applications · Our reports: Delivery report.',
+    menu: 'Your menu: Dashboard · Sales: Deliveries, Open stock, Sales orders, Cars delivered, Leave applications · Our reports: Delivery report. At the top of the menu (and at the top left of the dashboard) you choose the dealership.',
     flow: [
       'Register the car in Open stock, or enter its chassis and engine on the booked order.',
       'The car is marked in transit when the maker has sent it.',
@@ -365,6 +367,15 @@ const guides = [
     ],
     tasks: [
       gettingStarted('delivery', 'delivery/01-dashboard.png'),
+      {
+        t: 'Choose the dealership, read your dashboard',
+        intro: 'You work for more than one dealership, so you choose which one you are looking at.',
+        steps: [
+          { t: 'Under “Dealership” at the top of the left menu, and again at the top left of the dashboard, pick Jetour Ittehad, Hyundai Islamabad or CSM Ittehad (or All dealerships). Both drop-downs are the same choice. It starts on Jetour Ittehad each time you sign in.' },
+          { t: 'Everything then shows only that dealership: the dashboard, Deliveries, Open stock, Sales orders and the reports. Change it whenever you work on another dealership’s cars.' },
+          { t: 'The dashboard shows what needs you: cars ready to hand over, orders past their expected delivery, cars received more than 3 days ago and not handed over yet, and orders still waiting for a car. Below it, “Cars allocated, on their way” lists the cars to receive; click one, or use the Vehicle received button when a car arrives.', img: 'delivery/01-dashboard.png' },
+        ],
+      },
       {
         t: 'Register a car in open stock',
         intro: 'Add each car that arrives, or is on its way.',
@@ -399,7 +410,7 @@ const guides = [
           { t: 'On the order, under Delivery documents, click Open and print on the Acceptance Note, Delivery Note, Undertakings or Gate Pass, or Open and print all.', img: 'delivery/12-delivery-documents.png' },
           { t: 'The receiver starts as the customer: untick the box if someone else takes the car and type their name, contact and CNIC. Fill the address if empty. Look at the preview, click Save, then Print.', img: 'delivery/13-all-documents.png' },
           { t: 'When the car is received, the order shows Mark as delivered. Click it, tick PDI done and Documents ready, enter the date and the odometer reading (km), and click Mark as delivered. The order closes and the customer becomes the owner. Who delivered it is recorded for you.', img: 'delivery/11-delivered-form.png' },
-          { t: 'The order then shows “Car delivered on [date and time] by [name]”.' },
+          { t: 'The order then shows “Car delivered on [date and time] by [name]”. The Delivery card at the bottom says “Car handed over on [date]” and, below it, “Delivery note created [date and time] by [name] ([role])”; the Delivery note button prints it again.', img: 'delivery/17-delivery-section.png' },
         ],
         note: 'There is no delivery scheduling: once the car is received it can be handed over. If the order still has a balance, the Sales Admin must clear it first.',
       },

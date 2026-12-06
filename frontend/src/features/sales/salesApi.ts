@@ -50,6 +50,12 @@ export const salesApi = enhancedApi
       commentOnPdi: { invalidatesTags: ['SalesOrder'] },
       addOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       clearOrderBalance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
+      // Cancelling frees the car and returns the lead; the refund cheque steps change the cancellation.
+      cancelOrder: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline', 'Lead', 'Delivery', 'StockVehicle'] },
+      getOrderCancellation: { providesTags: ['SalesOrder'] },
+      listCancellations: { providesTags: ['SalesOrder'] },
+      markRefundChequeReceived: { invalidatesTags: ['SalesOrder'] },
+      markRefundChequeGiven: { invalidatesTags: ['SalesOrder'] },
       updateOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       removeOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       requestDeliveryClearance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline', 'Delivery'] },

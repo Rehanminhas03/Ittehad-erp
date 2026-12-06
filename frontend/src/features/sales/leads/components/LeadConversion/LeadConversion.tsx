@@ -1,3 +1,4 @@
+import { PHONE_HINT } from '@/shared/lib';
 import { useEffect, useState } from 'react';
 import { BankInput } from '../../../components/BankInput/BankInput';
 import { type FilerStatus, FilerStatusInput } from '../FilerStatusInput';
@@ -218,7 +219,7 @@ export function LeadConversion({ lead }: { lead: Lead }) {
           <Field label={v.customerType === 'corporate' ? 'Contact person (name)' : 'Customer name'} htmlFor="cv-name" required error={errors.prospectName}>
             <Input id="cv-name" value={v.prospectName} onChange={set('prospectName')} invalid={!!errors.prospectName} />
           </Field>
-          <Field label="Phone" htmlFor="cv-phone" required error={errors.prospectMobile} hint="Digits only">
+          <Field label="Phone" htmlFor="cv-phone" required error={errors.prospectMobile} hint={PHONE_HINT}>
             <Input id="cv-phone" type="tel" inputMode="tel" maxLength={16} placeholder="03001234567" value={v.prospectMobile} onChange={(e) => set('prospectMobile')({ target: { value: digitsOnly(e.target.value) } })} invalid={!!errors.prospectMobile} />
           </Field>
           <Field label="Address" htmlFor="cv-address" required className="sm:col-span-2" error={errors.customerAddress} hint="House / street, sector or area, city">

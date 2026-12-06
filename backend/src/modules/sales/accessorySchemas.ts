@@ -1,6 +1,6 @@
 /** Accessories vouchers (Jetour): the accessories price list and the voucher given to a customer. */
 import { Id, IdQuery, Timestamp, z } from '../../lib/zod';
-import { normalizeCnic } from '../master/normalize';
+import { isValidPhone, normalizeCnic } from '../master/normalize';
 import { PAYMENT_INSTRUMENTS } from './models';
 
 const rupees = z.number().min(0).max(100_000_000);
@@ -43,7 +43,7 @@ const ntnField = z
   .refine((v) => v === null || /^\d{7,8}$/.test(v), 'NTN must be 7 or 8 digits');
 const voucherFields = {
   customerName: text('Customer name', 160),
-  customerMobile: text('Contact number', 30),
+  customerMobile: text('Contact number', 30).refine(isValidPhone, 'Enter an 11-digit mobile number (03001234567) or a landline with its area code (0511234567)'),
   customerEmail: z.string().trim().max(160).pipe(z.email('Enter a valid email address')),
   customerCnic: cnicField,
   customerNtn: ntnField,

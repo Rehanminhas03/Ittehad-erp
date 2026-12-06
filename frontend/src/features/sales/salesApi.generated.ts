@@ -17,6 +17,7 @@ export const addTagTypes = [
   "Accessory",
   "AccessoryVoucher",
   "LeaveApplication",
+  "Cancellation",
 ] as const;
 const injectedRtkApi = api
   .enhanceEndpoints({
@@ -615,6 +616,45 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["SalesOrder"],
       }),
+      cancelOrder: build.mutation<CancelOrderApiResponse, CancelOrderApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/cancel-order`,
+          method: "POST",
+          body: queryArg.cancelOrderRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      getOrderCancellation: build.query<
+        GetOrderCancellationApiResponse,
+        GetOrderCancellationApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/cancellation`,
+        }),
+        providesTags: ["SalesOrder"],
+      }),
+      markRefundChequeReceived: build.mutation<
+        MarkRefundChequeReceivedApiResponse,
+        MarkRefundChequeReceivedApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/cancellation/cheque-received`,
+          method: "POST",
+          body: queryArg.chequeReceivedRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      markRefundChequeGiven: build.mutation<
+        MarkRefundChequeGivenApiResponse,
+        MarkRefundChequeGivenApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/cancellation/cheque-given`,
+          method: "POST",
+          body: queryArg.chequeGivenRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
       updateOrderPayment: build.mutation<
         UpdateOrderPaymentApiResponse,
         UpdateOrderPaymentApiArg
@@ -1067,6 +1107,24 @@ const injectedRtkApi = api
         }),
         providesTags: ["LeaveApplication"],
       }),
+      listCancellations: build.query<
+        ListCancellationsApiResponse,
+        ListCancellationsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/cancellations`,
+          params: {
+            q: queryArg.q,
+            status: queryArg.status,
+            from: queryArg["from"],
+            to: queryArg.to,
+            dealershipId: queryArg.dealershipId,
+            page: queryArg.page,
+            pageSize: queryArg.pageSize,
+          },
+        }),
+        providesTags: ["Cancellation"],
+      }),
       listLeads: build.query<ListLeadsApiResponse, ListLeadsApiArg>({
         query: (queryArg) => ({
           url: `/api/sales/leads`,
@@ -1494,6 +1552,7 @@ export type RecordLeadFollowUpApiResponse = /** status 201 Success */ {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -1605,6 +1664,7 @@ export type CorrectLeadDetailsApiResponse = /** status 200 Success */ {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -1703,6 +1763,7 @@ export type CorrectLeadConversionApiResponse = /** status 200 Success */ {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -1910,6 +1971,7 @@ export type SetLeadAppointmentApiResponse = /** status 200 Success */ {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -2013,6 +2075,7 @@ export type ReassignLeadApiResponse = /** status 200 Success */ {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -2111,6 +2174,7 @@ export type ConvertLeadApiResponse = /** status 200 Success */ {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -2477,7 +2541,7 @@ export type ListDeliveryDocumentsApiResponse =
   /** status 200 Success */ DeliveryDocuments;
 export type ListDeliveryDocumentsApiArg = {
   orderId?: number;
-  kind?: "acceptance" | "note" | "undertakings" | "gatepass" | "all";
+  kind?: "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "all";
   q?: string;
 };
 export type SaveDeliveryDocumentApiResponse =
@@ -2598,6 +2662,28 @@ export type ClearOrderBalanceApiResponse =
   /** status 200 Success */ OrderPayments;
 export type ClearOrderBalanceApiArg = {
   id: number;
+};
+export type CancelOrderApiResponse = /** status 201 Success */ Cancellation;
+export type CancelOrderApiArg = {
+  id: number;
+  cancelOrderRequest: CancelOrderRequest;
+};
+export type GetOrderCancellationApiResponse =
+  /** status 200 Success */ Cancellation & (any | null);
+export type GetOrderCancellationApiArg = {
+  id: number;
+};
+export type MarkRefundChequeReceivedApiResponse =
+  /** status 200 Success */ Cancellation;
+export type MarkRefundChequeReceivedApiArg = {
+  id: number;
+  chequeReceivedRequest: ChequeReceivedRequest;
+};
+export type MarkRefundChequeGivenApiResponse =
+  /** status 200 Success */ Cancellation;
+export type MarkRefundChequeGivenApiArg = {
+  id: number;
+  chequeGivenRequest: ChequeGivenRequest;
 };
 export type UpdateOrderPaymentApiResponse =
   /** status 200 Success */ OrderPayments;
@@ -3716,6 +3802,17 @@ export type GetLeaveDocumentApiResponse =
 export type GetLeaveDocumentApiArg = {
   id: number;
 };
+export type ListCancellationsApiResponse =
+  /** status 200 Success */ CancellationList;
+export type ListCancellationsApiArg = {
+  q?: string;
+  status?: "none" | "pending" | "cheque_received" | "given";
+  from?: string;
+  to?: string;
+  dealershipId?: number;
+  page?: number;
+  pageSize?: number;
+};
 export type ListLeadsApiResponse = /** status 200 Success */ LeadPage;
 export type ListLeadsApiArg = {
   page?: number;
@@ -4042,6 +4139,7 @@ export type FollowUpCommentRequest = {
 export type LeadDetailsRequest = {
   prospectName?: string;
   prospectMobile?: string;
+  altPhone?: string | "" | (any | null);
   email?: (string | null) | "" | (any | null);
   preferredColor?: string | null;
   variant?: string;
@@ -4469,7 +4567,7 @@ export type PpfSlotUpdate = {
 };
 export type DeliveryDocument = {
   id: number;
-  kind: "acceptance" | "note" | "undertakings" | "gatepass" | "all";
+  kind: "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "all";
   dealershipId: number;
   orderId: number | null;
   orderNo: string | null;
@@ -4484,7 +4582,7 @@ export type DeliveryDocument = {
 };
 export type DeliveryDocuments = DeliveryDocument[];
 export type DeliveryDocumentRequest = {
-  kind: "acceptance" | "note" | "undertakings" | "gatepass" | "all";
+  kind: "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "all";
   dealershipId: number;
   orderId?: number | null;
   label?: string;
@@ -4824,6 +4922,56 @@ export type OrderPaymentCreate = {
   receivedOn: string;
   note?: string | null;
 };
+export type Cancellation = {
+  id: number;
+  orderId: number;
+  orderNo: string | null;
+  pboNo: string | null;
+  dealershipId: number;
+  dealershipName: string | null;
+  customerName: string | null;
+  customerMobile: string | null;
+  model: string | null;
+  variant: string | null;
+  color: string | null;
+  totalAmount: string;
+  received: string;
+  cancelledBy: "customer" | "dealership" | "head_office";
+  reason: string;
+  docDate: string;
+  remarks: string;
+  salespersonName: string | null;
+  cancelledByName: string | null;
+  cancelledAt: string;
+  refundAmount: string;
+  refundStatus: "none" | "pending" | "cheque_received" | "given";
+  chequeNo: string | null;
+  chequeBank: string | null;
+  chequeReceivedOn: string | null;
+  chequeReceivedByName: string | null;
+  givenOn: string | null;
+  givenByName: string | null;
+  givenTo: string | null;
+  givenNote: string | null;
+};
+export type CancelOrderRequest = {
+  cancelledBy: "customer" | "dealership" | "head_office";
+  reason: string;
+  docDate?: string;
+  salespersonId?: number | null;
+  remarks: string;
+  refundAmount?: string;
+};
+export type ChequeReceivedRequest = {
+  chequeNo: string;
+  chequeBank?: string | null;
+  receivedOn: string;
+};
+export type ChequeGivenRequest = {
+  givenOn: string;
+  givenTo?: string | null;
+  note?: string | null;
+};
 export type OrderPaymentUpdate = {
   kind: "booking" | "partial" | "final";
   amount: string;
@@ -4873,6 +5021,11 @@ export type AcceptanceNote = {
   ownerContact: string | null;
   ownerCnic: string | null;
   address: string | null;
+  ownerEmail: string | null;
+  city: string | null;
+  salesperson: string | null;
+  deliveredOn: string | null;
+  odometerKm: number | null;
   vehicle: {
     make: string | null;
     model: string | null;
@@ -5274,6 +5427,12 @@ export type LeaveDecision = {
 export type LeaveDocument = LeaveApplication & {
   template: DocumentTemplate;
 };
+export type CancellationList = {
+  items: Cancellation[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 export type Lead = {
   id: number;
   dealershipId: number;
@@ -5283,6 +5442,7 @@ export type Lead = {
   customerId: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | null;
   email: string | null;
   source:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -5379,6 +5539,7 @@ export type LeadCreate = {
   branchId?: number | null;
   prospectName: string;
   prospectMobile: string;
+  altPhone?: string | "" | (any | null);
   email?: (string | null) | "" | (any | null);
   source?:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -5411,6 +5572,7 @@ export type WorkflowDefinition = {
 export type LeadUpdate = {
   prospectName?: string;
   prospectMobile?: string;
+  altPhone?: string | "" | (any | null);
   email?: (string | null) | "" | (any | null);
   source?:
     "walk_in" | "phone" | "website" | "social" | "referral" | "event" | "other";
@@ -5939,6 +6101,11 @@ export const {
   useLazyListOrderPaymentsQuery,
   useAddOrderPaymentMutation,
   useClearOrderBalanceMutation,
+  useCancelOrderMutation,
+  useGetOrderCancellationQuery,
+  useLazyGetOrderCancellationQuery,
+  useMarkRefundChequeReceivedMutation,
+  useMarkRefundChequeGivenMutation,
   useUpdateOrderPaymentMutation,
   useRemoveOrderPaymentMutation,
   useGetOrderPdiQuery,
@@ -5995,6 +6162,8 @@ export const {
   useDecideLeaveApplicationMutation,
   useGetLeaveDocumentQuery,
   useLazyGetLeaveDocumentQuery,
+  useListCancellationsQuery,
+  useLazyListCancellationsQuery,
   useListLeadsQuery,
   useLazyListLeadsQuery,
   useCreateLeadMutation,

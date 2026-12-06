@@ -1,6 +1,6 @@
 import { BoolQuery, Id, IdQuery, Money, Timestamp, z } from '../../lib/zod';
 import { VEHICLE_STATUSES } from '../master/models';
-import { normalizeCnic, normalizeMobile } from '../master/normalize';
+import { isValidPhone, normalizeCnic, normalizeMobile } from '../master/normalize';
 import {
   DELIVERY_DOCUMENTS,
   FILER_STATUSES,
@@ -37,7 +37,7 @@ const mobile = z
   .string({ error: 'Phone number is required' })
   .trim()
   .max(30)
-  .refine((v) => normalizeMobile(v) !== null, 'Enter a valid phone number, e.g. 03001234567')
+  .refine((v) => isValidPhone(v) && normalizeMobile(v) !== null, 'Enter an 11-digit mobile number (03001234567) or a landline with its area code (0511234567)')
   // Stored as digits only (no dashes or spaces; a leading + kept), so numbers match when searched.
   .transform((v) => (v.startsWith('+') ? '+' : '') + v.replace(/\D/g, ''));
 /** A phone that may be left out (a quotation is often asked for on the spot): empty means none. */
@@ -54,6 +54,7 @@ export const LeadSchema = z.object({
   customerId: Id.nullable(),
   prospectName: z.string(),
   prospectMobile: z.string(),
+  altPhone: z.string().nullable().optional(),
   email: z.string().nullable(),
   source: z.enum(LEAD_SOURCES),
   interestedModelId: Id.nullable(),
@@ -147,6 +148,8 @@ export const LeadSchema = z.object({
 const leadFields = {
   prospectName: requiredText('Customer name'),
   prospectMobile: mobile,
+  /** The customer's other number (office, home, a PTCL line); optional, same rule. */
+  altPhone: optionalMobile,
   email: email.nullish().or(z.literal('').transform(() => null)),
   source: z.enum(LEAD_SOURCES).default('walk_in'),
   interestedModelId: Id,
@@ -189,6 +192,7 @@ export const LeadDetailsBody = z
   .object({
     prospectName: leadFields.prospectName.optional(),
     prospectMobile: mobile.optional(),
+    altPhone: optionalMobile,
     email: leadFields.email,
     preferredColor: optionalText(40),
     variant: requiredText('Variant', 160).optional(),
@@ -1754,6 +1758,12 @@ export const AcceptanceNoteSchema = z
     /** The customer's CNIC, as written on the order. */
     ownerCnic: z.string().nullable(),
     address: z.string().nullable(),
+    /** For the SSI form: the customer's email and city (from the customer, else from the lead), the salesperson, and the car's delivery. */
+    ownerEmail: z.string().nullable(),
+    city: z.string().nullable(),
+    salesperson: z.string().nullable(),
+    deliveredOn: z.string().nullable(),
+    odometerKm: z.number().nullable(),
     vehicle: z.object({
       make: z.string().nullable(),
       model: z.string().nullable(),
@@ -1771,7 +1781,7 @@ export const AcceptanceNoteSchema = z
 export const DeliveryDocumentSchema = z
   .object({
     id: Id,
-    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'all']),
+    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'all']),
     dealershipId: Id,
     orderId: Id.nullable(),
     orderNo: z.string().nullable(),
@@ -1784,10 +1794,10 @@ export const DeliveryDocumentSchema = z
   })
   .openapi('DeliveryDocument');
 export const DeliveryDocumentsSchema = z.array(DeliveryDocumentSchema).openapi('DeliveryDocuments');
-export const DeliveryDocumentsQuery = z.object({ orderId: z.coerce.number().int().positive().optional(), kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'all']).optional(), q: z.string().trim().max(80).optional() });
+export const DeliveryDocumentsQuery = z.object({ orderId: z.coerce.number().int().positive().optional(), kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'all']).optional(), q: z.string().trim().max(80).optional() });
 export const DeliveryDocumentBody = z
   .object({
-    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'all']),
+    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'all']),
     dealershipId: Id,
     orderId: Id.nullish(),
     label: z.string().trim().max(200).default(''),
@@ -1816,3 +1826,64 @@ export const CompleteDeliveryBody = z
     notes: optionalText(2000),
   })
   .openapi('CompleteDeliveryRequest');
+
+// ---- Cancelled orders ----------------------------------------------------------------------
+export const CANCELLED_BY = ['customer', 'dealership', 'head_office'] as const;
+export const REFUND_STATES = ['none', 'pending', 'cheque_received', 'given'] as const;
+/** Cancel an order: who cancelled it, why, who the salesperson was, remarks, and how much is refunded (default: all that was received). */
+export const CancelOrderBody = z
+  .object({
+    cancelledBy: z.enum(CANCELLED_BY),
+    reason: requiredText('Reason', 120),
+    docDate: isoDate.optional(),
+    salespersonId: Id.nullish(),
+    remarks: requiredText('Remarks', 1000),
+    refundAmount: Money.optional(),
+  })
+  .openapi('CancelOrderRequest');
+export const ChequeReceivedBody = z.object({ chequeNo: requiredText('Cheque number', 60), chequeBank: optionalText(80), receivedOn: isoDate }).openapi('ChequeReceivedRequest');
+export const ChequeGivenBody = z.object({ givenOn: isoDate, givenTo: optionalText(120), note: optionalText(300) }).openapi('ChequeGivenRequest');
+export const CancellationSchema = z
+  .object({
+    id: Id,
+    orderId: Id,
+    orderNo: z.string().nullable(),
+    pboNo: z.string().nullable(),
+    dealershipId: Id,
+    dealershipName: z.string().nullable(),
+    customerName: z.string().nullable(),
+    customerMobile: z.string().nullable(),
+    model: z.string().nullable(),
+    variant: z.string().nullable(),
+    color: z.string().nullable(),
+    totalAmount: z.string(),
+    received: z.string(),
+    cancelledBy: z.enum(CANCELLED_BY),
+    reason: z.string(),
+    docDate: z.string(),
+    remarks: z.string(),
+    salespersonName: z.string().nullable(),
+    cancelledByName: z.string().nullable(),
+    cancelledAt: Timestamp,
+    refundAmount: z.string(),
+    refundStatus: z.enum(REFUND_STATES),
+    chequeNo: z.string().nullable(),
+    chequeBank: z.string().nullable(),
+    chequeReceivedOn: z.string().nullable(),
+    chequeReceivedByName: z.string().nullable(),
+    givenOn: z.string().nullable(),
+    givenByName: z.string().nullable(),
+    givenTo: z.string().nullable(),
+    givenNote: z.string().nullable(),
+  })
+  .openapi('Cancellation');
+export const CancellationListQuery = z.object({
+  q: z.string().trim().max(80).optional(),
+  status: z.enum(REFUND_STATES).optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  dealershipId: z.coerce.number().int().positive().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(2000).default(25),
+});
+export const CancellationListSchema = z.object({ items: z.array(CancellationSchema), total: z.number(), page: z.number(), pageSize: z.number() }).openapi('CancellationList');

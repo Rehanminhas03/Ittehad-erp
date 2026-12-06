@@ -168,12 +168,17 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
   const [car, model, buyer, dealer, corp] = await Promise.all([
     o.vehicleId ? ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { vin: true, engineNo: true, color: true, variant: true, registrationNo: true, modelYear: true } }) : null,
     ctx.tx.vehicleModel.findFirst({ where: { id: o.modelId as number }, select: { brand: true, name: true } }),
-    ctx.tx.customer.findFirst({ where: { id: o.customerId as number }, select: { fullName: true, mobile: true, address: true, cnic: true } }),
+    ctx.tx.customer.findFirst({ where: { id: o.customerId as number }, select: { fullName: true, mobile: true, address: true, cnic: true, email: true, city: true } }),
     ctx.tx.dealership.findFirst({ where: { id: o.dealershipId as number }, select: { name: true, code: true, brand: true } }),
-    o.leadId ? ctx.tx.lead.findFirst({ where: { id: o.leadId as number }, select: { customerType: true, companyName: true } }) : null,
+    o.leadId ? ctx.tx.lead.findFirst({ where: { id: o.leadId as number }, select: { customerType: true, companyName: true, email: true, city: true } }) : null,
   ]);
-  // Not on the customer: the CNIC and address written on the customer's PPF voucher.
-  const ppf = (!buyer?.cnic || !buyer?.address) && o.leadId ? await ctx.tx.ppfForm.findFirst({ where: { leadId: o.leadId as number }, select: { customerCnic: true, customerAddress: true }, orderBy: { id: 'desc' } }) : null;
+  // Not on the customer: the CNIC, address and email written on the customer's PPF voucher.
+  const ppf = (!buyer?.cnic || !buyer?.address || !buyer?.email) && o.leadId ? await ctx.tx.ppfForm.findFirst({ where: { leadId: o.leadId as number }, select: { customerCnic: true, customerAddress: true, customerEmail: true }, orderBy: { id: 'desc' } }) : null;
+  // The SSI form: who sold the car, and when it was handed over.
+  const [seller, handed] = await Promise.all([
+    o.salespersonId ? ctx.tx.user.findFirst({ where: { id: o.salespersonId as number }, select: { fullName: true } }) : null,
+    ctx.tx.delivery.findFirst({ where: { salesOrderId: orderId, status: 'delivered' }, select: { deliveredOn: true, odometerKm: true }, orderBy: { id: 'desc' } }),
+  ]);
   return {
     dealership: { name: dealer?.name ?? '', code: dealer?.code ?? '', brand: dealer?.brand ?? '' },
     pboNo: (o.pboNo as string | null) ?? null,
@@ -183,6 +188,11 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     ownerContact: buyer?.mobile ?? null,
     ownerCnic: buyer?.cnic || ppf?.customerCnic || null,
     address: buyer?.address || ppf?.customerAddress || null,
+    ownerEmail: buyer?.email || corp?.email || ppf?.customerEmail || null,
+    city: buyer?.city || corp?.city || null,
+    salesperson: seller?.fullName ?? null,
+    deliveredOn: handed?.deliveredOn ? String(handed.deliveredOn).slice(0, 10) : null,
+    odometerKm: handed?.odometerKm ?? null,
     vehicle: {
       make: model?.brand ?? null,
       model: model?.name ?? null,

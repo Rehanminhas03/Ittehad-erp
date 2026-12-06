@@ -209,6 +209,7 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
           mobile: phone,
           mobileNormalized: phoneNormalized,
           email: input.email,
+          altPhone: (l.altPhone as string | null | undefined) ?? null,
           createdById: ctx.access.userId,
           updatedById: ctx.access.userId,
         },
@@ -385,8 +386,9 @@ export async function correctLeadDetails(ctx: EntityCtx, leadId: number, input: 
 
   // The customer created at conversion carries the same name / phone / email.
   const customerId = l.customerId as number | null;
-  if (customerId && (patch.prospectName !== undefined || patch.prospectMobile !== undefined || patch.email !== undefined)) {
+  if (customerId && (patch.prospectName !== undefined || patch.prospectMobile !== undefined || patch.email !== undefined || patch.altPhone !== undefined)) {
     const customerPatch: Record<string, unknown> = {};
+    if (patch.altPhone !== undefined) customerPatch.altPhone = patch.altPhone;
     if (patch.prospectName !== undefined) customerPatch.fullName = patch.prospectName;
     if (patch.email !== undefined) customerPatch.email = patch.email;
     if (patch.prospectMobile !== undefined) {

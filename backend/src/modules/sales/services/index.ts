@@ -16,6 +16,7 @@ export { addAccessoryPayment, removeAccessoryPayment, createAccessory, createAcc
 export { bookPpfSlot, cancelPpfSlot, finishPpfSlot, listPpfSlots, receivePpfSlot, updatePpfSlot } from './ppfSlots';
 export { deliveries, leads, orders, ppfForms, quotations, stock, variants } from '../entities';
 export * from './actionItems';
+export * from './cancellations';
 export * from './dashboard';
 export * from './deliveries';
 export * from './deliveryDocuments';

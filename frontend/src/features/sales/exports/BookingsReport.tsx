@@ -256,7 +256,7 @@ export function ReportDialog({
   const all = rows;
   rows = needle ? all.filter((r) => !r.__group && cols.some((c) => String(c.value(r)).toLowerCase().includes(needle))) : all;
   const count = rows.filter((x) => !x.__group).length;
-  const subtitle = `${count} ${title.toLowerCase().includes('stock') ? 'cars' : title.toLowerCase().includes('invoice') ? 'invoices received' : title.toLowerCase().includes('deliver') ? 'cars delivered' : 'orders booked'} ${periodLabel}`;
+  const subtitle = `${count} ${title.toLowerCase().includes('stock') ? 'cars' : title.toLowerCase().includes('invoice') ? 'invoices received' : title.toLowerCase().includes('cancel') ? 'orders cancelled' : title.toLowerCase().includes('deliver') ? 'cars delivered' : 'orders booked'} ${periodLabel}`;
   const file = `${title} - ${periodLabel} - ${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })}`.replace(/[\\/:*?"<>|]/g, '');
   const pdf = async (print: boolean) => {
     setBusy(print ? 'print' : 'pdf');
@@ -436,7 +436,8 @@ export const INVOICE_COLUMNS: Col[] = [
 ];
 
 /** "Invoices received report" for the Invoices received page: the cars whose invoice is recorded, in the order the invoices arrived. */
-export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger }: { period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; trigger?: ReportTrigger }) {
+export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger, which = 'all' }: { period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; trigger?: ReportTrigger; /** All the invoices received, only those not yet given to the customer, or only those given. */ which?: 'all' | 'not_given' | 'given' }) {
+  const title = which === 'not_given' ? 'Invoices received, not given to the customer' : which === 'given' ? 'Invoices received and given to the customer' : 'Invoices received report';
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
@@ -445,8 +446,10 @@ export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger
   const open = async () => {
     try {
       const all = (await load({ from: period.from, to: period.to, dealershipId }).unwrap()) as Row[];
-      const got = all.filter((r) => !!text(r.invoiceNo)).sort((a, b) => text(a.invoiceReceivedOn).localeCompare(text(b.invoiceReceivedOn)));
-      if (!got.length) return toast.error(`No invoices received ${periodLabel}`);
+      const got = all
+        .filter((r) => !!text(r.invoiceNo) && (which === 'all' || (which === 'given' ? !!r.invoiceDeliveredAt : !r.invoiceDeliveredAt)))
+        .sort((a, b) => text(a.invoiceReceivedOn).localeCompare(text(b.invoiceReceivedOn)));
+      if (!got.length) return toast.error(which === 'not_given' ? `No received invoices waiting to be given to the customer ${periodLabel}` : which === 'given' ? `No invoices given to the customers ${periodLabel}` : `No invoices received ${periodLabel}`);
       setRows(got.map((r, i) => ({ ...r, sr: i + 1 })));
     } catch (e) {
       toast.error(e);
@@ -458,18 +461,18 @@ export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger
         trigger(() => void open(), isFetching)
       ) : (
         <Button size="sm" variant="secondary" loading={isFetching} onClick={() => void open()} title="The invoices received: to view, print or download">
-          Invoices received report
+          {title}
         </Button>
       )}
       {rows && (
         <ReportDialog
-          title="Invoices received report"
+          title={title}
           periodLabel={periodLabel}
           rows={rows}
           cols={INVOICE_COLUMNS}
           format="a4"
           sheetName="Invoice"
-          summary={`${rows.length} invoices received.`}
+          summary={which === 'not_given' ? `${rows.length} invoices received and not yet given to the customer.` : which === 'given' ? `${rows.length} invoices received and given to the customer.` : `${rows.length} invoices received.`}
           onClose={() => setRows(null)}
         />
       )}

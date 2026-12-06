@@ -1,3 +1,4 @@
+import { PHONE_HINT } from '@/shared/lib';
 import { useEffect, useState } from 'react';
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -223,7 +224,7 @@ export function QuotationDialog({ lead, dealershipId: dealer, open, onClose, onC
               <Field label="Customer name" htmlFor="qt-cname" required error={errors.customerName}>
                 <Input id="qt-cname" value={customer.name} onChange={(e) => setCustomer((c) => ({ ...c, name: e.target.value }))} invalid={!!errors.customerName} />
               </Field>
-              <Field label="Phone" htmlFor="qt-cphone" error={errors.customerMobile} hint="Digits only">
+              <Field label="Phone" htmlFor="qt-cphone" error={errors.customerMobile} hint={PHONE_HINT}>
                 <Input id="qt-cphone" type="tel" inputMode="tel" maxLength={16} placeholder="03001234567" value={customer.mobile} onChange={(e) => setCustomer((c) => ({ ...c, mobile: digitsOnly(e.target.value) }))} invalid={!!errors.customerMobile} />
               </Field>
               <Field label="Email" htmlFor="qt-cemail" error={errors.customerEmail}>
@@ -527,7 +528,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
           <p className="text-sm text-slate-500 sm:col-span-2">Phone: {lead.prospectMobile} (from the lead)</p>
         ) : (
           <>
-            <Field label="Phone" htmlFor="ppf-phone" required error={errors.customerMobile} hint="Digits only">
+            <Field label="Phone" htmlFor="ppf-phone" required error={errors.customerMobile} hint={PHONE_HINT}>
               <Input id="ppf-phone" type="tel" inputMode="tel" maxLength={16} placeholder="03001234567" value={standalone.mobile} onChange={(e) => setStandalone((s) => ({ ...s, mobile: digitsOnly(e.target.value) }))} invalid={!!errors.customerMobile} />
             </Field>
             <Field label="Model" htmlFor="ppf-model" required error={errors.modelId}>

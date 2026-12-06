@@ -23,6 +23,8 @@ export interface WorkflowTransitionDef {
   ownPermission?: string;
   /** Run only by server code (never offered to users or accepted from the API). */
   system?: boolean;
+  /** Not offered as a plain button: a dedicated operation runs it (with its own form), and its guard refuses the plain action. */
+  hidden?: boolean;
   requiresComment?: boolean;
   /** Returns an error message to block the transition (e.g. segregation of duties). */
   guard?: (ctx: EntityCtx, row: Row) => Promise<string | null> | string | null;

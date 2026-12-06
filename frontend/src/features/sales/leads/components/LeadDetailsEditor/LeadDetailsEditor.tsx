@@ -1,3 +1,4 @@
+import { PHONE_HINT } from '@/shared/lib';
 import { useState } from 'react';
 import { digitsOnly } from '@/shared/components/EntityFormView/FormFieldControl';
 import { Button, Field, Input, Section, Textarea } from '@/shared/components/ui';
@@ -21,6 +22,7 @@ export function LeadDetailsEditor({ lead }: { lead: Lead }) {
   const initial = {
     prospectName: lead.prospectName,
     prospectMobile: digitsOnly(lead.prospectMobile),
+    altPhone: digitsOnly(lead.altPhone ?? ''),
     email: lead.email ?? '',
     preferredColor: lead.preferredColor ?? '',
     variant: lead.variant ?? '',
@@ -33,7 +35,7 @@ export function LeadDetailsEditor({ lead }: { lead: Lead }) {
   const allowed = converted && (isOwner || perm.canIn(P.leadsUpdate, lead.dealershipId, lead.branchId) || perm.canIn(P.leadsUpdateConverted, lead.dealershipId, lead.branchId));
   if (!allowed) return null;
 
-  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: k === 'prospectMobile' ? digitsOnly(e.target.value) : e.target.value }));
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: k === 'prospectMobile' || k === 'altPhone' ? digitsOnly(e.target.value) : e.target.value }));
 
   const submit = async () => {
     // Send only what changed.
@@ -79,8 +81,11 @@ export function LeadDetailsEditor({ lead }: { lead: Lead }) {
           <Field label="Customer name" htmlFor="ld-name" required error={errors.prospectName}>
             <Input id="ld-name" value={v.prospectName} onChange={set('prospectName')} invalid={!!errors.prospectName} />
           </Field>
-          <Field label="Phone" htmlFor="ld-phone" required error={errors.prospectMobile} hint="Digits only">
+          <Field label="Phone" htmlFor="ld-phone" required error={errors.prospectMobile} hint={PHONE_HINT}>
             <Input id="ld-phone" type="tel" inputMode="tel" maxLength={16} placeholder="03001234567" value={v.prospectMobile} onChange={(e) => set('prospectMobile')({ target: { value: digitsOnly(e.target.value) } })} invalid={!!errors.prospectMobile} />
+          </Field>
+          <Field label="Other number (optional)" htmlFor="ld-alt" error={errors.altPhone} hint="Office, home or a PTCL line">
+            <Input id="ld-alt" type="tel" inputMode="tel" maxLength={16} placeholder="0511234567" value={v.altPhone} onChange={set('altPhone')} invalid={!!errors.altPhone} />
           </Field>
           <Field label="Email" htmlFor="ld-email" error={errors.email}>
             <Input id="ld-email" type="email" value={v.email} onChange={set('email')} invalid={!!errors.email} />

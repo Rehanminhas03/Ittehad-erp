@@ -33,6 +33,14 @@ export type AcceptanceForm = {
   /** The Gate Pass: the customer's code and the car's warranty / book number (typed; empty: written by hand). */
   customerCode: string;
   warrantyNo: string;
+  /** The SSI form: the customer's city and email, the car's mileage and purchase date, the dealers and the salesperson. */
+  city: string;
+  email: string;
+  mileage: string;
+  purchaseDate: string;
+  dealerName: string;
+  servicingDealer: string;
+  salesperson: string;
 };
 
 /** 24-NOV-2026, Pakistan date. */
@@ -64,6 +72,13 @@ export function blankAcceptanceForm(): AcceptanceForm {
     invoiceAttached: '',
     customerCode: '',
     warrantyNo: '',
+    city: '',
+    email: '',
+    mileage: '',
+    purchaseDate: '',
+    dealerName: '',
+    servicingDealer: '',
+    salesperson: '',
   };
 }
 
@@ -94,6 +109,14 @@ export function acceptanceFormFrom(n: AcceptanceNote): AcceptanceForm {
     invoiceAttached: n.invoiceNo ? 'yes' : '',
     customerCode: '',
     warrantyNo: '',
+    city: n.city ?? '',
+    email: n.ownerEmail ?? '',
+    // Where the car was handed over: the day (as 24-NOV-2026) and the odometer reading.
+    mileage: n.odometerKm != null ? `${n.odometerKm.toLocaleString('en-GB')} km` : '',
+    purchaseDate: n.deliveredOn ? noteDate(new Date(`${n.deliveredOn}T12:00:00+05:00`)) : '',
+    dealerName: n.dealership.name,
+    servicingDealer: '',
+    salesperson: n.salesperson ?? '',
   };
 }
 
@@ -557,6 +580,7 @@ export async function buildAllDocumentsPdf(f: AcceptanceForm, fileLabel: string)
   await buildDeliveryNoteSheetPdf(f, fileLabel, { into, newPage: true });
   await buildUndertakingsPdf(f, fileLabel, { into, newPage: true });
   await buildGatePassPdf(f, fileLabel, { into, newPage: true });
+  await buildSsiPdf(f, fileLabel, { into, newPage: true });
   return { doc: into, fileName: `Delivery documents - ${fileLabel}.pdf`.replace(/[\\/:*?"<>|]/g, '') };
 }
 
@@ -665,4 +689,130 @@ export async function buildGatePassPdf(f: AcceptanceForm, fileLabel: string, opt
   });
 
   return { doc, fileName: `Gate Pass - ${fileLabel}.pdf`.replace(/[\\/:*?"<>|]/g, '') };
+}
+
+/**
+ * The SSI (Sales Satisfaction Index) form, as Jetour issues it: the customer's and the car's details filled in from the order
+ * (the customer's email and city from the customer, else from the lead), and the ratings left blank for the customer to tick.
+ * Landscape A4; the layout follows the printed form.
+ */
+export async function buildSsiPdf(f: AcceptanceForm, fileLabel: string, opts?: BuildOpts): Promise<BuiltPdf> {
+  const { jsPDF } = await import('jspdf');
+  const doc = opts?.into ?? new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
+  if (opts?.into && opts.newPage) doc.addPage('a4', 'landscape');
+  // The form was laid out on a 1300 x 919 sheet: every position below is in those units.
+  const k = 297 / 1300;
+  const font = (size: number, style: 'normal' | 'bold' = 'normal') => {
+    doc.setFont('helvetica', style);
+    doc.setFontSize(size);
+  };
+  doc.setTextColor(0, 0, 0);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.25);
+  const text = (t: string, x: number, y: number, style: 'normal' | 'bold' = 'normal', size = 8.6) => {
+    font(size, style);
+    doc.text(t, x * k, y * k);
+  };
+  /** A label, then its line (the value is written on it). */
+  const field = (label: string, lx: number, x1: number, x2: number, y: number, value = '') => {
+    text(label, lx, y);
+    doc.setLineWidth(0.3);
+    doc.line(x1 * k, (y + 2.5) * k, x2 * k, (y + 2.5) * k);
+    const v = value.trim();
+    if (!v) return;
+    let size = 9;
+    font(size);
+    while (size > 5.5 && doc.getTextWidth(v) > (x2 - x1 - 6) * k) font((size -= 0.4));
+    doc.text(v, (x1 + 4) * k, (y - 1) * k);
+  };
+  const cell = (value: string, x1: number, x2: number, yMid: number) => {
+    const v = value.trim();
+    if (!v) return;
+    let size = 8.6;
+    font(size);
+    while (size > 5.5 && doc.getTextWidth(v) > (x2 - x1 - 8) * k) font((size -= 0.4));
+    doc.text(v, (x1 + 6) * k, yMid * k + 1.1);
+  };
+
+  text('SSI (Sales Satisfaction Index)', 650 - 135, 61, 'bold', 14);
+  // ---- Customer ----
+  field('Customer Name', 43, 164, 745, 104, f.owner);
+  field('City', 781, 815, 994, 104, f.city);
+  field('Date', 1018, 1053, 1264, 104, f.date);
+  field('Customer Address', 43, 164, 1264, 130, f.address);
+  field('Phone (Home)', 43, 150, 297, 161);
+  field('Office', 318, 361, 506, 161);
+  field('Cell', 527, 556, 700, 161, f.contact);
+  field('Email', 722, 763, 1264, 161, f.email);
+  text('Make Code:  ' + (f.make ? f.make.charAt(0) + f.make.slice(1).toLowerCase() : 'Jetour'), 43, 191);
+
+  // ---- The car ----
+  const cols = [43, 275, 432, 697, 883, 1264];
+  const rows = [207, 234, 261, 288];
+  doc.setLineWidth(0.3);
+  doc.rect(cols[0]! * k, rows[0]! * k, (cols[5]! - cols[0]!) * k, (rows[3]! - rows[0]!) * k);
+  rows.slice(1, 3).forEach((ry) => doc.line(cols[0]! * k, ry * k, cols[5]! * k, ry * k));
+  cols.slice(1, 5).forEach((cx) => doc.line(cx * k, rows[0]! * k, cx * k, rows[3]! * k));
+  ['Model', 'Year', 'Variant', 'Mileage', 'Car purchase date'].forEach((h, i) => text(h, cols[i]! + 6, 225));
+  const model = ['Jetour', f.model].filter(Boolean).join(' ');
+  [model, f.year, f.variant, f.mileage, f.purchaseDate].forEach((v, i) => cell(v, cols[i]!, cols[i + 1]!, 247.5));
+
+  // ---- Dealers, the car, the salesperson ----
+  field('Selling Dealer Name', 43, 190, 637, 317, f.dealerName);
+  field('Servicing Dealer Name', 660, 810, 1264, 317, f.servicingDealer);
+  field('Engine / Chassis Number :', 43, 215, 637, 348, [f.engine, f.chassis].filter(Boolean).join(' / '));
+  field('Sales Person Name:', 43, 178, 637, 379, f.salesperson);
+
+  // ---- The questions: 1 to 10 for the customer to circle ----
+  const L = 43;
+  const R = 1264;
+  const nx = [727, 780, 834, 888, 941, 995, 1049, 1103, 1157, 1211, 1264];
+  let y = 408;
+  const bar = (title: string) => {
+    doc.setFillColor(217, 217, 217);
+    doc.rect(L * k, y * k, (R - L) * k, 17 * k, 'FD');
+    text(title, L + 5, y + 12.3, 'bold', 7.8);
+    y += 17;
+  };
+  const q = (question: string, h = 30, opts2?: { choices?: string[] }) => {
+    doc.rect(L * k, y * k, (R - L) * k, h * k);
+    doc.line(nx[0]! * k, y * k, nx[0]! * k, (y + h) * k);
+    font(7.4);
+    const lines = doc.splitTextToSize(question, (nx[0]! - L - 14) * k) as string[];
+    const top = y + h / 2 - ((lines.length - 1) * 11) / 2 + 3;
+    lines.forEach((l, i) => doc.text(l, (L + 5) * k, (top + i * 11) * k));
+    if (opts2?.choices) {
+      const xs = [727, 807, 884, 1050];
+      doc.line(807 * k, y * k, 807 * k, (y + h) * k);
+      doc.line(884 * k, y * k, 884 * k, (y + h) * k);
+      doc.line(1050 * k, y * k, 1050 * k, (y + h) * k);
+      opts2.choices.forEach((c, i) => {
+        font(8.6);
+        doc.text(c, ((xs[i]! + xs[i + 1]!) / 2) * k, (y + h / 2 + 3.2) * k, { align: 'center' });
+      });
+    } else {
+      for (let i = 0; i < 10; i++) {
+        if (i) doc.line(nx[i]! * k, y * k, nx[i]! * k, (y + h) * k);
+        font(8.6);
+        doc.text(String(i + 1), ((nx[i]! + nx[i + 1]!) / 2) * k, (y + h / 2 + 3.2) * k, { align: 'center' });
+      }
+    }
+    y += h;
+  };
+  bar('Purchase Experience');
+  q('How would you rate the greeting at the entrance and directed to a sales person?');
+  q("How would you rate sale person's ability to demonstration and knowledge of the product?");
+  bar('Dealer Facilities');
+  q('Cleanliness of showroom (How would you rate the cleanliness of showroom?)');
+  q('Were you offered test drive at the time of booking?', 30, { choices: ['Yes', 'No', 'Cannot recall'] });
+  bar('Paperwork Experience');
+  q('How would you rate explanation of required documents by the Salesperson\n(before booking)? (NTN, CNIC & Demand Draft)?', 34);
+  bar('Delivery Experience');
+  q('How would you rate the Condition/Cleanliness of both interior and exterior of\nyour vehicle (clean, free from scratches, dents etc.)', 34);
+  q('How would you rate the meeting experience of 3S and CR Manager at the time of new vehicle delivery.');
+  bar('Your perception about the Jetour Brand: NPS');
+  q('How likely is it that you would recommend our outlet/ dealer to your family, friends or colleagues?');
+  q('Likelihood of visiting the dealership again?');
+
+  return { doc, fileName: ('SSI - ' + fileLabel + '.pdf').replace(/[\\/:*?"<>|]/g, '') };
 }

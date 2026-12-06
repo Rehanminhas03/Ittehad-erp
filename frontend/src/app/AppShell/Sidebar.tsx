@@ -87,7 +87,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
   // The administrator's Sales menu: the leads, orders, deliveries and delivered cars first, then the rest; no separate salesperson leads.
   const admin = perm.can('core.roles.manage');
-  const ADMIN_SALES_FIRST = ['Leads', 'Sales orders', 'Deliveries', 'Cars delivered', 'Open stock'];
+  const ADMIN_SALES_FIRST = ['Leads', 'Sales orders', 'Cancelled orders', 'Deliveries', 'Cars delivered', 'Open stock'];
   const shaped = admin
     ? sections.map((s) =>
         s.title !== 'Sales'

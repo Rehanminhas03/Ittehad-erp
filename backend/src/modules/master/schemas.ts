@@ -1,5 +1,5 @@
 import { Id, Timestamp, z } from '../../lib/zod';
-import { normalizeCnic, normalizeIdentifier, normalizeMobile } from './normalize';
+import { isValidPhone, normalizeCnic, normalizeIdentifier, normalizeMobile } from './normalize';
 import { VEHICLE_STATUSES } from './models';
 
 const optionalText = (max = 200) => z.string().trim().max(max).nullish();
@@ -38,7 +38,7 @@ const mobile = z
   .trim()
   .min(1, 'Mobile number is required')
   .max(30)
-  .refine((v) => normalizeMobile(v) !== null, 'Enter a valid mobile number, e.g. 03001234567')
+  .refine((v) => isValidPhone(v) && normalizeMobile(v) !== null, 'Enter an 11-digit mobile number (03001234567) or a landline with its area code (0511234567)')
   // Stored as digits only (no dashes or spaces; a leading + kept), so numbers match when searched.
   .transform((v) => (v.startsWith('+') ? '+' : '') + v.replace(/\D/g, ''));
 const cnic = z
