@@ -284,6 +284,7 @@ export default function CommissionPage() {
         <Dialog
           open
           onClose={() => setAsking(null)}
+          size={asking.kind === 'month' ? 'lg' : undefined}
           title={asking.kind === 'one' ? 'Commission received' : `Commission of ${monthName(asking.group.month)} received`}
           footer={
             <>
@@ -296,13 +297,48 @@ export default function CommissionPage() {
             </>
           }
         >
-          <p className="mb-3 text-sm text-slate-700">
-            {asked
-              ? `${asked.model} · ${asked.customerName ?? ''} (${asked.pboNo ?? asked.orderNo}): ${formatMoney(asked.amount)}`
-              : asking.kind === 'month'
-                ? `${asking.group.entries.filter((e) => e.status === 'pending').length} cars: ${formatMoney(String(asking.group.pending))}`
-                : ''}
-          </p>
+          {asking.kind === 'month' ? (
+            <div className="mb-4">
+              <p className="mb-2 text-sm text-slate-700">
+                The invoices received in <b>{monthName(asking.group.month)}</b>, and their commission. Marking the month received marks all of these.
+              </p>
+              <div style={{ maxHeight: 320, overflowY: 'auto' }} className="rounded-lg ring-1 ring-slate-200">
+                <table className="min-w-full text-[13px]">
+                  <thead className="sticky top-0 bg-slate-50">
+                    <tr className="text-left text-xs text-slate-500">
+                      {['PBO / Order', 'Customer', 'Car', 'Invoice', 'Invoice received', 'Commission'].map((h) => (
+                        <th key={h} className="px-2 py-1.5 font-medium whitespace-nowrap">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {asking.group.entries
+                      .filter((e) => e.status === 'pending')
+                      .map((e) => (
+                        <tr key={e.id}>
+                          <td className="px-2 py-1">
+                            <span className="font-medium text-slate-900">{e.pboNo ?? e.orderNo}</span>
+                            <span className="block font-mono text-xs text-slate-500">{e.orderNo}</span>
+                          </td>
+                          <td className="px-2 py-1">{e.customerName ?? '—'}</td>
+                          <td className="px-2 py-1">{[e.model, e.variant].filter(Boolean).join(' ')}</td>
+                          <td className="px-2 py-1 font-mono text-xs">{e.invoiceNo ?? '—'}</td>
+                          <td className="px-2 py-1 whitespace-nowrap">{formatDate(e.earnedOn)}</td>
+                          <td className="px-2 py-1 font-medium whitespace-nowrap tabular-nums">{formatMoney(e.amount)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-slate-900">
+                {asking.group.entries.filter((e) => e.status === 'pending').length} invoices · {formatMoney(String(asking.group.pending))}
+              </p>
+            </div>
+          ) : (
+            <p className="mb-3 text-sm text-slate-700">{asked ? `${asked.model} · ${asked.customerName ?? ''} (${asked.pboNo ?? asked.orderNo}): ${formatMoney(asked.amount)}` : ''}</p>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Received on" htmlFor="cm-date" required>
               <Input id="cm-date" type="date" max={karachiToday()} value={form.receivedOn} onChange={(e) => setForm((s) => ({ ...s, receivedOn: e.target.value }))} />

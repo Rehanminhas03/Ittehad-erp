@@ -303,7 +303,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
     // CNIC or NTN (or both): at least one is required.
     const cnicDigits = f.customerCnic.replace(/\D/g, '');
     const ntnDigits = f.customerNtn.replace(/\D/g, '');
-    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : !cnicDigits && !ntnDigits ? 'Enter the CNIC or NTN (at least one is required)' : cnicDigits && cnicDigits.length !== 13 ? 'CNIC must be 13 digits' : ntnDigits && !/^\d{7,8}$/.test(ntnDigits) ? 'NTN must be 7 or 8 digits' : !/^\S+@\S+\.\S+$/.test(f.customerEmail.trim()) ? 'Enter a valid email address' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
+    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : !cnicDigits && !ntnDigits ? 'Enter the CNIC or NTN (at least one is required)' : cnicDigits && cnicDigits.length !== 13 ? 'CNIC must be 13 digits' : ntnDigits && !/^\d{7,8}$/.test(ntnDigits) ? 'NTN must be 7 or 8 digits' : !f.customerEmail.trim() ? 'Enter the email, or NA if the customer has none' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
     setError(missing);
     if (missing) return;
     const body = {
@@ -370,8 +370,8 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
         <Field label="NTN" htmlFor="av-ntn" >
           <Input id="av-ntn" inputMode="numeric" maxLength={8} value={f.customerNtn} onChange={(e) => setF((s) => ({ ...s, customerNtn: e.target.value.replace(/\D/g, '').slice(0, 8) }))} placeholder="1234567" />
         </Field>
-        <Field label="Email" htmlFor="av-email" required>
-          <Input id="av-email" type="email" value={f.customerEmail} onChange={set('customerEmail')} placeholder="customer@example.com" />
+        <Field label="Email" htmlFor="av-email" required hint="Type NA if the customer has no email">
+          <Input id="av-email" value={f.customerEmail} onChange={set('customerEmail')} placeholder="customer@example.com or NA" />
         </Field>
         <Field label="PBO no." htmlFor="av-pbo">
           <Input id="av-pbo" value={f.pboNo} onChange={set('pboNo')} />

@@ -31,6 +31,7 @@ import { TemperatureBadge } from './components/TemperatureBadge';
 import { LeadStatusSummary } from './components/LeadStatusSummary';
 import { VariantPicker } from './components/VariantPicker';
 import { LeadDocuments, LeadDocumentsButton } from '../documents';
+import { WhatsAppButton } from './components/LeadWhatsApp/LeadWhatsApp';
 import { formatExpectedDelivery } from '../orders/components/ExpectedDelivery';
 import { useLeadOwnerOptions } from '../team/useLeadOwnerOptions';
 import { useSalespersonOptions } from '../team/useSalespersonOptions';
@@ -219,18 +220,24 @@ export const leadView: EntityViewConfig<Lead> = {
       { key: 'updatedAt', header: 'Last activity', sortKey: 'updatedAt', render: lastActivity },
       // Last column: the lead's Vehicle Quotation / PPF form (issue, view, download, print).
       { key: 'documents', header: 'Documents', className: 'w-px text-right', render: (l) => <LeadDocumentsButton lead={l} /> },
+      // At the end of every row: a WhatsApp chat with the customer's number, the message already written.
+      { key: 'whatsapp', header: '', className: 'w-px text-right', render: (l) => <WhatsAppButton lead={l} /> },
     ],
   },
   detail: {
     title: (l) => l.prospectName,
     subtitle: (l) => `${l.prospectMobile} · ${labelOf(LEAD_SOURCES, l.source)}`,
     // Assistant Manager / Manager: a mistake made while converting is corrected here (until the order is raised).
-    actions: (l, perm) =>
-      l.status === 'converted' && perm.canIn(P.leadsCorrectConversion, l.dealershipId, l.branchId) ? (
-        <Link to="?editConversion=1">
-          <Button>Edit conversion details</Button>
-        </Link>
-      ) : null,
+    actions: (l, perm) => (
+      <span className="flex flex-wrap items-center gap-2">
+        <WhatsAppButton lead={l} label />
+        {l.status === 'converted' && perm.canIn(P.leadsCorrectConversion, l.dealershipId, l.branchId) && (
+          <Link to="?editConversion=1">
+            <Button>Edit conversion details</Button>
+          </Link>
+        )}
+      </span>
+    ),
     fields: [
       { label: 'Lead no.', value: (l) => (l.leadNo ? <span className="font-mono">{l.leadNo}</span> : null) },
       { label: 'Status', value: (l) => <StatusBadge status={l.status} /> },

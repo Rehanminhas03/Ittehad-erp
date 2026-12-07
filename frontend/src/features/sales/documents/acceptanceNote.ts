@@ -745,6 +745,7 @@ export async function buildSsiPdf(f: AcceptanceForm, fileLabel: string, opts?: B
   field('Cell', 527, 556, 700, 161, f.contact);
   field('Email', 722, 763, 1264, 161, f.email);
   text('Make Code:  ' + (f.make ? f.make.charAt(0) + f.make.slice(1).toLowerCase() : 'Jetour'), 43, 191);
+  field('PBO No.', 722, 785, 1264, 191, f.orderNo);
 
   // ---- The car ----
   const cols = [43, 275, 432, 697, 883, 1264];

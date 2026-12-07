@@ -44,7 +44,8 @@ const ntnField = z
 const voucherFields = {
   customerName: text('Customer name', 160),
   customerMobile: text('Contact number', 30).refine(isValidPhone, 'Enter an 11-digit mobile number (03001234567) or a landline with its area code (0511234567)'),
-  customerEmail: z.string().trim().max(160).pipe(z.email('Enter a valid email address')),
+  // Required, but written as the customer gives it: an address, or NA when they have none (no pattern is checked).
+  customerEmail: text('Email (or NA)', 160),
   customerCnic: cnicField,
   customerNtn: ntnField,
   chassisNo: optional(40),

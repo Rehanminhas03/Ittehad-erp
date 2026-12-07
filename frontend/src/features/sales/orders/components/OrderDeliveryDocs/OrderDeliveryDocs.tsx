@@ -114,6 +114,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
     text: 'The customer satisfaction form: the customer, the car and the salesperson are filled in; the customer ticks the ratings.',
     fields: [
       ['date', 'Date', "Today's date"],
+      ['orderNo', 'PBO No', 'From the order (the lead); type it if empty'],
       ['owner', 'Customer Name'],
       ['city', 'City', "From the customer or the lead; type it if empty"],
       ['address', 'Customer Address', "From the customer; type it if empty"],
@@ -130,7 +131,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['chassis', 'Chassis No'],
       ['salesperson', 'Sales Person Name', 'The salesperson of the order'],
     ],
-    editable: ['date', 'city', 'address', 'contact', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson'],
+    editable: ['date', 'orderNo', 'city', 'address', 'contact', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson'],
     build: buildSsiPdf,
   },
   all: {

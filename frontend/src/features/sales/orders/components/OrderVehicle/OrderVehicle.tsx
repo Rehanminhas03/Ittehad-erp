@@ -3,7 +3,7 @@ import { Badge, Button, Field, Input, Section, StatusBadge } from '@/shared/comp
 import { usePermission, useToast } from '@/shared/hooks';
 import { apiFieldErrors } from '@/shared/lib';
 import { P } from '../../../permissions';
-import { type SalesOrder, useSetOrderVehicleMutation } from '../../../salesApi';
+import { type SalesOrder, useSetOrderVehicleMutation, useUpdateSalesOrderMutation } from '../../../salesApi';
 
 /**
  * The vehicle for an order. The Admin allocates it by entering the chassis / engine number when
@@ -15,11 +15,26 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
   const toast = useToast();
   const [save, { isLoading }] = useSetOrderVehicleMutation();
   const [editing, setEditing] = useState(false);
+  // The colour: changed when the customer asks for another one and the head office has changed it.
+  const [saveColour, { isLoading: savingColour }] = useUpdateSalesOrderMutation();
+  const [colouring, setColouring] = useState(false);
+  const [colour, setColour] = useState(order.color ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [v, setV] = useState({ vin: order.vehicleVin ?? '', engineNo: order.vehicleEngineNo ?? '' });
 
   const live = !['delivered', 'cancelled'].includes(order.status);
   const canEdit = live && (perm.canIn(P.ordersUpdate, order.dealershipId, order.branchId) || perm.canIn(P.ordersAllocate, order.dealershipId, order.branchId));
+
+  const canColour = live && perm.canIn(P.ordersUpdate, order.dealershipId, order.branchId);
+  const submitColour = async () => {
+    try {
+      await saveColour({ id: order.id, salesOrderUpdate: { color: colour.trim() || null } }).unwrap();
+      toast.success("Colour changed: the delivery documents use it, and the change is in the order's history");
+      setColouring(false);
+    } catch (e) {
+      toast.error(e);
+    }
+  };
 
   const submit = async () => {
     // Both numbers are required for the car on an order.
@@ -47,13 +62,40 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
     <Section compact
       title="Vehicle"
       actions={
-        canEdit && !editing && (
-          <Button size="sm" variant={order.vehicleId ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
-            {order.vehicleId ? 'Edit identifiers' : 'Enter chassis / engine no.'}
-          </Button>
+        !editing && (
+          <span className="flex gap-2">
+            {canColour && !colouring && (
+              <Button size="sm" variant="secondary" onClick={() => { setColour(order.color ?? ''); setColouring(true); }}>
+                Change colour
+              </Button>
+            )}
+            {canEdit && (
+              <Button size="sm" variant={order.vehicleId ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
+                {order.vehicleId ? 'Edit identifiers' : 'Enter chassis / engine no.'}
+              </Button>
+            )}
+          </span>
         )
       }
     >
+      <p className="mb-3 text-sm text-slate-700">
+        <span className="text-slate-500">Colour:</span> <b>{order.color || '—'}</b>
+      </p>
+      {colouring && (
+        <div className="mb-4 grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-3">
+          <Field label="New colour" htmlFor="ov-colour" required hint="When the head office has changed the colour the customer asked for">
+            <Input id="ov-colour" value={colour} onChange={(e) => setColour(e.target.value)} />
+          </Field>
+          <div className="flex gap-2 sm:col-span-2">
+            <Button loading={savingColour} disabled={!colour.trim() || colour.trim() === (order.color ?? '')} onClick={() => void submitColour()}>
+              Save colour
+            </Button>
+            <Button variant="secondary" onClick={() => setColouring(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
       {editing ? (
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           <Field label="Chassis number (VIN)" htmlFor="ov-vin" required error={errors.vin}>

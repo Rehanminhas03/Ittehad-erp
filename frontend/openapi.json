@@ -9850,6 +9850,7 @@
           },
           "customerEmail": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 160
           },
           "customerCnic": {
@@ -9959,6 +9960,7 @@
           },
           "customerEmail": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 160
           },
           "customerCnic": {
