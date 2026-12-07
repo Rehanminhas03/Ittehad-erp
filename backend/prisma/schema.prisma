@@ -2381,6 +2381,40 @@ model Accessory {
   @@schema("sales")
 }
 
+/// The commission earned on a car of a model (placeholder amounts until the real ones are set).
+model CommissionRate {
+  modelId     BigInt   @id @map("model_id")
+  amount      Decimal  @db.Decimal(14, 2)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById BigInt?  @map("updated_by_id")
+
+  @@map("commission_rate")
+  @@schema("sales")
+}
+
+/// The commission on one car: earned when its vehicle invoice is received, received from the maker about a month later.
+model Commission {
+  id             BigInt    @id @default(autoincrement())
+  dealershipId   BigInt    @map("dealership_id")
+  salesOrderId   BigInt    @unique @map("sales_order_id")
+  modelId        BigInt    @map("model_id")
+  amount         Decimal   @db.Decimal(14, 2)
+  earnedOn       DateTime  @map("earned_on") @db.Date
+  dueOn          DateTime  @map("due_on") @db.Date
+  /// pending | received
+  status         String    @default("pending")
+  receivedOn     DateTime? @map("received_on") @db.Date
+  receivedAmount Decimal?  @map("received_amount") @db.Decimal(14, 2)
+  reference      String?
+  receivedById   BigInt?   @map("received_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([dealershipId, earnedOn], map: "commission_dealership_id_earned_on_index")
+  @@map("commission")
+  @@schema("sales")
+}
+
 /// A cancelled order: who cancelled it and why, and the refund (the head office's cheque, received by the dealership and given to the customer).
 model OrderCancellation {
   id                 BigInt    @id @default(autoincrement())

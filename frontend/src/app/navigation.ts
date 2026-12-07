@@ -82,6 +82,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'All reports', to: '/sales/reports', any: ['sales.orders.view_all', 'sales.stock.view', 'sales.deliveries.view_all', 'sales.reports.view', 'sales.leads.view_all'] },
       { label: 'Leads report', to: '/sales/leads-report', any: ['sales.leads.view_social', 'sales.leads.view_team', 'sales.leads.view_all'] },
       { label: 'Delivery report', to: '/sales/delivery-report', any: ['sales.deliveries.view_all'] },
+      { label: 'Commission', to: '/sales/commission', any: ['sales.commission.view'] },
       { label: 'Track record', to: '/sales/track-record', any: ['sales.ppf.view_all', 'sales.ppf.view_own', 'sales.reports.view'] },
       { label: 'Team report', to: '/sales/team', any: ['sales.reports.view'] },
     ],

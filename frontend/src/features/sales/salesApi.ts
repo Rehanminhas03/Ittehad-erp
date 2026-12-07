@@ -51,6 +51,12 @@ export const salesApi = enhancedApi
       addOrderPayment: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       clearOrderBalance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       // Cancelling frees the car and returns the lead; the refund cheque steps change the cancellation.
+      listCommission: { providesTags: ['SalesOrder'] },
+      receiveCommission: { invalidatesTags: ['SalesOrder'] },
+      undoCommissionReceived: { invalidatesTags: ['SalesOrder'] },
+      receiveCommissionMonth: { invalidatesTags: ['SalesOrder'] },
+      setCommissionRate: { invalidatesTags: ['SalesOrder'] },
+      // Recording the invoice earns the car's commission; taking it back drops it.
       cancelOrder: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline', 'Lead', 'Delivery', 'StockVehicle'] },
       getOrderCancellation: { providesTags: ['SalesOrder'] },
       listCancellations: { providesTags: ['SalesOrder'] },

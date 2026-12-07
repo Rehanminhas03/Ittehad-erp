@@ -1,6 +1,6 @@
 // Tables: defined in prisma/schema.prisma (Prisma ORM); these are their generated identifiers for
 // hand-written SQL (see src/db/tables.generated.ts). Prisma Client: tx.<table>.findMany(...).
-export { lead, leadFollowUp, salesOrder, delivery, quotation, ppfForm, documentTemplate, vehicleVariant, orderCancellation } from '../../db/tables.generated';
+export { lead, leadFollowUp, salesOrder, delivery, quotation, ppfForm, documentTemplate, vehicleVariant, orderCancellation, commission, commissionRate } from '../../db/tables.generated';
 
 import { addDays } from '../../lib/dates';
 

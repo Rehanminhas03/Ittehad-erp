@@ -629,6 +629,23 @@ export const resultExtension = {
     installation: { needs: { installation: true }, compute: (r: { installation: { toFixed(dp: number): string } }) => fromDecimal(r.installation, 2) },
     updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
   },
+  commissionRate: {
+    modelId: { needs: { modelId: true }, compute: (r: { modelId: bigint }) => fromBigInt(r.modelId) },
+    amount: { needs: { amount: true }, compute: (r: { amount: { toFixed(dp: number): string } }) => fromDecimal(r.amount, 2) },
+    updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
+  },
+  commission: {
+    id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
+    dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },
+    salesOrderId: { needs: { salesOrderId: true }, compute: (r: { salesOrderId: bigint }) => fromBigInt(r.salesOrderId) },
+    modelId: { needs: { modelId: true }, compute: (r: { modelId: bigint }) => fromBigInt(r.modelId) },
+    amount: { needs: { amount: true }, compute: (r: { amount: { toFixed(dp: number): string } }) => fromDecimal(r.amount, 2) },
+    earnedOn: { needs: { earnedOn: true }, compute: (r: { earnedOn: Date }) => fromDate(r.earnedOn) },
+    dueOn: { needs: { dueOn: true }, compute: (r: { dueOn: Date }) => fromDate(r.dueOn) },
+    receivedOn: { needs: { receivedOn: true }, compute: (r: { receivedOn: Date | null }) => fromDate(r.receivedOn) },
+    receivedAmount: { needs: { receivedAmount: true }, compute: (r: { receivedAmount: { toFixed(dp: number): string } | null }) => fromDecimal(r.receivedAmount, 2) },
+    receivedById: { needs: { receivedById: true }, compute: (r: { receivedById: bigint | null }) => fromBigInt(r.receivedById) },
+  },
   orderCancellation: {
     id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
     dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },

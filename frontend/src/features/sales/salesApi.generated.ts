@@ -17,6 +17,7 @@ export const addTagTypes = [
   "Accessory",
   "AccessoryVoucher",
   "LeaveApplication",
+  "Commission",
   "Cancellation",
 ] as const;
 const injectedRtkApi = api
@@ -1106,6 +1107,63 @@ const injectedRtkApi = api
           url: `/api/sales/leave/${queryArg.id}/document`,
         }),
         providesTags: ["LeaveApplication"],
+      }),
+      listCommission: build.query<
+        ListCommissionApiResponse,
+        ListCommissionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/commission`,
+          params: {
+            from: queryArg["from"],
+            to: queryArg.to,
+            dealershipId: queryArg.dealershipId,
+          },
+        }),
+        providesTags: ["Commission"],
+      }),
+      receiveCommissionMonth: build.mutation<
+        ReceiveCommissionMonthApiResponse,
+        ReceiveCommissionMonthApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/commission/receive-month`,
+          method: "POST",
+          body: queryArg.commissionReceiveMonthRequest,
+        }),
+        invalidatesTags: ["Commission"],
+      }),
+      setCommissionRate: build.mutation<
+        SetCommissionRateApiResponse,
+        SetCommissionRateApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/commission/rates`,
+          method: "PUT",
+          body: queryArg.commissionRateRequest,
+        }),
+        invalidatesTags: ["Commission"],
+      }),
+      receiveCommission: build.mutation<
+        ReceiveCommissionApiResponse,
+        ReceiveCommissionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/commission/${queryArg.id}/receive`,
+          method: "POST",
+          body: queryArg.commissionReceiveRequest,
+        }),
+        invalidatesTags: ["Commission"],
+      }),
+      undoCommissionReceived: build.mutation<
+        UndoCommissionReceivedApiResponse,
+        UndoCommissionReceivedApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/commission/${queryArg.id}/undo`,
+          method: "POST",
+        }),
+        invalidatesTags: ["Commission"],
       }),
       listCancellations: build.query<
         ListCancellationsApiResponse,
@@ -3802,6 +3860,36 @@ export type GetLeaveDocumentApiResponse =
 export type GetLeaveDocumentApiArg = {
   id: number;
 };
+export type ListCommissionApiResponse =
+  /** status 200 Success */ CommissionList;
+export type ListCommissionApiArg = {
+  from?: string;
+  to?: string;
+  dealershipId?: number;
+};
+export type ReceiveCommissionMonthApiResponse =
+  /** status 200 Success */ CommissionReceiveMonthResult;
+export type ReceiveCommissionMonthApiArg = {
+  commissionReceiveMonthRequest: CommissionReceiveMonthRequest;
+};
+export type SetCommissionRateApiResponse =
+  /** status 200 Success */ CommissionList;
+export type SetCommissionRateApiArg = {
+  commissionRateRequest: CommissionRateRequest;
+};
+export type ReceiveCommissionApiResponse = /** status 200 Success */ {
+  id: number;
+};
+export type ReceiveCommissionApiArg = {
+  id: number;
+  commissionReceiveRequest: CommissionReceiveRequest;
+};
+export type UndoCommissionReceivedApiResponse = /** status 200 Success */ {
+  id: number;
+};
+export type UndoCommissionReceivedApiArg = {
+  id: number;
+};
 export type ListCancellationsApiResponse =
   /** status 200 Success */ CancellationList;
 export type ListCancellationsApiArg = {
@@ -5427,6 +5515,55 @@ export type LeaveDecision = {
 export type LeaveDocument = LeaveApplication & {
   template: DocumentTemplate;
 };
+export type CommissionEntry = {
+  id: number;
+  orderId: number;
+  orderNo: string | null;
+  pboNo: string | null;
+  customerName: string | null;
+  model: string | null;
+  variant: string | null;
+  color: string | null;
+  invoiceNo: string | null;
+  dealershipId: number;
+  dealershipName: string | null;
+  amount: string;
+  earnedOn: string;
+  dueOn: string;
+  status: "pending" | "received";
+  receivedOn: string | null;
+  receivedAmount: string | null;
+  reference: string | null;
+};
+export type CommissionList = {
+  today: string;
+  canManage: boolean;
+  rates: {
+    modelId: number;
+    model: string;
+    amount: string;
+  }[];
+  entries: CommissionEntry[];
+};
+export type CommissionReceiveMonthResult = {
+  cars: number;
+  total: string;
+};
+export type CommissionReceiveMonthRequest = {
+  month: string;
+  receivedOn: string;
+  reference?: string | null;
+  dealershipId?: number | null;
+};
+export type CommissionRateRequest = {
+  modelId: number;
+  amount: string;
+};
+export type CommissionReceiveRequest = {
+  receivedOn: string;
+  amount?: string;
+  reference?: string | null;
+};
 export type CancellationList = {
   items: Cancellation[];
   total: number;
@@ -6162,6 +6299,12 @@ export const {
   useDecideLeaveApplicationMutation,
   useGetLeaveDocumentQuery,
   useLazyGetLeaveDocumentQuery,
+  useListCommissionQuery,
+  useLazyListCommissionQuery,
+  useReceiveCommissionMonthMutation,
+  useSetCommissionRateMutation,
+  useReceiveCommissionMutation,
+  useUndoCommissionReceivedMutation,
   useListCancellationsQuery,
   useLazyListCancellationsQuery,
   useListLeadsQuery,

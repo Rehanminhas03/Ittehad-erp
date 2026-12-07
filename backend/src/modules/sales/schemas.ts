@@ -1887,3 +1887,46 @@ export const CancellationListQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(2000).default(25),
 });
 export const CancellationListSchema = z.object({ items: z.array(CancellationSchema), total: z.number(), page: z.number(), pageSize: z.number() }).openapi('CancellationList');
+
+// ---- Commission ----------------------------------------------------------------------------
+export const CommissionListQuery = z.object({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  dealershipId: z.coerce.number().int().positive().optional(),
+});
+const CommissionEntry = z
+  .object({
+    id: Id,
+    orderId: Id,
+    orderNo: z.string().nullable(),
+    pboNo: z.string().nullable(),
+    customerName: z.string().nullable(),
+    model: z.string().nullable(),
+    variant: z.string().nullable(),
+    color: z.string().nullable(),
+    invoiceNo: z.string().nullable(),
+    dealershipId: Id,
+    dealershipName: z.string().nullable(),
+    amount: z.string(),
+    earnedOn: z.string(),
+    dueOn: z.string(),
+    status: z.enum(['pending', 'received']),
+    receivedOn: z.string().nullable(),
+    receivedAmount: z.string().nullable(),
+    reference: z.string().nullable(),
+  })
+  .openapi('CommissionEntry');
+export const CommissionListSchema = z
+  .object({
+    today: z.string(),
+    canManage: z.boolean(),
+    rates: z.array(z.object({ modelId: Id, model: z.string(), amount: z.string() })),
+    entries: z.array(CommissionEntry),
+  })
+  .openapi('CommissionList');
+export const CommissionReceiveBody = z.object({ receivedOn: isoDate, amount: Money.optional(), reference: optionalText(80) }).openapi('CommissionReceiveRequest');
+export const CommissionReceiveMonthBody = z
+  .object({ month: z.string().regex(/^\d{4}-\d{2}$/, 'A month as YYYY-MM'), receivedOn: isoDate, reference: optionalText(80), dealershipId: Id.nullish() })
+  .openapi('CommissionReceiveMonthRequest');
+export const CommissionRateBody = z.object({ modelId: Id, amount: Money.refine((v) => Number(v) >= 0, 'The amount cannot be negative') }).openapi('CommissionRateRequest');
+export const CommissionReceiveMonthResult = z.object({ cars: z.number(), total: z.string() }).openapi('CommissionReceiveMonthResult');

@@ -17,6 +17,7 @@ type Dash = GetDashboardApiResponse;
 /** The reports at the end of the page (each shown when the person may open it). */
 const REPORTS: { title: string; text: string; to: string; any: string[] }[] = [
   { title: 'All reports', text: 'Bookings, delivered cars, invoices and stock sheets, with Excel and PDF.', to: '/sales/reports', any: ['sales.orders.view_all', 'sales.stock.view'] },
+  { title: 'Commission', text: 'What is earned on each car when its invoice is received, month by month, and what is received.', to: '/sales/commission', any: ['sales.commission.view'] },
   { title: 'Delivery report', text: 'Cars delivered by model and dealership, with the average days to deliver.', to: '/sales/delivery-report', any: ['sales.deliveries.view_all'] },
   { title: 'Leads report', text: 'Every lead with its follow-ups, social media and salespeople.', to: '/sales/leads-report', any: ['sales.leads.view_all'] },
   { title: 'Track record', text: 'Each salesperson’s monthly conversions, cars and PPF sales.', to: '/sales/track-record', any: ['sales.reports.view'] },

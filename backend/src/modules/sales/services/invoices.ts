@@ -11,6 +11,7 @@ import { normalizeCnic, normalizeMobile } from '../../master/normalize';
 import { orders } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { InvoiceDeliveredBody, VehicleInvoiceBody } from '../schemas';
+import { dropPendingCommission, earnCommission } from './commission';
 
 const targetOf = (o: Record<string, unknown>) => ({ dealershipId: o.dealershipId as number, branchId: (o.branchId as number | null) ?? null });
 
@@ -35,6 +36,7 @@ export async function recordVehicleInvoice(ctx: EntityCtx, orderId: number, inpu
     data: { invoiceNo: input.invoiceNo, invoiceDate: input.invoiceDate ?? null, invoiceReceivedOn: receivedOn, invoiceNotes: notes, invoiceReceivedById: ctx.access.userId, updatedById: ctx.access.userId },
     select: { id: true },
   });
+  await earnCommission(ctx, { id: orderId, dealershipId: o.dealershipId as number, modelId: o.modelId as number }, receivedOn);
   await ctx.audit({
     entityType: 'sales.order',
     entityId: orderId,
@@ -89,6 +91,7 @@ export async function clearVehicleInvoice(ctx: EntityCtx, orderId: number) {
     data: { invoiceNo: null, invoiceDeliveredAt: null, invoiceDeliveredById: null, invoiceTakenByName: null, invoiceTakenByContact: null, invoiceTakenByCnic: null, invoiceDate: null, invoiceReceivedOn: null, invoiceNotes: null, invoiceReceivedById: null, updatedById: ctx.access.userId },
     select: { id: true },
   });
+  await dropPendingCommission(ctx, orderId);
   await ctx.audit({ entityType: 'sales.order', entityId: orderId, action: 'invoice.clear', ...targetOf(o), changes: { invoiceNo: o.invoiceNo } });
   return orders.get(ctx, orderId);
 }

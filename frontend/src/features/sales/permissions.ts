@@ -49,6 +49,8 @@ export const P = {
   ordersInvoice: 'sales.orders.invoice',
   ordersClear: 'sales.orders.clear',
   ordersCancel: 'sales.orders.cancel',
+  commissionView: 'sales.commission.view',
+  commissionManage: 'sales.commission.manage',
   leaveApply: 'sales.leave.apply',
   leaveApprove: 'sales.leave.approve',
   quotationsViewAll: 'sales.quotations.view_all',

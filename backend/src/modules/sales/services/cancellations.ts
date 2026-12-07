@@ -14,6 +14,7 @@ import type { z } from '../../../lib/zod';
 import { customer } from '../../master/models';
 import { orders } from '../entities';
 import { CANCELLING } from './cancelFlag';
+import { dropPendingCommission } from './commission';
 import { salesOrder } from '../models';
 import { SalesPerm as P } from '../permissions';
 import type { CancelOrderBody, CancellationListQuery, ChequeGivenBody, ChequeReceivedBody } from '../schemas';
@@ -99,6 +100,7 @@ export async function cancelOrder(ctx: EntityCtx, orderId: number, input: z.outp
   }
   // The workflow moves the order to cancelled, frees its car and returns its lead.
   CANCELLING.add(ctx);
+  await dropPendingCommission(ctx, orderId);
   await orders.transition(ctx, orderId, 'cancel', `${input.reason}: ${input.remarks}`);
   const row = await ctx.tx.orderCancellation.create({
     data: {

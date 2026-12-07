@@ -41,6 +41,12 @@ import {
   OrderPaymentCreate,
   OrderPaymentUpdate,
   CancelOrderBody,
+  CommissionListQuery,
+  CommissionListSchema,
+  CommissionRateBody,
+  CommissionReceiveBody,
+  CommissionReceiveMonthBody,
+  CommissionReceiveMonthResult,
   CancellationListQuery,
   CancellationListSchema,
   CancellationSchema,
@@ -1198,6 +1204,65 @@ const leaveActions = new ApiRouter('/sales/leave', 'LeaveApplication')
     handler: (ctx) => svc.leaveDocument(ctx, ctx.params.id),
   });
 
+const commissionActions = new ApiRouter('/sales/commission', 'Commission')
+  .route({
+    method: 'get',
+    path: '/',
+    operationId: 'listCommission',
+    summary: 'The commission earned on cars (by the day the invoice was received), its rates, and what is received',
+    permission: P.commissionView,
+    query: CommissionListQuery,
+    response: CommissionListSchema,
+    handler: (ctx) => svc.listCommission(ctx, ctx.query),
+  })
+  .route({
+    method: 'post',
+    path: '/receive-month',
+    operationId: 'receiveCommissionMonth',
+    summary: 'System Admin: mark every pending commission earned in a month as received',
+    permission: P.commissionManage,
+    body: CommissionReceiveMonthBody,
+    response: CommissionReceiveMonthResult,
+    handler: (ctx) => svc.receiveCommissionMonth(ctx, ctx.body),
+  })
+  .route({
+    method: 'put',
+    path: '/rates',
+    operationId: 'setCommissionRate',
+    summary: 'System Admin: set the commission of a model',
+    permission: P.commissionManage,
+    body: CommissionRateBody,
+    response: CommissionListSchema,
+    handler: (ctx) => svc.setCommissionRate(ctx, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/receive',
+    operationId: 'receiveCommission',
+    summary: "System Admin: mark one car's commission as received",
+    permission: P.commissionManage,
+    params: IdParam,
+    body: CommissionReceiveBody,
+    response: z.object({ id: z.number() }),
+    handler: async (ctx) => {
+      const r = await svc.receiveCommission(ctx, ctx.params.id, ctx.body);
+      return { id: r.id };
+    },
+  })
+  .route({
+    method: 'post',
+    path: '/:id/undo',
+    operationId: 'undoCommissionReceived',
+    summary: 'System Admin: a commission marked received by mistake goes back to pending',
+    permission: P.commissionManage,
+    params: IdParam,
+    response: z.object({ id: z.number() }),
+    handler: async (ctx) => {
+      const r = await svc.undoCommission(ctx, ctx.params.id);
+      return { id: r.id };
+    },
+  });
+
 const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation').route({
   method: 'get',
   path: '/',
@@ -1210,6 +1275,7 @@ const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation'
 });
 
 export const salesRouters = [
+  commissionActions,
   cancellationActions,
   leaveActions,
   dashboardActions,

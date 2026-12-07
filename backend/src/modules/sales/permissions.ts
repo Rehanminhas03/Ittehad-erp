@@ -45,6 +45,8 @@ export const SalesPerm = definePermissions('sales', {
   ordersSubmit: ['sales.orders.submit', 'Submit sales orders for approval'],
   ordersApprove: ['sales.orders.approve', 'Approve or return sales orders'],
   ordersCancel: ['sales.orders.cancel', 'Cancel sales orders'],
+  commissionView: ['sales.commission.view', 'View the commission earned on cars and when it is received'],
+  commissionManage: ['sales.commission.manage', 'Set the commission rates and mark commission as received'],
   ordersAllocate: ['sales.orders.allocate', 'Allocate stock vehicles and move them through logistics'],
   ordersDispatch: ['sales.orders.dispatch', 'Mark the car of an approved order in transit (dispatched from the plant / head office)'],
 
