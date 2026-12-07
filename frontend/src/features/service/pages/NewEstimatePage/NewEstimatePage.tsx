@@ -1,3 +1,4 @@
+import { ColorSelect } from '@/features/sales/components/ColorSelect';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { VehicleField } from '@/features/crm';
@@ -138,7 +139,7 @@ export default function NewEstimatePage() {
             <Input id="ne-reg" value={v.registrationNo} onChange={set('registrationNo')} />
           </Field>
           <Field label="Colour" htmlFor="ne-color">
-            <Input id="ne-color" value={v.color} onChange={set('color')} />
+            <ColorSelect id="ne-color" value={v.color} onChange={(color) => setV((s) => ({ ...s, color }))} modelId={v.modelId} modelName={v.variant} dealershipId={Number(dealershipId) || null} access={[P.estimatesCreate]} />
           </Field>
           <Field label="VIN / chassis no." htmlFor="ne-vin">
             <Input id="ne-vin" value={v.vin} onChange={set('vin')} />

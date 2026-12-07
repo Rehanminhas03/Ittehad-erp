@@ -1,3 +1,4 @@
+import { ColorSelect } from '@/features/sales/components/ColorSelect';
 import { z } from 'zod';
 import { VehicleSchedulePanel } from '@/features/service';
 import { type BadgeTone, StatusBadge } from '@/shared/components/ui';
@@ -106,7 +107,14 @@ export const vehicleView: EntityViewConfig<Vehicle> = {
       { name: 'registrationNo', label: 'Registration number', type: 'text', placeholder: 'LEA-1234' },
       { name: 'variant', label: 'Variant', type: 'text' },
       { name: 'modelYear', label: 'Model year', type: 'number' },
-      { name: 'color', label: 'Colour', type: 'text' },
+      {
+        name: 'color',
+        label: 'Colour',
+        type: 'custom',
+        render: ({ id, value, onChange, invalid, values }) => (
+          <ColorSelect id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelId={Number(values.modelId) || null} modelName={String(values.variant || values.modelName || '')} dealershipId={Number(values.dealershipId) || null} />
+        ),
+      },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ],
     createSchema: z.object({ dealershipId: idField('Dealership'), ...shared, ownerCustomerId: optionalId() }),

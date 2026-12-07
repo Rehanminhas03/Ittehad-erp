@@ -1578,6 +1578,7 @@ export const StockVehicleSchema = z
     modelYear: z.number().int().nullable(),
     status: z.enum(VEHICLE_STATUSES),
     notes: z.string().nullable(),
+    stockRemarks: z.string().nullable().optional(),
     dealershipId: Id.nullable().optional(),
     dealershipName: z.string().nullable().optional(),
     /** PDI when the car was received: done, pending, or issue (not clear: see pdiIssue). */
@@ -1632,7 +1633,7 @@ export const StockVehicleCreate = z
   })
   .openapi('StockVehicleCreate');
 export const StockVehicleUpdate = z
-  .object({ vin: requiredIdentifier('Chassis number'), engineNo: requiredIdentifier('Engine number'), ...stockFields })
+  .object({ vin: requiredIdentifier('Chassis number'), engineNo: requiredIdentifier('Engine number'), ...stockFields, stockRemarks: optionalText(500) })
   .partial()
   .openapi('StockVehicleUpdate');
 
@@ -1781,7 +1782,7 @@ export const AcceptanceNoteSchema = z
 export const DeliveryDocumentSchema = z
   .object({
     id: Id,
-    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'all']),
+    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'nvd', 'all']),
     dealershipId: Id,
     orderId: Id.nullable(),
     orderNo: z.string().nullable(),
@@ -1794,10 +1795,10 @@ export const DeliveryDocumentSchema = z
   })
   .openapi('DeliveryDocument');
 export const DeliveryDocumentsSchema = z.array(DeliveryDocumentSchema).openapi('DeliveryDocuments');
-export const DeliveryDocumentsQuery = z.object({ orderId: z.coerce.number().int().positive().optional(), kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'all']).optional(), q: z.string().trim().max(80).optional() });
+export const DeliveryDocumentsQuery = z.object({ orderId: z.coerce.number().int().positive().optional(), kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'nvd', 'all']).optional(), q: z.string().trim().max(80).optional() });
 export const DeliveryDocumentBody = z
   .object({
-    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'all']),
+    kind: z.enum(['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'nvd', 'all']),
     dealershipId: Id,
     orderId: Id.nullish(),
     label: z.string().trim().max(200).default(''),

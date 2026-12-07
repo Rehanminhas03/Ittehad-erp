@@ -15,6 +15,7 @@ export const addTagTypes = [
   "DeliveryPipeline",
   "DeliveryReport",
   "Accessory",
+  "CustomerLookup",
   "AccessoryVoucher",
   "LeaveApplication",
   "Commission",
@@ -988,6 +989,19 @@ const injectedRtkApi = api
           body: queryArg.accessoryUpdate,
         }),
         invalidatesTags: ["Accessory"],
+      }),
+      lookupCustomers: build.query<
+        LookupCustomersApiResponse,
+        LookupCustomersApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/customer-lookup`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+            q: queryArg.q,
+          },
+        }),
+        providesTags: ["CustomerLookup"],
       }),
       listAccessoryVouchers: build.query<
         ListAccessoryVouchersApiResponse,
@@ -2599,7 +2613,8 @@ export type ListDeliveryDocumentsApiResponse =
   /** status 200 Success */ DeliveryDocuments;
 export type ListDeliveryDocumentsApiArg = {
   orderId?: number;
-  kind?: "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "all";
+  kind?:
+    "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "nvd" | "all";
   q?: string;
 };
 export type SaveDeliveryDocumentApiResponse =
@@ -3796,6 +3811,12 @@ export type UpdateAccessoryApiArg = {
   id: number;
   accessoryUpdate: AccessoryUpdate;
 };
+export type LookupCustomersApiResponse =
+  /** status 200 Success */ CustomerLookup;
+export type LookupCustomersApiArg = {
+  dealershipId: number;
+  q: string;
+};
 export type ListAccessoryVouchersApiResponse =
   /** status 200 Success */ AccessoryVouchers;
 export type ListAccessoryVouchersApiArg = {
@@ -4655,7 +4676,8 @@ export type PpfSlotUpdate = {
 };
 export type DeliveryDocument = {
   id: number;
-  kind: "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "all";
+  kind:
+    "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "nvd" | "all";
   dealershipId: number;
   orderId: number | null;
   orderNo: string | null;
@@ -4670,7 +4692,8 @@ export type DeliveryDocument = {
 };
 export type DeliveryDocuments = DeliveryDocument[];
 export type DeliveryDocumentRequest = {
-  kind: "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "all";
+  kind:
+    "acceptance" | "note" | "undertakings" | "gatepass" | "ssi" | "nvd" | "all";
   dealershipId: number;
   orderId?: number | null;
   label?: string;
@@ -5208,6 +5231,7 @@ export type StockVehicle = {
     | "transferred"
     | "hold";
   notes: string | null;
+  stockRemarks?: string | null;
   dealershipId?: number | null;
   dealershipName?: string | null;
   pdiStatus?: ("done" | "pending" | "issue" | null) | null;
@@ -5372,6 +5396,29 @@ export type AccessoryUpdate = {
   installation?: number;
   isActive?: boolean;
 };
+export type CustomerLookup = {
+  items: {
+    key: string;
+    source: "lead" | "order";
+    ref: string | null;
+    name: string;
+    mobile: string;
+    email: string | null;
+    cnic: string | null;
+    ntn: string | null;
+    address: string | null;
+    pboNo: string | null;
+    chassisNo: string | null;
+    engineNo: string | null;
+    modelId: number | null;
+    modelName: string | null;
+    variant: string | null;
+    color: string | null;
+    referredBy: string | null;
+    salespersonName: string | null;
+    status: string | null;
+  }[];
+};
 export type AccessoryVoucher = {
   id: number;
   dealershipId: number;
@@ -5396,6 +5443,7 @@ export type AccessoryVoucher = {
   }[];
   discountPricePct: number;
   discountInstallPct: number;
+  discountAmount: number;
   advance: number;
   priceTotal: number;
   installationTotal: number;
@@ -5444,6 +5492,7 @@ export type AccessoryVoucherCreate = {
   }[];
   discountPricePct?: number;
   discountInstallPct?: number;
+  discountAmount?: number;
   advance?: number;
   notes?: string | null;
 };
@@ -5464,6 +5513,7 @@ export type AccessoryVoucherUpdate = {
   }[];
   discountPricePct?: number;
   discountInstallPct?: number;
+  discountAmount?: number;
   advance?: number;
   notes?: string | null;
 };
@@ -5940,6 +5990,7 @@ export type StockVehicleUpdate = {
   color?: string | null;
   modelYear?: number | null;
   notes?: string | null;
+  stockRemarks?: string | null;
 };
 export type Quotation = {
   id: number;
@@ -6283,6 +6334,8 @@ export const {
   useLazyListAccessoriesQuery,
   useCreateAccessoryMutation,
   useUpdateAccessoryMutation,
+  useLookupCustomersQuery,
+  useLazyLookupCustomersQuery,
   useListAccessoryVouchersQuery,
   useLazyListAccessoryVouchersQuery,
   useCreateAccessoryVoucherMutation,

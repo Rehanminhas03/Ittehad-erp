@@ -1,3 +1,4 @@
+import { ColorSelect } from '../components/ColorSelect';
 import { PHONE_HINT } from '@/shared/lib';
 import { useEffect, useState } from 'react';
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea } from '@/shared/components/ui';
@@ -19,6 +20,7 @@ import { formatCnic, maskCnic } from '@/features/crm';
 import { formatAmount, formatMoney } from '@/shared/lib';
 import type { VariantCode } from '../salesApi';
 import { VariantPicker } from '../leads/components/VariantPicker';
+import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch';
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 import { FILM_BRAND_PLACEHOLDER, PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
 
@@ -331,7 +333,7 @@ export function QuotationDialog({ lead, dealershipId: dealer, open, onClose, onC
             </Field>
           )}
           <Field label={jetour ? 'Exterior colour' : 'Colour'} htmlFor="qt-color" hint={jetour ? 'Optional. With a colour, "Standard Equipment: As per Brochure" is printed inside the table; without one it stays under the table' : undefined}>
-            <Input id="qt-color" value={v.color} onChange={set('color')} />
+            <ColorSelect id="qt-color" value={v.color} onChange={(color) => setV((s) => ({ ...s, color }))} modelId={v.modelId} modelName={lead?.variant ?? lead?.modelName} dealershipId={dealershipId} />
           </Field>
           {jetour && (
             <>
@@ -427,6 +429,20 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const hasOrder = !!lead?.salesOrderId;
   const locked = { pboNo: !!fromOrder?.orderNo, chassisNo: !!fromOrder?.chassisNo, engineNo: !!fromOrder?.engineNo };
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
+  // A customer found in the leads / sales orders fills what we know; whatever we do not have stays as typed.
+  const fillFrom = (c: FoundCustomer) => {
+    setV((s) => ({
+      ...s,
+      customerName: c.name || s.customerName,
+      customerEmail: c.email || s.customerEmail,
+      customerAddress: c.address || s.customerAddress,
+      customerCnic: c.cnic ? formatCnic(c.cnic) : s.customerCnic,
+      pboNo: c.pboNo || s.pboNo,
+      chassisNo: c.chassisNo || s.chassisNo,
+      engineNo: c.engineNo || s.engineNo,
+    }));
+    setStandalone((s) => ({ ...s, mobile: digitsOnly(c.mobile) || s.mobile, modelId: c.modelId ? String(c.modelId) : s.modelId, variant: c.variant || s.variant, color: c.color || s.color }));
+  };
   // The dealership's own voucher fields (PPF format).
   const { data: format } = useGetDocumentTemplateQuery({ kind: 'ppf', dealershipId }, { skip: !dealershipId });
   const customFields = format?.customFields ?? [];
@@ -508,6 +524,11 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     >
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
         {!lead && (
+          <div className="sm:col-span-2">
+            <CustomerSearch dealershipId={dealershipId} onPick={fillFrom} />
+          </div>
+        )}
+        {!lead && (
           <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 sm:col-span-2">
             A PPF voucher without a lead (e.g. a customer who bought the car elsewhere): write the customer's and the vehicle's details. It is not added to the leads list.
           </p>
@@ -545,7 +566,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
               />
             </Field>
             <Field label="Colour" htmlFor="ppf-color">
-              <Input id="ppf-color" value={standalone.color} onChange={(e) => setStandalone((s) => ({ ...s, color: e.target.value }))} />
+              <ColorSelect id="ppf-color" value={standalone.color} onChange={(color) => setStandalone((s) => ({ ...s, color }))} modelId={standalone.modelId} modelName={standalone.variant} dealershipId={dealershipId} access={PPF_MODEL_ACCESS} />
             </Field>
           </>
         )}

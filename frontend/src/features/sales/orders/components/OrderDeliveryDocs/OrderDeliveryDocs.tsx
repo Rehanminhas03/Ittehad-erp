@@ -3,6 +3,7 @@ import { Button, Dialog, Field, Input, Section, Select, Spinner } from '@/shared
 import { usePermission, useToast } from '@/shared/hooks';
 import { apiErrorMessage, formatDateTime } from '@/shared/lib';
 import { type AcceptanceForm, acceptanceFormFrom, blankAcceptanceForm, buildAcceptanceNotePdf, buildAllDocumentsPdf, buildDeliveryNoteSheetPdf, buildGatePassPdf, buildSsiPdf, buildUndertakingsPdf } from '../../../documents/acceptanceNote';
+import { buildNvdPdf, NVD_FIELDS, NVD_HEADINGS, NVD_LOCKED, NVD_SELECTS } from '../../../documents/nvd';
 import { DownloadIcon, PrintIcon, usePdf } from '../../../documents/DocumentPreview';
 import { P } from '../../../permissions';
 import {
@@ -18,7 +19,7 @@ import {
 
 type Key = keyof AcceptanceForm;
 type FieldDef = [key: Key, label: string, hint?: string];
-export type DeliveryDocKind = 'acceptance' | 'note' | 'undertakings' | 'gatepass' | 'ssi' | 'all';
+export type DeliveryDocKind = 'acceptance' | 'note' | 'undertakings' | 'gatepass' | 'ssi' | 'nvd' | 'all';
 
 const RECEIVER: Key[] = ['receiverName', 'receiverContact', 'receiverCnic'];
 
@@ -134,9 +135,28 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
     editable: ['date', 'orderNo', 'city', 'address', 'contact', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson'],
     build: buildSsiPdf,
   },
+  nvd: {
+    title: 'New Vehicle Delivery (handover & acceptance)',
+    text: "Jetour's 2-page handover form: the customer and car are filled in; PDI, items handed over, warranty and signatures can be entered or left blank.",
+    fields: [
+      ...NVD_FIELDS,
+      ['owner', 'Customer name'],
+      ['contact', 'Mobile no.'],
+      ['ownerCnic', 'CNIC / ID'],
+      ['nvdDealer', 'Dealership'],
+      ['model', 'Model'],
+      ['variant', 'Variant'],
+      ['color', 'Exterior colour'],
+      ['chassis', 'Chassis / VIN'],
+      ['engine', 'Engine no.'],
+    ],
+    editable: NVD_FIELDS.map(([k]) => k),
+    headings: NVD_HEADINGS,
+    build: buildNvdPdf,
+  },
   all: {
     title: 'All delivery documents',
-    text: 'The Acceptance Note, the Delivery Note (front and back), the undertakings, the Gate Pass and the SSI form, filled in and printed together.',
+    text: 'The Acceptance Note, the Delivery Note (front and back), the undertakings, the Gate Pass, the SSI form and the New Vehicle Delivery form, filled in and printed together.',
     fields: [
       ['time', 'Time', 'Optional: printed after the date; empty: written by hand'],
       ['receiverName', "Receiver's Name", 'Who takes the car'],
@@ -168,9 +188,13 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['dealerName', 'Selling Dealer Name (SSI)'],
       ['servicingDealer', 'Servicing Dealer Name (SSI)', 'Optional: written by hand if empty'],
       ['salesperson', 'Sales Person Name (SSI)', 'The salesperson of the order'],
+      ['ownerCnic', 'CNIC / ID (New Vehicle Delivery)'],
+      ['nvdDealer', 'Dealership (New Vehicle Delivery)'],
+      ...NVD_FIELDS,
     ],
-    editable: ['time', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'regNo', 'authority', 'invoiceAttached', 'invoiceNo', 'customerCode', 'warrantyNo', 'address', 'city', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson'],
+    editable: ['time', 'receiverName', 'receiverContact', 'receiverCnic', 'userName', 'regNo', 'authority', 'invoiceAttached', 'invoiceNo', 'customerCode', 'warrantyNo', 'address', 'city', 'email', 'mileage', 'purchaseDate', 'dealerName', 'servicingDealer', 'salesperson', ...NVD_FIELDS.map(([k]) => k)],
     headings: {
+      ...NVD_HEADINGS,
       time: 'Date and time (all documents)',
       receiverName: 'Who is receiving the car (Acceptance Note and Delivery Note)',
       userName: 'Vehicle Delivery Acceptance Note',
@@ -181,9 +205,10 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
     build: buildAllDocumentsPdf,
   },
 };
-const KINDS: DeliveryDocKind[] = ['acceptance', 'note', 'undertakings', 'gatepass', 'ssi'];
+const KINDS: DeliveryDocKind[] = ['acceptance', 'note', 'undertakings', 'gatepass', 'ssi', 'nvd'];
 
 const SELECTS: Partial<Record<Key, [value: string, text: string][]>> = {
+  ...NVD_SELECTS,
   authority: [
     ['', 'Leave to tick by hand'],
     ['yes', 'YES'],
@@ -196,6 +221,8 @@ const SELECTS: Partial<Record<Key, [value: string, text: string][]>> = {
     ['undertaking', 'Undertaking'],
   ],
 };
+
+const NVD_LONG: Key[] = ['nvdWarranty', 'nvdBatteryWarranty', 'nvdServiceContact', 'nvdItem1', 'nvdAction1', 'nvdItem2', 'nvdAction2'];
 
 /** Whoever types: phone numbers keep digits only. */
 const clean = (k: Key, v: string) => (k === 'receiverContact' || k === 'contact' ? v.replace(/[^\d+\s-]/g, '') : v);
@@ -320,6 +347,8 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
             <p className="mb-3 text-sm text-slate-600">
               {ro
                 ? 'A saved document: look it over and print or download it. Press Edit to change it.'
+                : order && kind === 'nvd'
+                ? 'The customer and car details come from the order and are locked. Fill in what you check at hand-over; anything left empty prints as a blank.'
                 : order
                 ? 'The car and customer details come from the order and are locked. Only fill in who is receiving the car (or leave it to write by hand).'
                 : "Type everything for this car by hand. The receiver's details can be left empty to write on the printed document."}
@@ -336,7 +365,8 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
             )}
             <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
               {fields.map(([k, text, hint]) => {
-                const locked = ro || (!!order && !doc.editable.includes(k));
+                // The customer's CNIC opens for typing when the order has none.
+                const locked = ro || (!!order && !doc.editable.includes(k) && !(k === 'ownerCnic' && !data?.ownerCnic && NVD_LOCKED.includes(k)));
                 const options = SELECTS[k];
                 return (
                   <Fragment key={k}>
@@ -362,7 +392,7 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
                       </label>
                     )}
                     {k === firstLocked && <p className="col-span-2 mt-2 border-t border-slate-200 pt-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">From the order (locked)</p>}
-                    <Field label={text} htmlFor={`an-${k}`} hint={locked ? undefined : hint} className={k === 'address' || k === 'owner' || options ? 'col-span-2' : undefined}>
+                    <Field label={text} htmlFor={`an-${k}`} hint={locked ? undefined : hint} className={k === 'address' || k === 'owner' || options || NVD_LONG.includes(k) ? 'col-span-2' : undefined}>
                       {options ? (
                         <Select id={`an-${k}`} value={form[k]} disabled={ro} onChange={(e) => setForm((s) => (s ? { ...s, [k]: e.target.value } : s))}>
                           {options.map(([v, t]) => (
@@ -429,7 +459,7 @@ function AllRow({ onOpen }: { onOpen: () => void }) {
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3.5 ring-1 ring-brand-200">
       <div>
         <p className="text-sm font-semibold text-slate-900">All documents together</p>
-        <p className="text-xs text-slate-600">Opens every document filled in, document by document, and prints them all in one go (6 pages, the last is the SSI form).</p>
+        <p className="text-xs text-slate-600">Opens every document filled in, document by document, and prints them all in one go (8 pages: the SSI form, then the 2-page New Vehicle Delivery form).</p>
       </div>
       <Button size="sm" onClick={onOpen}>
         <PrintIcon />

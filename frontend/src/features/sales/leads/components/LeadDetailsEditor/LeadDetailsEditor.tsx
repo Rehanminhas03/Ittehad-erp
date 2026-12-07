@@ -1,3 +1,4 @@
+import { ColorSelect } from '../../../components/ColorSelect';
 import { PHONE_HINT } from '@/shared/lib';
 import { useState } from 'react';
 import { digitsOnly } from '@/shared/components/EntityFormView/FormFieldControl';
@@ -91,7 +92,7 @@ export function LeadDetailsEditor({ lead }: { lead: Lead }) {
             <Input id="ld-email" type="email" value={v.email} onChange={set('email')} invalid={!!errors.email} />
           </Field>
           <Field label="Vehicle colour" htmlFor="ld-color" error={errors.preferredColor}>
-            <Input id="ld-color" value={v.preferredColor} onChange={set('preferredColor')} />
+            <ColorSelect id="ld-color" value={v.preferredColor} onChange={(preferredColor) => set('preferredColor')({ target: { value: preferredColor } } as never)} modelId={(v as { interestedModelId?: string }).interestedModelId ?? lead.interestedModelId} modelName={v.variant || lead.modelName} dealershipId={lead.dealershipId} />
           </Field>
           <Field label="Variant" htmlFor="ld-variant" required error={errors.variant}>
             <VariantPicker

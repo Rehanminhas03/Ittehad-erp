@@ -4,7 +4,7 @@ import { ApiRouter } from '../../http/apiRouter';
 import { IdParam, z } from '../../lib/zod';
 import { deliveryEntity, leadEntity, ppfFormEntity, quotationEntity, salesOrderEntity, stockVehicleEntity, vehicleVariantEntity } from './entities';
 import { SalesPerm as P } from './permissions';
-import { AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
+import { CustomerLookupQuery, CustomerLookupSchema, AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
 import {
   ActionItemSchema,
   AdvanceVehicleStatusBody,
@@ -1082,6 +1082,16 @@ const accessoryActions = new ApiRouter('/sales/accessories', 'Accessory')
     response: AccessorySchema,
     handler: (ctx) => svc.updateAccessory(ctx, ctx.params.id, ctx.body),
   });
+const customerLookupActions = new ApiRouter('/sales/customer-lookup', 'CustomerLookup').route({
+  method: 'get',
+  path: '/',
+  operationId: 'lookupCustomers',
+  summary: 'Find a customer in the leads and sales orders (to fill a voucher)',
+  permission: [...ACCESSORY_USERS, P.ppfCreate, P.ppfViewAll, P.ppfSlots],
+  query: CustomerLookupQuery,
+  response: CustomerLookupSchema,
+  handler: (ctx) => svc.lookupCustomers(ctx, ctx.query),
+});
 const accessoryVoucherActions = new ApiRouter('/sales/accessory-vouchers', 'AccessoryVoucher')
   .route({
     method: 'get',
@@ -1294,6 +1304,7 @@ export const salesRouters = [
   ppfSlotActions,
   accessoryActions,
   accessoryVoucherActions,
+  customerLookupActions,
   buildEntityRouter(leadEntity, svc.leads).router,
   buildEntityRouter(salesOrderEntity, svc.orders).router,
   buildEntityRouter(deliveryEntity, svc.deliveries).router,

@@ -47,7 +47,6 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
     ['Vehicle', v.vehicle],
     ['Chassis No', v.chassisNo ?? ''],
     ['Engine No', v.engineNo ?? ''],
-    ...(v.referredBy ? ([['Referred By', v.referredBy]] as [string, string][]) : []),
   ];
   const half = (R - L) / 2;
   for (let i = 0; i < details.length; i += 2) {
@@ -115,7 +114,7 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   };
   totals('Total', num(v.priceTotal), num(v.installationTotal), true, 'left');
   if (v.itemDiscount) totals('Item discounts', num(v.itemDiscount), '');
-  const pct = [v.discountPricePct ? `${v.discountPricePct}% on prices` : '', v.discountInstallPct ? `${v.discountInstallPct}% on installation` : ''].filter(Boolean).join(' / ');
+  const pct = [v.discountPricePct ? `${v.discountPricePct}% on prices` : '', v.discountInstallPct ? `${v.discountInstallPct}% on installation` : '', v.discountAmount ? `PKR ${num(v.discountAmount)} off` : ''].filter(Boolean).join(' / ');
   totals(pct ? `Discount (${pct})` : 'Discount', num(v.priceDiscount), num(v.installationDiscount));
   totals('After discount', num(v.priceTotal - v.itemDiscount - v.priceDiscount), num(v.installationTotal - v.installationDiscount));
   totals(`Tax (${v.installationTaxPct}% on installation)`, '', num(v.installationTax));

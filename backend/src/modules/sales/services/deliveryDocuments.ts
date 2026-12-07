@@ -26,7 +26,7 @@ async function shape(ctx: EntityCtx, rows: Row[]) {
   const no = new Map(orders.map((o) => [Number(o.id), o.orderNo]));
   return rows.map((r) => ({
     id: Number(r.id),
-    kind: r.kind as 'acceptance' | 'note' | 'undertakings' | 'gatepass' | 'ssi' | 'all',
+    kind: r.kind as 'acceptance' | 'note' | 'undertakings' | 'gatepass' | 'ssi' | 'nvd' | 'all',
     dealershipId: Number(r.dealershipId),
     orderId: r.salesOrderId === null ? null : Number(r.salesOrderId),
     orderNo: r.salesOrderId === null ? null : (no.get(Number(r.salesOrderId)) ?? null),

@@ -1,3 +1,4 @@
+import { ColorSelect } from '@/features/sales/components/ColorSelect';
 import { z } from 'zod';
 import { StatusBadge } from '@/shared/components/ui';
 import { dealershipFilter, type EntityViewConfig, mono, optionalDate, optionalText, statusFilter, strong } from '@/shared/entity';
@@ -86,7 +87,7 @@ export const estimateView: EntityViewConfig<Estimate> = {
       { name: 'vehicleVariant', label: 'Variant', type: 'text', visible: (_p, row) => !!row && !(row as Estimate).jobCardId },
       { name: 'vin', label: 'VIN / chassis no.', type: 'text', visible: (_p, row) => !!row && !(row as Estimate).jobCardId },
       { name: 'engineNo', label: 'Engine no.', type: 'text', visible: (_p, row) => !!row && !(row as Estimate).jobCardId },
-      { name: 'color', label: 'Colour', type: 'text', visible: (_p, row) => !!row && !(row as Estimate).jobCardId },
+      { name: 'color', label: 'Colour', type: 'custom', visible: (_p, row) => !!row && !(row as Estimate).jobCardId, render: ({ id, value, onChange, invalid, values }) => <ColorSelect id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelName={String(values.vehicleModel || '')} /> },
       { name: 'validUntil', label: 'Valid until', type: 'date' },
       { name: 'notes', label: 'Notes for the customer', type: 'textarea', span: 2 },
     ],

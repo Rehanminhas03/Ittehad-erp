@@ -1,3 +1,4 @@
+import { ColorSelect } from '@/features/sales/components/ColorSelect';
 import { useState } from 'react';
 import { useVehicleModelOptions } from '@/features/crm';
 import { VariantPicker } from '@/features/sales/leads/components/VariantPicker';
@@ -173,7 +174,7 @@ export function RegisterVehicleDialog({
               <VariantPicker id="rv-var" value={v.variant} onChange={(variant) => setV((s) => ({ ...s, variant }))} modelId={Number(v.modelId) || null} dealershipId={dealershipId} />
             </Field>
             <Field label="Colour" htmlFor="rv-col" required>
-              <Input id="rv-col" value={v.color} onChange={set('color')} />
+              <ColorSelect id="rv-col" value={v.color} onChange={(color) => setV((s) => ({ ...s, color }))} modelId={v.modelId} modelName={v.variant} />
             </Field>
             <Field label="Model year" htmlFor="rv-year" required>
               <Input id="rv-year" inputMode="numeric" value={v.modelYear} onChange={set('modelYear')} />

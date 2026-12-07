@@ -4,6 +4,7 @@ import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { formatCnic, maskCnic } from '@/features/crm';
 import type { BuiltPdf } from '../documents/pdf';
+import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch';
 import { DownloadIcon, PrintIcon, usePdf } from '../documents/DocumentPreview';
 import { labelOf, PAYMENT_INSTRUMENTS } from '../permissions';
 import {
@@ -264,6 +265,12 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
   const [chosen, setChosen] = useState<Record<number, string>>(() => Object.fromEntries((voucher?.items ?? []).map((i) => [i.accessoryId, i.discount ? String(i.discount) : ''])));
   // Money actually received with the voucher: typed (or filled with the usual 25% by its button).
   const [advance, setAdvance] = useState(voucher?.advance ? String(voucher.advance) : '');
+  // A discount in rupees off the prices, taken after the percentage.
+  // Only a Manager gives (or changes) the discount in rupees.
+  const perm = usePermission();
+  const canGiveAmount = perm.dealershipsFor('sales.accessories.manage_prices').some((d) => d.id === dealershipId);
+  const [showAmt, setShowAmt] = useState(!!voucher?.discountAmount);
+  const [discAmt, setDiscAmt] = useState(voucher?.discountAmount ? String(voucher.discountAmount) : '');
   const [error, setError] = useState<string | null>(null);
   // The overall discount follows the number of items until another percentage is typed (a saved voucher keeps its own).
   const [typedPct, setTypedPct] = useState<{ parts: string; labour: string } | null>(() => {
@@ -272,6 +279,21 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
     return auto.parts === voucher.discountPricePct && auto.labour === voucher.discountInstallPct ? null : { parts: String(voucher.discountPricePct), labour: String(voucher.discountInstallPct) };
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  // A customer found in the leads / sales orders fills what we know; whatever we do not have stays as typed.
+  const fillFrom = (c: FoundCustomer) =>
+    setF((s) => ({
+      ...s,
+      customerName: c.name || s.customerName,
+      customerMobile: c.mobile || s.customerMobile,
+      customerEmail: c.email || s.customerEmail,
+      customerCnic: c.cnic ? formatCnic(c.cnic) : s.customerCnic,
+      customerNtn: c.ntn || s.customerNtn,
+      pboNo: c.pboNo || s.pboNo,
+      chassisNo: c.chassisNo || s.chassisNo,
+      engineNo: c.engineNo || s.engineNo,
+      referredBy: c.referredBy || s.referredBy,
+      vehicle: c.modelName ? (/^jetour/i.test(c.modelName) ? c.modelName : `Jetour ${c.modelName}`) : s.vehicle,
+    }));
 
   // The price list, with the items already on this voucher at the price they were issued at.
   const rows = useMemo(() => {
@@ -292,7 +314,9 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
   const itemDiscount = picked.reduce((n, r) => n + amount(chosen[r.id] ?? ''), 0);
   const auto = autoDiscount(picked.length);
   const pct = typedPct ?? { parts: String(auto.parts), labour: String(auto.labour) };
-  const priceDiscount = Math.round(((priceTotal - itemDiscount) * amount(pct.parts)) / 100);
+  const pctDiscount = Math.round(((priceTotal - itemDiscount) * amount(pct.parts)) / 100);
+  const amountLeft = priceTotal - itemDiscount - pctDiscount;
+  const priceDiscount = pctDiscount + Math.min(amount(discAmt), Math.max(0, amountLeft));
   const installDiscount = Math.round((installTotal * amount(pct.labour)) / 100);
   const installTax = Math.round(((installTotal - installDiscount) * INSTALL_TAX_PCT) / 100);
   const total = priceTotal - itemDiscount - priceDiscount + installTotal - installDiscount + installTax;
@@ -303,7 +327,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
     // CNIC or NTN (or both): at least one is required.
     const cnicDigits = f.customerCnic.replace(/\D/g, '');
     const ntnDigits = f.customerNtn.replace(/\D/g, '');
-    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : !cnicDigits && !ntnDigits ? 'Enter the CNIC or NTN (at least one is required)' : cnicDigits && cnicDigits.length !== 13 ? 'CNIC must be 13 digits' : ntnDigits && !/^\d{7,8}$/.test(ntnDigits) ? 'NTN must be 7 or 8 digits' : !f.customerEmail.trim() ? 'Enter the email, or NA if the customer has none' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
+    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : !cnicDigits && !ntnDigits ? 'Enter the CNIC or NTN (at least one is required)' : cnicDigits && cnicDigits.length !== 13 ? 'CNIC must be 13 digits' : ntnDigits && !/^\d{7,8}$/.test(ntnDigits) ? 'NTN must be 7 or 8 digits' : !f.customerEmail.trim() ? 'Enter the email, or NA if the customer has none' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(discAmt) > amountLeft ? 'The discount on amount is more than the prices left after the other discounts' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
     setError(missing);
     if (missing) return;
     const body = {
@@ -320,6 +344,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
       items: picked.map((r) => ({ accessoryId: r.id, discount: amount(chosen[r.id] ?? '') })),
       discountPricePct: amount(pct.parts),
       discountInstallPct: amount(pct.labour),
+      discountAmount: amount(discAmt),
       advance: paid,
       notes: f.notes.trim() || null,
     };
@@ -357,6 +382,11 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
         </>
       }
     >
+      {!voucher && (
+        <div style={{ marginBottom: 14 }}>
+          <CustomerSearch dealershipId={dealershipId} onPick={fillFrom} />
+        </div>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
         <Field label="Customer name" htmlFor="av-name" required>
           <Input id="av-name" value={f.customerName} onChange={set('customerName')} />
@@ -446,6 +476,18 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
           <Field label="Discount on labour / installation (%)" htmlFor="av-ip" hint={typedPct ? 'Changed by hand' : 'Automatic: 4 items 8%, 5 or more 10%'}>
             <Input id="av-ip" inputMode="decimal" value={pct.labour} onChange={(e) => setTypedPct({ ...pct, labour: e.target.value })} />
           </Field>
+          {canGiveAmount && showAmt && (
+            <Field label="Manager discount in rupees (PKR)" htmlFor="av-da" hint="A fixed discount off the prices, after the percentage">
+              <Input id="av-da" inputMode="numeric" value={discAmt} onChange={(e) => setDiscAmt(e.target.value)} placeholder="0" />
+            </Field>
+          )}
+          {canGiveAmount && !showAmt && (
+            <div style={{ alignSelf: 'end' }}>
+              <Button size="sm" variant="secondary" onClick={() => setShowAmt(true)}>
+                Give a discount in rupees
+              </Button>
+            </div>
+          )}
           <Field label="Advance received (PKR)" htmlFor="av-adv" hint="Only what the customer has actually paid">
             <div style={{ display: 'flex', gap: 8 }}>
               <Input id="av-adv" inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value)} placeholder="0" />
@@ -622,7 +664,7 @@ export default function AccessoriesPage() {
               <table className="mt-3 min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                    {['Voucher no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Received', 'Balance', 'Payment', 'Issued by', ''].map((h) => (
+                    {['Voucher no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Received', 'Balance', 'Payment', 'Issued by', 'Referred by', ''].map((h) => (
                       <th key={h} className="py-1.5 pr-3 font-medium">
                         {h}
                       </th>
@@ -647,6 +689,7 @@ export default function AccessoriesPage() {
                         <PaymentStatus voucher={v} />
                       </td>
                       <td className="py-1.5 pr-3">{v.ownerName ?? '—'}</td>
+                      <td className="py-1.5 pr-3">{v.referredBy || '—'}</td>
                       <td className="py-1.5 whitespace-nowrap">
                         <span style={{ display: 'inline-flex', gap: 8 }}>
                           <Button size="sm" onClick={() => setShown(v)}>

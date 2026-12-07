@@ -57,6 +57,8 @@ const voucherFields = {
   /** The overall discount: a percentage off the prices and another off the installation / tax. */
   discountPricePct: percent.default(0),
   discountInstallPct: percent.default(0),
+  /** A discount in rupees off the prices, after the percentage. */
+  discountAmount: rupees.default(0),
   /** The advance paid, in rupees. */
   advance: rupees.default(0),
   notes: optional(500),
@@ -86,6 +88,7 @@ export const AccessoryVoucherSchema = z
     items: z.array(z.object({ accessoryId: Id, name: z.string(), price: z.number(), installation: z.number(), discount: z.number() })),
     discountPricePct: z.number(),
     discountInstallPct: z.number(),
+    discountAmount: z.number(),
     advance: z.number(),
     priceTotal: z.number(),
     installationTotal: z.number(),
@@ -122,3 +125,33 @@ export const AccessoryPaymentCreate = z
 export const AccessoryPaymentParams = z.object({ id: IdQuery, paymentId: IdQuery });
 export const AccessoryVoucherListQuery = z.object({ dealershipId: IdQuery, q: z.string().trim().max(60).optional() });
 export const AccessoryVouchersSchema = z.object({ items: z.array(AccessoryVoucherSchema) }).openapi('AccessoryVouchers');
+
+/** Finding a customer (from the leads and the sales orders) to fill a voucher with. */
+export const CustomerLookupQuery = z.object({ dealershipId: IdQuery, q: z.string().trim().min(2).max(60) });
+export const CustomerLookupSchema = z
+  .object({
+    items: z.array(
+      z.object({
+        key: z.string(),
+        source: z.enum(['lead', 'order']),
+        ref: z.string().nullable(),
+        name: z.string(),
+        mobile: z.string(),
+        email: z.string().nullable(),
+        cnic: z.string().nullable(),
+        ntn: z.string().nullable(),
+        address: z.string().nullable(),
+        pboNo: z.string().nullable(),
+        chassisNo: z.string().nullable(),
+        engineNo: z.string().nullable(),
+        modelId: Id.nullable(),
+        modelName: z.string().nullable(),
+        variant: z.string().nullable(),
+        color: z.string().nullable(),
+        referredBy: z.string().nullable(),
+        salespersonName: z.string().nullable(),
+        status: z.string().nullable(),
+      }),
+    ),
+  })
+  .openapi('CustomerLookup');

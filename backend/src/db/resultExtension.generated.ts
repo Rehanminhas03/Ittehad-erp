@@ -674,6 +674,7 @@ export const resultExtension = {
     ownerId: { needs: { ownerId: true }, compute: (r: { ownerId: bigint }) => fromBigInt(r.ownerId) },
     discountPricePct: { needs: { discountPricePct: true }, compute: (r: { discountPricePct: { toFixed(dp: number): string } }) => fromDecimal(r.discountPricePct, 2) },
     discountInstallPct: { needs: { discountInstallPct: true }, compute: (r: { discountInstallPct: { toFixed(dp: number): string } }) => fromDecimal(r.discountInstallPct, 2) },
+    discountAmount: { needs: { discountAmount: true }, compute: (r: { discountAmount: { toFixed(dp: number): string } }) => fromDecimal(r.discountAmount, 2) },
     advance: { needs: { advance: true }, compute: (r: { advance: { toFixed(dp: number): string } }) => fromDecimal(r.advance, 2) },
     updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
   },

@@ -1,3 +1,4 @@
+import { ColorSelect } from '../components/ColorSelect';
 import { filerLabel } from './components/FilerStatusInput';
 import { Link } from 'react-router';
 import { z } from 'zod';
@@ -348,7 +349,14 @@ export const leadView: EntityViewConfig<Lead> = {
           />
         ),
       },
-      { name: 'preferredColor', label: 'Colour', type: 'text' },
+      {
+        name: 'preferredColor',
+        label: 'Colour',
+        type: 'custom',
+        render: ({ id, value, onChange, invalid, values }) => (
+          <ColorSelect id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelId={Number(values.interestedModelId) || null} modelName={String(values.variant || values.modelName || '')} dealershipId={Number(values.dealershipId) || null} />
+        ),
+      },
       { name: 'testDriveDone', label: 'Test drive', type: 'boolean', hint: 'Tick if the customer has taken a test drive' },
       { name: 'branchId', label: 'Branch', type: 'branch', dealershipField: 'dealershipId', scopePermission: P.leadsCreate, mode: 'create' },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },

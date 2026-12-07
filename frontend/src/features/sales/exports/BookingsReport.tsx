@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Button, Dialog } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
-import { useLazyExportSalesOrdersQuery, useLazyExportStockSheetQuery } from '../salesApi';
+import { useLazyExportSalesOrdersQuery, useLazyExportStockSheetQuery, useUpdateStockVehicleMutation } from '../salesApi';
 import { P } from '../permissions';
 import { reportLetterhead } from './exporters';
 
@@ -14,7 +14,7 @@ export type Row = Record<string, unknown>;
 /** Draws what opens a report (default: a small button); the reports page draws a card. */
 export type ReportTrigger = (open: () => void, loading: boolean) => ReactNode;
 /** `w`: the column's relative width (PDF) and its width in characters (Excel). */
-export type Col = { header: string; value: (r: Row) => string | number; w: number; num?: boolean; /** Never wraps onto a second line (a number like the PBO). */ nowrap?: boolean };
+export type Col = { header: string; value: (r: Row) => string | number; w: number; num?: boolean; /** Never wraps onto a second line (a number like the PBO). */ nowrap?: boolean; /** On screen only: the cell is typed into (printing and downloads use `value`). */ edit?: (r: Row) => ReactNode };
 
 const date = (v: unknown) => {
   if (typeof v !== 'string' || !v) return '';
@@ -346,7 +346,7 @@ export function ReportDialog({
               <tr key={i} className={r.status === 'cancelled' ? 'bg-red-100' : ''}>
                 {cols.map((c) => (
                   <td key={c.header} className={`border border-slate-300 px-2 py-1 align-middle ${c.nowrap ? 'whitespace-nowrap' : 'whitespace-pre-line'} text-slate-800 ${isAmount(c) ? 'text-right tabular-nums' : 'text-center'}`}>
-                    {fmt(c, r)}
+                    {c.edit ? c.edit(r) : fmt(c, r)}
                   </td>
                 ))}
               </tr>
@@ -556,7 +556,43 @@ export const STOCK_COLUMNS: Col[] = [
   { header: 'CHASSIS NO.', value: (r) => text(r.chassisNo), w: 24 },
   { header: 'STATUS', value: stockStatus, w: 34 },
   { header: 'RECEIVING DATE', value: (r) => date(r.receivedOn), w: 15 },
+  { header: 'REMARKS', value: (r) => text(r.remarks), w: 30 },
 ];
+
+/** The remarks typed straight into the stock sheet: saved when leaving the box (or Enter). */
+function RemarksCell({ row, onSaved }: { row: Row; onSaved: (remarks: string) => void }) {
+  const toast = useToast();
+  const [save, { isLoading }] = useUpdateStockVehicleMutation();
+  const saved = text(row.remarks);
+  const [value, setValue] = useState(saved);
+  const commit = async () => {
+    const next = value.trim();
+    if (next === saved) return;
+    try {
+      await save({ id: Number(row.vehicleId), stockVehicleUpdate: { stockRemarks: next || null } }).unwrap();
+      onSaved(next);
+      toast.success('Remarks saved');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+  return (
+    <input
+      value={value}
+      maxLength={500}
+      disabled={isLoading}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+      placeholder="Add remarks"
+      aria-label={`Remarks for chassis ${text(row.chassisNo)}`}
+      className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-left"
+      style={{ minWidth: 200 }}
+    />
+  );
+}
 
 /**
  * The two stock reports on the Open stock page: "Open stock sheet" (the free cars) and "Stock sheet" (every car that has
@@ -566,6 +602,24 @@ export function StockSheetButton({ which, dealershipId, trigger }: { which: 'ope
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportStockSheetQuery();
   const [report, setReport] = useState<{ title: string; rows: Row[]; cars: number } | null>(null);
+  // Who looks after the stock (Delivery Team, Sales Admin, System Admin) types the remarks.
+  const canRemark = usePermission().can('sales.stock.manage');
+  const cols = !canRemark
+    ? STOCK_COLUMNS
+    : STOCK_COLUMNS.map((c) =>
+        c.header !== 'REMARKS'
+          ? c
+          : {
+              ...c,
+              edit: (row: Row) => (
+                <RemarksCell
+                  key={Number(row.vehicleId)}
+                  row={row}
+                  onSaved={(remarks) => setReport((s) => s && { ...s, rows: s.rows.map((x) => (x.vehicleId === row.vehicleId ? { ...x, remarks } : x)) })}
+                />
+              ),
+            },
+      );
   const open = async () => {
     try {
       const all = (await load({ dealershipId }).unwrap()) as Row[];
@@ -599,7 +653,7 @@ export function StockSheetButton({ which, dealershipId, trigger }: { which: 'ope
           title={report.title}
           periodLabel={`as on ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-')}`}
           rows={report.rows}
-          cols={STOCK_COLUMNS}
+          cols={cols}
           format="a4"
           sheetName={report.title}
           summary={`${report.cars} cars.`}

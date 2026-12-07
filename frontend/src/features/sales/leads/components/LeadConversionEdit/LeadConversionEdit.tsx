@@ -1,3 +1,4 @@
+import { ColorSelect } from '../../../components/ColorSelect';
 import { PHONE_HINT } from '@/shared/lib';
 import { type FilerStatus, FilerStatusInput } from '../FilerStatusInput';
 import { BankInput } from '../../../components/BankInput/BankInput';
@@ -196,7 +197,7 @@ export function LeadConversionEdit({ lead }: { lead: Lead }) {
             <VariantPicker id="ce-variant" value={v.variant} onChange={(variant) => setV((s) => ({ ...s, variant }))} invalid={!!err('variant')} modelId={Number(v.interestedModelId) || null} dealershipId={lead.dealershipId} />
           </Field>
           <Field label="Vehicle colour" htmlFor="ce-color" required error={err('preferredColor')}>
-            <Input id="ce-color" value={v.preferredColor} onChange={set('preferredColor')} invalid={!!err('preferredColor')} />
+            <ColorSelect id="ce-color" value={v.preferredColor} onChange={(preferredColor) => set('preferredColor')({ target: { value: preferredColor } } as never)} invalid={!!err('preferredColor')} modelId={(v as { interestedModelId?: string }).interestedModelId ?? lead.interestedModelId} modelName={v.variant || lead.modelName} dealershipId={lead.dealershipId} />
           </Field>
           <Field label="Customer type" htmlFor="ce-type">
             <Select id="ce-type" value={v.customerType} onChange={set('customerType')}>

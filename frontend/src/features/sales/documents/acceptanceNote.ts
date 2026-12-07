@@ -1,4 +1,5 @@
 import type { AcceptanceNote } from '../salesApi';
+import { blankNvd, buildNvdPdf, type NvdForm, nvdFrom } from './nvd';
 import { type BuiltPdf, loadImage } from './pdf';
 
 /**
@@ -6,7 +7,7 @@ import { type BuiltPdf, loadImage } from './pdf';
  * Everything starts from the order, the car and the customer; the receiver's name, CNIC and contact and the user's name
  * are typed when it is printed (or left to write by hand), and any value can be corrected.
  */
-export type AcceptanceForm = {
+export type AcceptanceForm = NvdForm & {
   date: string;
   time: string;
   invoiceNo: string;
@@ -43,12 +44,40 @@ export type AcceptanceForm = {
   salesperson: string;
 };
 
+const CITIES = [
+  'Islamabad', 'Rawalpindi', 'Lahore', 'Karachi', 'Peshawar', 'Quetta', 'Faisalabad', 'Multan', 'Gujranwala', 'Sialkot', 'Hyderabad', 'Abbottabad',
+  'Mansehra', 'Murree', 'Kotli', 'Mirpur', 'Muzaffarabad', 'Bhimber', 'Rawalakot', 'Bagh', 'Sargodha', 'Bahawalpur', 'Gujrat', 'Jhelum', 'Chakwal',
+  'Attock', 'Wah Cantt', 'Taxila', 'Sahiwal', 'Okara', 'Sukkur', 'Larkana', 'Mardan', 'Swat', 'Kohat', 'Bannu', 'Haripur', 'Nowshera', 'Gilgit',
+  'Skardu', 'Chitral', 'Mianwali', 'Khushab', 'Sheikhupura', 'Kasur', 'Jhang', 'Sadiqabad', 'Rahim Yar Khan', 'Dera Ghazi Khan', 'Dera Ismail Khan',
+  'Mandi Bahauddin', 'Narowal', 'Hafizabad', 'Gwadar', 'Khuzdar', 'Nawabshah', 'Mingora', 'Charsadda', 'Swabi', 'Tarbela', 'Fateh Jang', 'Hasan Abdal',
+];
+const properCase = (v: string) => v.replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * The city an address is in: a known city named in it ("House 5, Sector G-10, Islamabad"), or the word after "district" / "city"
+ * ("Po Khas, district Kotli Pakistan" gives Kotli). Empty when the address names none.
+ */
+export function cityFromAddress(address: string): string {
+  const a = ' ' + address.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const named = a.match(/\b(?:district|dist|city|tehsil|tehsel|town of)\s+([a-z]+(?:\s[a-z]+)?)/);
+  if (named) {
+    const words = named[1]!.split(' ');
+    const two = words.join(' ');
+    const city = CITIES.find((c) => c.toLowerCase() === two) ? two : words[0]!;
+    if (!['pakistan', 'pk', 'of'].includes(city)) return properCase(city);
+  }
+  // Longest names first, so "Dera Ismail Khan" is found before anything shorter.
+  const hit = [...CITIES].sort((x, y) => y.length - x.length).find((c) => a.includes(' ' + c.toLowerCase() + ' '));
+  return hit ?? '';
+}
+
 /** 24-NOV-2026, Pakistan date. */
 export const noteDate = (d = new Date()) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-').toUpperCase();
 
 /** An empty note for typing everything by hand (no order or lead): today's date, Jetour and this year. */
 export function blankAcceptanceForm(): AcceptanceForm {
   return {
+    ...blankNvd(),
     date: noteDate(),
     time: '',
     invoiceNo: '',
@@ -85,6 +114,8 @@ export function blankAcceptanceForm(): AcceptanceForm {
 /** The form's starting values, from what the order knows. The receiver and the user are left empty. */
 export function acceptanceFormFrom(n: AcceptanceNote): AcceptanceForm {
   return {
+    // The New Vehicle Delivery form: dated the day the car was (or is being) handed over.
+    ...nvdFrom(n, noteDate(n.deliveredOn ? new Date(`${n.deliveredOn}T12:00:00+05:00`) : new Date())),
     date: noteDate(),
     time: '',
     invoiceNo: n.invoiceNo ?? '',
@@ -109,7 +140,7 @@ export function acceptanceFormFrom(n: AcceptanceNote): AcceptanceForm {
     invoiceAttached: n.invoiceNo ? 'yes' : '',
     customerCode: '',
     warrantyNo: '',
-    city: n.city ?? '',
+    city: n.city || cityFromAddress(n.address ?? ''),
     email: n.ownerEmail ?? '',
     // Where the car was handed over: the day (as 24-NOV-2026) and the odometer reading.
     mileage: n.odometerKm != null ? `${n.odometerKm.toLocaleString('en-GB')} km` : '',
@@ -581,6 +612,7 @@ export async function buildAllDocumentsPdf(f: AcceptanceForm, fileLabel: string)
   await buildUndertakingsPdf(f, fileLabel, { into, newPage: true });
   await buildGatePassPdf(f, fileLabel, { into, newPage: true });
   await buildSsiPdf(f, fileLabel, { into, newPage: true });
+  await buildNvdPdf(f, fileLabel, { into, newPage: true });
   return { doc: into, fileName: `Delivery documents - ${fileLabel}.pdf`.replace(/[\\/:*?"<>|]/g, '') };
 }
 
@@ -736,8 +768,9 @@ export async function buildSsiPdf(f: AcceptanceForm, fileLabel: string, opts?: B
 
   text('SSI (Sales Satisfaction Index)', 650 - 135, 61, 'bold', 14);
   // ---- Customer ----
-  field('Customer Name', 43, 164, 745, 104, f.owner);
-  field('City', 781, 815, 994, 104, f.city);
+  field('Customer Name', 43, 164, 505, 104, f.owner);
+  field('PBO No.', 520, 575, 745, 104, f.orderNo);
+  field('City', 781, 815, 994, 104, f.city.trim() || cityFromAddress(f.address));
   field('Date', 1018, 1053, 1264, 104, f.date);
   field('Customer Address', 43, 164, 1264, 130, f.address);
   field('Phone (Home)', 43, 150, 297, 161);
@@ -745,7 +778,6 @@ export async function buildSsiPdf(f: AcceptanceForm, fileLabel: string, opts?: B
   field('Cell', 527, 556, 700, 161, f.contact);
   field('Email', 722, 763, 1264, 161, f.email);
   text('Make Code:  ' + (f.make ? f.make.charAt(0) + f.make.slice(1).toLowerCase() : 'Jetour'), 43, 191);
-  field('PBO No.', 722, 785, 1264, 191, f.orderNo);
 
   // ---- The car ----
   const cols = [43, 275, 432, 697, 883, 1264];

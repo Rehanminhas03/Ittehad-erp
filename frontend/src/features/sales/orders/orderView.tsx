@@ -1,3 +1,4 @@
+import { ColorSelect } from '../components/ColorSelect';
 import { type FilerStatus, FilerStatusInput, filerLabel } from '../leads/components/FilerStatusInput';
 import { z } from 'zod';
 import { Link } from 'react-router';
@@ -218,7 +219,14 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { name: 'referredBy', label: 'Referred by', type: 'text' },
       { name: 'modelId', label: 'Model', type: 'select', required: true, useOptions: useVehicleModelOptions },
       { name: 'variant', label: 'Variant', type: 'text' },
-      { name: 'color', label: 'Colour', type: 'text' },
+      {
+        name: 'color',
+        label: 'Colour',
+        type: 'custom',
+        render: ({ id, value, onChange, invalid, values }) => (
+          <ColorSelect id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelId={Number(values.modelId) || null} modelName={String(values.variant || values.modelName || '')} dealershipId={Number(values.dealershipId) || null} />
+        ),
+      },
       {
         name: 'expectedDelivery',
         label: 'Expected delivery',

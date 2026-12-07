@@ -1,3 +1,4 @@
+import { ColorSelect } from '../components/ColorSelect';
 import { ReceiveCarButton } from './VehicleReceived';
 import { StockReportButtons } from '../exports/BookingsReport';
 import { Link } from 'react-router';
@@ -83,6 +84,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
       { key: 'pdiStatus', header: 'PDI', render: (v) => <PdiBadge status={v.pdiStatus} /> },
       { key: 'orderNo', header: 'Order', render: (v) => (v.orderNo ? <span className="font-mono text-xs">{v.orderNo}</span> : muted('Free')) },
       { key: 'customerName', header: 'Customer', render: (v) => muted(v.customerName) },
+      { key: 'stockRemarks', header: 'Remarks', render: (v) => muted(v.stockRemarks) },
       // A car still on its way: the Delivery Team marks it received right here.
       { key: 'receive', header: '', className: 'w-px text-right', render: (v) => <ReceiveCarButton car={v} /> },
     ],
@@ -111,6 +113,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
           ),
       },
       { label: 'PDI', value: (v) => <PdiBadge status={v.pdiStatus} /> },
+      { label: 'Remarks (stock sheet)', value: (v) => v.stockRemarks },
       { label: 'Notes', value: (v) => v.notes },
       { label: 'Registered', value: (v) => formatDateTime(v.createdAt) },
     ],
@@ -150,7 +153,14 @@ export const stockView: EntityViewConfig<StockVehicle> = {
           <VariantPicker id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelId={Number(values.modelId) || null} dealershipId={Number(values.dealershipId) || null} />
         ),
       },
-      { name: 'color', label: 'Colour', type: 'text' },
+      {
+        name: 'color',
+        label: 'Colour',
+        type: 'custom',
+        render: ({ id, value, onChange, invalid, values }) => (
+          <ColorSelect id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelId={Number(values.modelId) || null} modelName={String(values.variant || values.modelName || '')} dealershipId={Number(values.dealershipId) || null} access={[P.stockManage]} />
+        ),
+      },
       { name: 'modelYear', label: 'Model year', type: 'number' },
       // The PDI is entered when the car is received: done, pending, or not clear (with the issue).
       {
@@ -170,6 +180,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
           />
         ),
       },
+      { name: 'stockRemarks', label: 'Remarks (stock sheet)', type: 'text', span: 2, mode: 'edit' },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ],
     createSchema: z
@@ -177,7 +188,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
       .superRefine((v, c) => {
         if (v.pdiStatus === 'issue' && !String(v.pdiIssue ?? '').trim()) c.addIssue({ code: 'custom', path: ['pdiStatus'], message: 'Describe the issue found in the PDI' });
       }),
-    updateSchema: z.object(fields),
+    updateSchema: z.object({ ...fields, stockRemarks: optionalText(500) }),
     toFormValues: (v) => ({ ...v, modelId: String(v.modelId) }),
   },
   api: {

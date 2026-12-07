@@ -89,7 +89,7 @@ export async function exportStockSheet(ctx: EntityCtx, q: { dealershipId?: numbe
   return query<Record<string, unknown>>(
     ctx.tx,
     sql`select ${vehicle.id}::int as "vehicleId", m.brand || ' ' || m.name as "model", ${vehicle.variant} as "variant", ${vehicle.color} as "color",
-               ${vehicle.engineNo} as "engineNo", ${vehicle.vin} as "chassisNo", ${vehicle.status} as "status",
+               ${vehicle.engineNo} as "engineNo", ${vehicle.vin} as "chassisNo", ${vehicle.status} as "status", ${vehicle.stockRemarks} as "remarks",
                so.id::int as "orderId", so.order_no as "orderNo", so.pbo_no as "pboNo", c.full_name as "customerName",
                coalesce((select (max(a.occurred_at) at time zone 'Asia/Karachi')::date::text from audit.audit_log a
                           where a.entity_type = 'master.vehicle' and a.entity_id = ${vehicle.id}::text and a.action = 'status.update' and a.changes->>'status' = 'received'),

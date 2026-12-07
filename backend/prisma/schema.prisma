@@ -745,6 +745,8 @@ model Vehicle {
   lastServiceOn        DateTime?           @map("last_service_on") @db.Date
   lastOdometerKm       Int?                @map("last_odometer_km")
   /// PDI (pre-delivery inspection) when the car was received: done | pending | issue (not clear, see pdi_issue).
+  /// Remarks on the car while it is in stock (the last column of the stock sheets).
+  stockRemarks         String?             @map("stock_remarks")
   pdiStatus            String?             @map("pdi_status")
   pdiIssue             String?             @map("pdi_issue")
   pdiRecordedAt        DateTime?           @map("pdi_recorded_at") @db.Timestamptz(6)
@@ -2483,6 +2485,7 @@ model AccessoryVoucher {
   items              Json
   discountPricePct   Decimal  @default(0) @map("discount_price_pct") @db.Decimal(5, 2)
   discountInstallPct Decimal  @default(0) @map("discount_install_pct") @db.Decimal(5, 2)
+  discountAmount     Decimal  @default(0) @map("discount_amount") @db.Decimal(14, 2)
   advance            Decimal  @default(0) @db.Decimal(14, 2)
   notes              String?
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

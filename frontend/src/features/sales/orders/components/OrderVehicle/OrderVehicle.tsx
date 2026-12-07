@@ -1,3 +1,4 @@
+import { ColorSelect } from '../../../components/ColorSelect';
 import { useState } from 'react';
 import { Badge, Button, Field, Input, Section, StatusBadge } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -84,7 +85,7 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
       {colouring && (
         <div className="mb-4 grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-3">
           <Field label="New colour" htmlFor="ov-colour" required hint="When the head office has changed the colour the customer asked for">
-            <Input id="ov-colour" value={colour} onChange={(e) => setColour(e.target.value)} />
+            <ColorSelect id="ov-colour" value={colour} onChange={setColour} modelId={order.modelId} modelName={order.variant ?? order.modelName} dealershipId={order.dealershipId} />
           </Field>
           <div className="flex gap-2 sm:col-span-2">
             <Button loading={savingColour} disabled={!colour.trim() || colour.trim() === (order.color ?? '')} onClick={() => void submitColour()}>

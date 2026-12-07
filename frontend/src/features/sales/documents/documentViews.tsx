@@ -1,3 +1,4 @@
+import { ColorSelect } from '../components/ColorSelect';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
@@ -203,7 +204,14 @@ export const quotationView: EntityViewConfig<Quotation> = {
       { name: 'withholdingTaxNonFiler', label: 'Withholding tax — non-filer (PKR)', type: 'money', visible: (perm) => !isJetourStaff(perm) && !isCsmStaff(perm) },
       { name: 'variant', label: 'Variant', type: 'text' },
       { name: 'referredBy', label: 'Referred by', type: 'text', hint: 'Optional: who asked for this quotation, e.g. the General Manager. Printed on it and shown in the list' },
-      { name: 'color', label: 'Colour (exterior)', type: 'text' },
+      {
+        name: 'color',
+        label: 'Colour (exterior)',
+        type: 'custom',
+        render: ({ id, value, onChange, invalid, values }) => (
+          <ColorSelect id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} modelId={Number(values.modelId) || null} modelName={String(values.variant || values.modelName || '')} dealershipId={Number(values.dealershipId) || null} />
+        ),
+      },
       { name: 'interiorColor', label: 'Interior colour', type: 'text', hint: 'Optional', visible: isJetourStaff },
       { name: 'employeeName', label: 'Employee name', type: 'text', hint: 'Optional: only when the customer wants it on the quotation', visible: isJetourStaff },
       { name: 'employeeNo', label: 'Employee ID', type: 'text', hint: 'Optional', visible: isJetourStaff },

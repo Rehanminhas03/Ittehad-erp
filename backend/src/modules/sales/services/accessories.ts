@@ -80,12 +80,13 @@ export async function updateAccessory(ctx: EntityCtx, id: number, input: z.outpu
 export const INSTALLATION_TAX_PCT = 5;
 
 /** Whole rupees. The overall discount applies to the prices (after the item discounts) and to the installation; the tax is on the installation after its discount. */
-export function voucherTotals(lines: Line[], pricePct: number, installPct: number, advance: number) {
+export function voucherTotals(lines: Line[], pricePct: number, installPct: number, advance: number, discountAmount = 0) {
   const sum = (f: (l: Line) => number) => lines.reduce((n, l) => n + f(l), 0);
   const priceTotal = sum((l) => l.price);
   const installationTotal = sum((l) => l.installation);
   const itemDiscount = sum((l) => l.discount);
-  const priceDiscount = Math.round(((priceTotal - itemDiscount) * pricePct) / 100);
+  const pctDiscount = Math.round(((priceTotal - itemDiscount) * pricePct) / 100);
+  const priceDiscount = pctDiscount + Math.min(discountAmount, Math.max(0, priceTotal - itemDiscount - pctDiscount));
   const installationDiscount = Math.round((installationTotal * installPct) / 100);
   const installationTaxPct = INSTALLATION_TAX_PCT;
   const installationTax = Math.round(((installationTotal - installationDiscount) * installationTaxPct) / 100);
@@ -107,6 +108,7 @@ async function present(ctx: EntityCtx, rows: VoucherRow[]) {
     const items = r.items as unknown as Line[];
     const pricePct = Number(r.discountPricePct);
     const installPct = Number(r.discountInstallPct);
+    const discountAmount = Number(r.discountAmount);
     const advance = Number(r.advance);
     const payments = paid
       .filter((p) => Number(p.voucherId) === Number(r.id))
@@ -118,7 +120,7 @@ async function present(ctx: EntityCtx, rows: VoucherRow[]) {
         receivedOn: String(p.receivedOn).slice(0, 10),
         receivedByName: name.get(Number(p.createdById)) ?? null,
       }));
-    const totals = voucherTotals(items, pricePct, installPct, advance);
+    const totals = voucherTotals(items, pricePct, installPct, advance, discountAmount);
     const received = advance + payments.reduce((n, p) => n + p.amount, 0);
     return {
       id: Number(r.id),
@@ -138,6 +140,7 @@ async function present(ctx: EntityCtx, rows: VoucherRow[]) {
       items,
       discountPricePct: pricePct,
       discountInstallPct: installPct,
+      discountAmount,
       advance,
       ...totals,
       received,
@@ -200,8 +203,12 @@ async function linesOf(ctx: EntityCtx, dealershipId: number, chosen: { accessory
   });
 }
 
-function checkAdvance(lines: Line[], input: { discountPricePct: number; discountInstallPct: number; advance: number }) {
-  if (voucherTotals(lines, input.discountPricePct, input.discountInstallPct, input.advance).balance < 0) {
+function checkAdvance(lines: Line[], input: { discountPricePct: number; discountInstallPct: number; discountAmount: number; advance: number }) {
+  const base = voucherTotals(lines, input.discountPricePct, 0, 0);
+  if (input.discountAmount > base.priceTotal - base.itemDiscount - base.priceDiscount) {
+    throw validationError([{ in: 'body', path: 'discountAmount', message: 'The discount on amount is more than the prices left after the other discounts' }]);
+  }
+  if (voucherTotals(lines, input.discountPricePct, input.discountInstallPct, input.advance, input.discountAmount).balance < 0) {
     throw validationError([{ in: 'body', path: 'advance', message: 'The advance is more than the total' }]);
   }
 }
@@ -211,6 +218,7 @@ export async function createAccessoryVoucher(ctx: EntityCtx, input: z.output<typ
   await jetour(ctx, dealershipId);
   if (!holds(ctx, dealershipId, P.accessoriesCreate)) throw forbidden('You cannot issue accessories vouchers');
   const items = await linesOf(ctx, dealershipId, chosen);
+  if (input.discountAmount && !holds(ctx, dealershipId, P.accessoriesManage)) throw forbidden('Only a Manager gives a discount in rupees');
   checkAdvance(items, input);
   const row = await ctx.tx.accessoryVoucher.create({
     data: {
@@ -234,10 +242,11 @@ export async function updateAccessoryVoucher(ctx: EntityCtx, id: number, input: 
   if (!canEdit(ctx, dealershipId, Number(r.ownerId))) throw forbidden('Only whoever issued the voucher, or a Manager, changes it');
   const { items: chosen, ...rest } = input;
   const items = await linesOf(ctx, dealershipId, chosen, r.items as unknown as Line[]);
+  if (input.discountAmount !== Number(r.discountAmount) && !holds(ctx, dealershipId, P.accessoriesManage)) throw forbidden('Only a Manager gives a discount in rupees');
   checkAdvance(items, input);
   // The total cannot drop below what has already been received.
   const later = (await ctx.tx.accessoryPayment.findMany({ where: { voucherId: id }, select: { amount: true } })).reduce((n, p) => n + Number(p.amount), 0);
-  if (voucherTotals(items, input.discountPricePct, input.discountInstallPct, input.advance + later).balance < 0) {
+  if (voucherTotals(items, input.discountPricePct, input.discountInstallPct, input.advance + later, input.discountAmount).balance < 0) {
     throw validationError([{ in: 'body', path: 'advance', message: 'The total would be less than what has already been received' }]);
   }
   await ctx.tx.accessoryVoucher.update({ where: { id }, data: { ...rest, items, updatedAt: new Date(), updatedById: ctx.access.userId }, select: { id: true } });

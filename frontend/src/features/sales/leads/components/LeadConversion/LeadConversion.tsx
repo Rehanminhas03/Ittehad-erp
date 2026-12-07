@@ -1,3 +1,4 @@
+import { ColorSelect } from '../../../components/ColorSelect';
 import { PHONE_HINT } from '@/shared/lib';
 import { useEffect, useState } from 'react';
 import { BankInput } from '../../../components/BankInput/BankInput';
@@ -255,7 +256,7 @@ export function LeadConversion({ lead }: { lead: Lead }) {
             />
           </Field>
           <Field label="Vehicle colour" htmlFor="cv-color" required error={errors.preferredColor}>
-            <Input id="cv-color" value={v.preferredColor} onChange={set('preferredColor')} invalid={!!errors.preferredColor} />
+            <ColorSelect id="cv-color" value={v.preferredColor} onChange={(preferredColor) => set('preferredColor')({ target: { value: preferredColor } } as never)} invalid={!!errors.preferredColor} modelId={(v as { interestedModelId?: string }).interestedModelId ?? lead.interestedModelId} modelName={v.variant || lead.modelName} dealershipId={lead.dealershipId} />
           </Field>
           <Field label="Customer email" htmlFor="cv-email" hint="Optional" error={errors.email}>
             <Input id="cv-email" type="email" value={v.email} onChange={set('email')} invalid={!!errors.email} />
