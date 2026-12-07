@@ -15,6 +15,7 @@ import { ppfForms } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { PpfPhotoBody } from '../schemas';
 import { receivePpfSlot } from './ppfSlots';
+import { deliveryView } from './ppfDelivery';
 
 /** Pictures per voucher for each side (the salesperson's, the PPF team's). */
 export const PPF_PHOTOS_PER_SIDE = 25;
@@ -59,7 +60,9 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
     select: { handoverOn: true, handoverNote: true, salesReceivedAt: true, salesReceivedById: true, bayStatus: true, receivedOn: true, bayReceivedById: true },
   });
   const photos = await ctx.tx.ppfPhoto.findMany({ where: { ppfFormId: formId }, orderBy: [{ id: 'asc' }] });
-  const ids = [f.salesReceivedById, f.bayReceivedById, ...photos.map((p) => p.createdById)].filter((x) => x != null).map(Number);
+  const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
+  const delivery = await ctx.tx.ppfDelivery.findFirst({ where: { OR: [{ ppfFormId: formId }, ...(slot ? [{ ppfSlotId: slot.id }] : [])] } });
+  const ids = [delivery?.createdById, f.salesReceivedById, f.bayReceivedById, ...photos.map((p) => p.createdById)].filter((x) => x != null).map(Number);
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, fullName: true } }) : [];
   const name = new Map(users.map((u) => [Number(u.id), u.fullName]));
   const by = (id: unknown) => (id == null ? null : (name.get(Number(id)) ?? null));
@@ -72,6 +75,7 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
     bayReceivedByName: by(f.bayReceivedById),
     side: team ? ('ppf' as const) : sales ? ('sales' as const) : null,
     maxPerSide: PPF_PHOTOS_PER_SIDE,
+    delivery: delivery ? deliveryView(delivery, by(delivery.createdById)) : null,
     photos: await Promise.all(
       photos.map(async (p) => ({
         id: Number(p.id),

@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button, ErrorState, PageHeader, Section, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
-import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from '../documents/labels';
+import { PPF_COVERAGES, PPF_FINISHES, ppfLabel, ppfPackageText } from '../documents/labels';
 import { P } from '../permissions';
 import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useGetPpfFormQuery, useListPpfSlotsQuery, useReceivePpfSlotMutation } from '../salesApi';
 import { dayTone } from './PpfDayList';
 import { PpfSlotDetail } from './PpfSlotDetail';
+import { BookingDelivery } from './PpfDelivery';
+import { PpfPaymentButton } from './PpfPayments';
 
 const long = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
@@ -119,16 +121,17 @@ export default function PpfSlotDayPage() {
                 <Row label="CNIC" value={form.customerCnic} />
                 <Row label="Address" value={form.customerAddress} />
                 <Row label="PBO / CBO no." value={form.pboNo} />
-                <Row label="Coverage" value={PPF_COVERAGES.find((c) => c.value === form.coverage)?.label} />
-                <Row label="Protection package" value={PPF_PACKAGES.find((p) => p.value === form.protectionPackage)?.label ?? form.coverageDetails} />
-                <Row label="Finish" value={PPF_FINISHES.find((c) => c.value === form.finish)?.label} />
+                <Row label="Coverage" value={ppfLabel(PPF_COVERAGES, form.coverage)} />
+                <Row label="Protection package" value={ppfPackageText(form.protectionPackage, form.coverageDetails)} />
+                <Row label="Finish" value={ppfLabel(PPF_FINISHES, form.finish)} />
                 <Row label="Film brand" value={form.filmBrand} />
                 <Row label="Amount" value={`PKR ${Number(form.amount).toLocaleString('en-GB')}`} />
                 <Row label="Discount" value={`PKR ${Number(form.discount).toLocaleString('en-GB')}`} />
                 <Row label="Price" value={`PKR ${Number(form.totalAmount).toLocaleString('en-GB')}`} />
-                <Row label="Paid" value={`PKR ${Number(form.advancePaid).toLocaleString('en-GB')}`} />
-                <Row label="Un-paid" value={`PKR ${(Number(form.totalAmount) - Number(form.advancePaid)).toLocaleString('en-GB')}`} />
-                <Row label="Sales executive" value={form.ownerName} />
+                <Row label="Paid" value={`PKR ${Number(form.receivedAmount ?? form.advancePaid).toLocaleString('en-GB')}`} />
+                <Row label="Un-paid" value={`PKR ${Number(form.balanceAmount ?? 0).toLocaleString('en-GB')}`} />
+                <Row label="Sales executive" value={form.salesExecutiveName} />
+                <Row label="Referred by" value={form.referredBy} />
                 <Row label="Customer hands over on" value={form.handoverOn ? formatDate(form.handoverOn) : null} />
                 <Row label="Hand-over details" value={form.handoverNote} />
                 <Row label="Notes" value={form.notes} />
@@ -157,7 +160,9 @@ export default function PpfSlotDayPage() {
 
           {canManage && day.bookingId && (
             <Section compact title="PPF team">
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                {!day.blocked && <BookingDelivery bookingId={day.bookingId} ppfFormId={day.ppfFormId} received={!!day.receivedOn} who={day.customerName} />}
+                {day.ppfFormId && <PpfPaymentButton formId={day.ppfFormId} due={form ? Number(form.balanceAmount ?? 0) : undefined} />}
                 {!day.blocked && !day.finishedOn && !day.receivedOn && (
                   <Button loading={receiving} onClick={() => void run(() => receive({ id: day.bookingId! }).unwrap(), 'Car marked as received')}>
                     Mark car received

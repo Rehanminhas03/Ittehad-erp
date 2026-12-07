@@ -4592,12 +4592,8 @@
           },
           "coverage": {
             "type": "string",
-            "enum": [
-              "full_body",
-              "front_package",
-              "partial",
-              "custom"
-            ]
+            "minLength": 1,
+            "maxLength": 80
           },
           "coverageDetails": {
             "type": "string",
@@ -4606,10 +4602,8 @@
           },
           "protectionPackage": {
             "type": "string",
-            "enum": [
-              "nenotek_prime",
-              "proskin_platinum"
-            ]
+            "minLength": 1,
+            "maxLength": 200
           },
           "customerName": {
             "type": "string",
@@ -4636,6 +4630,14 @@
             "nullable": true,
             "maxLength": 120
           },
+          "referredBy": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "referredAsExecutive": {
+            "type": "boolean"
+          },
           "handoverOn": {
             "type": "string",
             "nullable": true,
@@ -4653,10 +4655,8 @@
           },
           "finish": {
             "type": "string",
-            "enum": [
-              "gloss",
-              "matte"
-            ],
+            "minLength": 1,
+            "maxLength": 40,
             "default": "gloss"
           },
           "warrantyYears": {
@@ -5561,6 +5561,245 @@
           "updatedByName"
         ]
       },
+      "PpfCommission": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "string"
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "sales": {
+                  "type": "string"
+                },
+                "commission": {
+                  "type": "string"
+                },
+                "vouchers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "formNo": {
+                        "type": "string"
+                      },
+                      "soldOn": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "customer": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "dealershipName": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      },
+                      "discount": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "unpaid": {
+                        "type": "string"
+                      },
+                      "commission": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "formNo",
+                      "soldOn",
+                      "customer",
+                      "dealershipName",
+                      "amount",
+                      "discount",
+                      "price",
+                      "unpaid",
+                      "commission"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "sales",
+                "commission",
+                "vouchers"
+              ]
+            }
+          }
+        },
+        "required": [
+          "month",
+          "all",
+          "count",
+          "total",
+          "staff",
+          "people"
+        ]
+      },
+      "PpfPayments": {
+        "type": "object",
+        "properties": {
+          "formNo": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "total": {
+            "type": "number"
+          },
+          "advance": {
+            "type": "number"
+          },
+          "advanceByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "advanceOn": {
+            "type": "string"
+          },
+          "received": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "canAdd": {
+            "type": "boolean"
+          },
+          "canRemove": {
+            "type": "boolean"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "pay_order",
+                    "bank_draft",
+                    "cheque",
+                    "online_transfer",
+                    "cash"
+                  ]
+                },
+                "reference": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "receivedOn": {
+                  "type": "string"
+                },
+                "receivedByName": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "amount",
+                "method",
+                "reference",
+                "receivedOn",
+                "receivedByName"
+              ]
+            }
+          }
+        },
+        "required": [
+          "formNo",
+          "customerName",
+          "total",
+          "advance",
+          "advanceByName",
+          "advanceOn",
+          "received",
+          "balance",
+          "canAdd",
+          "canRemove",
+          "payments"
+        ]
+      },
+      "PpfPaymentCreate": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 100000000
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "pay_order",
+              "bank_draft",
+              "cheque",
+              "online_transfer",
+              "cash"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "amount",
+          "method",
+          "receivedOn"
+        ]
+      },
       "StandalonePpfCreate": {
         "allOf": [
           {
@@ -5583,6 +5822,11 @@
                 "minimum": 0,
                 "exclusiveMinimum": true
               },
+              "modelName": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 80
+              },
               "variant": {
                 "type": "string",
                 "nullable": true,
@@ -5596,8 +5840,7 @@
             },
             "required": [
               "dealershipId",
-              "customerMobile",
-              "modelId"
+              "customerMobile"
             ]
           }
         ]
@@ -5762,13 +6005,7 @@
             "nullable": true
           },
           "coverage": {
-            "type": "string",
-            "enum": [
-              "full_body",
-              "front_package",
-              "partial",
-              "custom"
-            ]
+            "type": "string"
           },
           "coverageDetails": {
             "type": "string",
@@ -5776,23 +6013,14 @@
           },
           "protectionPackage": {
             "type": "string",
-            "nullable": true,
-            "enum": [
-              "nenotek_prime",
-              "proskin_platinum",
-              null
-            ]
+            "nullable": true
           },
           "filmBrand": {
             "type": "string",
             "nullable": true
           },
           "finish": {
-            "type": "string",
-            "enum": [
-              "gloss",
-              "matte"
-            ]
+            "type": "string"
           },
           "warrantyYears": {
             "type": "integer",
@@ -5900,6 +6128,56 @@
           "maxPerSide": {
             "type": "integer"
           },
+          "delivery": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "deliveredOn": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "nullable": true
+              },
+              "byName": {
+                "type": "string",
+                "nullable": true
+              },
+              "visits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "visit": {
+                      "type": "integer"
+                    },
+                    "dueOn": {
+                      "type": "string"
+                    },
+                    "doneOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "remind": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "visit",
+                    "dueOn",
+                    "doneOn",
+                    "remind"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "deliveredOn",
+              "note",
+              "byName",
+              "visits"
+            ]
+          },
           "photos": {
             "type": "array",
             "items": {
@@ -5953,6 +6231,7 @@
           "bayReceivedByName",
           "side",
           "maxPerSide",
+          "delivery",
           "photos"
         ]
       },
@@ -6266,6 +6545,214 @@
         "required": [
           "dealershipId",
           "slotDate"
+        ]
+      },
+      "PpfDeliveries": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ppfFormId": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "bookingId": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "formNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "customerName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "customerMobile": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "vehicle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "chassisNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "receivedOn": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "ppfFormId",
+                "bookingId",
+                "formNo",
+                "customerName",
+                "customerMobile",
+                "vehicle",
+                "chassisNo",
+                "receivedOn"
+              ]
+            }
+          },
+          "delivered": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "ppfFormId": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "bookingId": {
+                  "type": "integer",
+                  "nullable": true,
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "formNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "customerName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "customerMobile": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "vehicle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "chassisNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "deliveredOn": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "byName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "visit": {
+                        "type": "integer"
+                      },
+                      "dueOn": {
+                        "type": "string"
+                      },
+                      "doneOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "remind": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "visit",
+                      "dueOn",
+                      "doneOn",
+                      "remind"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "ppfFormId",
+                "bookingId",
+                "formNo",
+                "customerName",
+                "customerMobile",
+                "vehicle",
+                "chassisNo",
+                "deliveredOn",
+                "note",
+                "byName",
+                "visits"
+              ]
+            }
+          }
+        },
+        "required": [
+          "waiting",
+          "delivered"
+        ]
+      },
+      "PpfDeliverRequest": {
+        "type": "object",
+        "properties": {
+          "ppfFormId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "bookingId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "deliveredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          }
+        }
+      },
+      "PpfMaintenanceRequest": {
+        "type": "object",
+        "properties": {
+          "visit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "visit"
         ]
       },
       "PpfSlotUpdate": {
@@ -12744,13 +13231,7 @@
             "nullable": true
           },
           "coverage": {
-            "type": "string",
-            "enum": [
-              "full_body",
-              "front_package",
-              "partial",
-              "custom"
-            ]
+            "type": "string"
           },
           "coverageDetails": {
             "type": "string",
@@ -12758,12 +13239,7 @@
           },
           "protectionPackage": {
             "type": "string",
-            "nullable": true,
-            "enum": [
-              "nenotek_prime",
-              "proskin_platinum",
-              null
-            ]
+            "nullable": true
           },
           "customerEmail": {
             "type": "string",
@@ -12781,6 +13257,27 @@
             "type": "string",
             "nullable": true
           },
+          "referredBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "referredAsExecutive": {
+            "type": "boolean"
+          },
+          "salesExecutiveName": {
+            "type": "string",
+            "nullable": true
+          },
+          "commissionAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedAmount": {
+            "type": "string"
+          },
+          "balanceAmount": {
+            "type": "string"
+          },
           "handoverOn": {
             "type": "string",
             "nullable": true
@@ -12794,11 +13291,7 @@
             "nullable": true
           },
           "finish": {
-            "type": "string",
-            "enum": [
-              "gloss",
-              "matte"
-            ]
+            "type": "string"
           },
           "warrantyYears": {
             "type": "integer",
@@ -12932,12 +13425,8 @@
           },
           "coverage": {
             "type": "string",
-            "enum": [
-              "full_body",
-              "front_package",
-              "partial",
-              "custom"
-            ]
+            "minLength": 1,
+            "maxLength": 80
           },
           "coverageDetails": {
             "type": "string",
@@ -12946,10 +13435,8 @@
           },
           "protectionPackage": {
             "type": "string",
-            "enum": [
-              "nenotek_prime",
-              "proskin_platinum"
-            ]
+            "minLength": 1,
+            "maxLength": 200
           },
           "customerName": {
             "type": "string",
@@ -12976,6 +13463,14 @@
             "nullable": true,
             "maxLength": 120
           },
+          "referredBy": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "referredAsExecutive": {
+            "type": "boolean"
+          },
           "handoverOn": {
             "type": "string",
             "nullable": true,
@@ -12993,10 +13488,8 @@
           },
           "finish": {
             "type": "string",
-            "enum": [
-              "gloss",
-              "matte"
-            ]
+            "minLength": 1,
+            "maxLength": 40
           },
           "warrantyYears": {
             "type": "integer",
@@ -31590,13 +32083,7 @@
                       "nullable": true
                     },
                     "coverage": {
-                      "type": "string",
-                      "enum": [
-                        "full_body",
-                        "front_package",
-                        "partial",
-                        "custom"
-                      ]
+                      "type": "string"
                     },
                     "coverageDetails": {
                       "type": "string",
@@ -31604,12 +32091,7 @@
                     },
                     "protectionPackage": {
                       "type": "string",
-                      "nullable": true,
-                      "enum": [
-                        "nenotek_prime",
-                        "proskin_platinum",
-                        null
-                      ]
+                      "nullable": true
                     },
                     "customerEmail": {
                       "type": "string",
@@ -31627,6 +32109,27 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "referredBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "referredAsExecutive": {
+                      "type": "boolean"
+                    },
+                    "salesExecutiveName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "commissionAmount": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "receivedAmount": {
+                      "type": "string"
+                    },
+                    "balanceAmount": {
+                      "type": "string"
+                    },
                     "handoverOn": {
                       "type": "string",
                       "nullable": true
@@ -31640,11 +32143,7 @@
                       "nullable": true
                     },
                     "finish": {
-                      "type": "string",
-                      "enum": [
-                        "gloss",
-                        "matte"
-                      ]
+                      "type": "string"
                     },
                     "warrantyYears": {
                       "type": "integer",
@@ -34088,6 +34587,298 @@
         }
       }
     },
+    "/api/sales/ppf-commission": {
+      "get": {
+        "operationId": "listPpfCommission",
+        "summary": "The salespeople's commission on the PPF sold in a month: everyone's for the PPF team and the commission right, else your own",
+        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own | sales.ppf.slots",
+        "tags": [
+          "PPF commission"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "required": false,
+            "name": "month",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfCommission"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/payments": {
+      "get": {
+        "operationId": "getPpfPayments",
+        "summary": "Everything received on a PPF voucher, who recorded each payment, and what is still due",
+        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own | sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfPayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addPpfPayment",
+        "summary": "Record a payment received on a PPF voucher",
+        "description": "Requires: sales.ppf.update | sales.ppf.update_own | sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfPaymentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfPayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/payments/{paymentId}": {
+      "delete": {
+        "operationId": "removePpfPayment",
+        "summary": "Remove a wrongly recorded payment (a Manager)",
+        "description": "Requires: sales.ppf.update",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "paymentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfPayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/ppf-forms/standalone": {
       "post": {
         "operationId": "createStandalonePpfForm",
@@ -34191,13 +34982,7 @@
                       "nullable": true
                     },
                     "coverage": {
-                      "type": "string",
-                      "enum": [
-                        "full_body",
-                        "front_package",
-                        "partial",
-                        "custom"
-                      ]
+                      "type": "string"
                     },
                     "coverageDetails": {
                       "type": "string",
@@ -34205,12 +34990,7 @@
                     },
                     "protectionPackage": {
                       "type": "string",
-                      "nullable": true,
-                      "enum": [
-                        "nenotek_prime",
-                        "proskin_platinum",
-                        null
-                      ]
+                      "nullable": true
                     },
                     "customerEmail": {
                       "type": "string",
@@ -34228,6 +35008,27 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "referredBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "referredAsExecutive": {
+                      "type": "boolean"
+                    },
+                    "salesExecutiveName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "commissionAmount": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "receivedAmount": {
+                      "type": "string"
+                    },
+                    "balanceAmount": {
+                      "type": "string"
+                    },
                     "handoverOn": {
                       "type": "string",
                       "nullable": true
@@ -34241,11 +35042,7 @@
                       "nullable": true
                     },
                     "finish": {
-                      "type": "string",
-                      "enum": [
-                        "gloss",
-                        "matte"
-                      ]
+                      "type": "string"
                     },
                     "warrantyYears": {
                       "type": "integer",
@@ -35077,6 +35874,224 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PpfSlotBooked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-slots/deliveries": {
+      "get": {
+        "operationId": "listPpfDeliveries",
+        "summary": "Cars received and not yet delivered, and delivered cars with their maintenance visits",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PpfSlot"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfDeliveries"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "deliverPpfCar",
+        "summary": "The car is delivered to the customer, with any note; starts the maintenance reminders",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PpfSlot"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfDeliverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-slots/deliveries/{id}/maintenance": {
+      "post": {
+        "operationId": "markPpfMaintenance",
+        "summary": "The first or second maintenance of a delivered car is done",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PpfSlot"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfMaintenanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
                 }
               }
             }

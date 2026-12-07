@@ -11,6 +11,8 @@ import {
   useMarkPpfHandoverReceivedMutation,
   useRemovePpfPhotoMutation,
 } from '../salesApi';
+import { DeliverCarButton } from './PpfDelivery';
+import { PpfPaymentButton } from './PpfPayments';
 
 type Photo = PpfCar['photos'][number];
 const SIDES = [
@@ -148,6 +150,13 @@ export function PpfCarPanel({ formId }: { formId: number }) {
     ['Hand-over details', car.handoverNote ?? '—'],
     ['Received by the salesperson', car.salesReceivedAt ? `${formatDateTime(car.salesReceivedAt)}${car.salesReceivedByName ? ` · ${car.salesReceivedByName}` : ''}` : 'Not yet'],
     ['Received by the PPF team', car.bayReceivedOn ? `${formatDate(car.bayReceivedOn)}${car.bayReceivedByName ? ` · ${car.bayReceivedByName}` : ''}` : 'Not yet'],
+    ['Delivered to the customer', car.delivery ? `${formatDate(car.delivery.deliveredOn)}${car.delivery.byName ? ` · ${car.delivery.byName}` : ''}` : 'Not yet'],
+    ...(car.delivery
+      ? [
+          ['Delivery notes', car.delivery.note ?? '—'] as [string, string],
+          ...car.delivery.visits.map((v) => [`${v.visit === 1 ? '1st' : '2nd'} maintenance`, v.doneOn ? `Done ${formatDate(v.doneOn)}` : `Due ${formatDate(v.dueOn)}`] as [string, string]),
+        ]
+      : []),
   ];
 
   return (
@@ -189,6 +198,11 @@ export function PpfCarPanel({ formId }: { formId: number }) {
           )}
         </div>
       )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <PpfPaymentButton formId={formId} />
+        {car.side === 'ppf' && !!car.bayReceivedOn && !car.delivery && <DeliverCarButton ppfFormId={formId} />}
+      </div>
 
       {SIDES.map(({ key, title }) => {
         const photos = car.photos.filter((p) => p.side === key);

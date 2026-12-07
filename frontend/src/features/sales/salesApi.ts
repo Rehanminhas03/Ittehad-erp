@@ -25,6 +25,12 @@ export const salesApi = enhancedApi
       createStandalonePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam', 'PpfSlot'] },
       markPpfHandoverReceived: { invalidatesTags: ['PPF form'] },
       markPpfBayReceived: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      // Delivering a car also shows on its voucher.
+      deliverPpfCar: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      markPpfMaintenance: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      // A payment changes the voucher's paid / un-paid everywhere, and the track record.
+      addPpfPayment: { invalidatesTags: ['PPF form', 'SalesTeam'] },
+      removePpfPayment: { invalidatesTags: ['PPF form', 'SalesTeam'] },
       updateQuotation: { invalidatesTags: ['Quotation', 'SalesTeam'] },
       updatePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam'] },
       // A new format changes how every quotation prints.
@@ -52,6 +58,7 @@ export const salesApi = enhancedApi
       clearOrderBalance: { invalidatesTags: ['SalesOrder', 'DeliveryPipeline'] },
       // Cancelling frees the car and returns the lead; the refund cheque steps change the cancellation.
       listCommission: { providesTags: ['SalesOrder'] },
+      listPpfCommission: { providesTags: ['PPF form'] },
       receiveCommission: { invalidatesTags: ['SalesOrder'] },
       undoCommissionReceived: { invalidatesTags: ['SalesOrder'] },
       receiveCommissionMonth: { invalidatesTags: ['SalesOrder'] },

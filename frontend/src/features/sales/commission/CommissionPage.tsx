@@ -43,7 +43,7 @@ export default function CommissionPage() {
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([month, entries]) => ({
         month,
-        entries: [...entries].sort((a, b) => a.earnedOn.localeCompare(b.earnedOn)),
+        entries: [...entries].sort((a, b) => b.earnedOn.localeCompare(a.earnedOn)),
         cars: entries.length,
         earned: sum(entries, (e) => e.amount),
         received: sum(entries.filter((e) => e.status === 'received'), (e) => e.receivedAmount ?? e.amount),

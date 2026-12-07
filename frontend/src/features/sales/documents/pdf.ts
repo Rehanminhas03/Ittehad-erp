@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import type { DeliveryNote, DocumentTemplate, LeaveDocument, PpfDocument, QuotationDocument } from '../salesApi';
-import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES, PPF_VOUCHER_FIELDS, type PpfVoucherField } from './labels';
+import { PPF_COVERAGES, PPF_FINISHES, PPF_VOUCHER_FIELDS, ppfPackageText, type PpfVoucherField } from './labels';
 
 /** Jetour Ittehad's logo ("JETOUR — Ittehad —"), which already carries the dealership's name. */
 const JETOUR_LOGO = '/logo/jetour-ittehad-logo.png';
@@ -1168,10 +1168,12 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   // Coverage, the protection package (older vouchers: the panels written in), finish and film brand.
   const film = [
     labelOf(PPF_COVERAGES, f.coverage).replace(/ \(.*\)$/, ''),
-    f.protectionPackage ? labelOf(PPF_PACKAGES, f.protectionPackage) : f.coverageDetails,
-    labelOf(PPF_FINISHES, f.finish),
+    ppfPackageText(f.protectionPackage, f.coverageDetails),
     f.filmBrand,
-  ].filter(Boolean).join(' · ');
+    labelOf(PPF_FINISHES, f.finish),
+  ]
+    .filter((x, i, all) => !!x && all.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i)
+    .join(' · ');
   const discount = Number(f.pricing.discount) > 0 ? `   (${pkr(f.pricing.amount)} less discount ${pkr(f.pricing.discount)})` : '';
   const values: Record<PpfVoucherField, [string | null, boolean?]> = {
     pbo: [f.pboNo],
@@ -1226,9 +1228,28 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   p.y = Math.max(p.y + 10, 284 - t.signOff.length * (step + 3));
   for (const sign of t.signOff) field(sign, null);
 
-  // Page 2: the terms and conditions (the format's own, else the standard PPF ones) and the signatures.
+  // Page 2: the customer, the car, the PPF and the price agreed (after discount), then the terms and conditions
+  // (the format's own, else the standard PPF ones) and the signatures.
   doc.addPage();
   p.y = 20;
+  for (const [text, value, bold] of [
+    [label('customerName'), values.customerName[0]],
+    ['Contact', f.customer.mobile],
+    [label('vehicle'), values.vehicle[0]],
+    [label('ppf'), film],
+    [label('price'), pkr(f.pricing.total), true],
+  ] as [string, string | null, boolean?][]) {
+    p.font(10, 'bold');
+    doc.text((doc.splitTextToSize(text, labelW - 3) as string[])[0] ?? '', M, p.y);
+    p.font(10, bold ? 'bold' : 'normal');
+    const lines = (value ? doc.splitTextToSize(value, CW - labelW - 2) : ['']) as string[];
+    lines.forEach((l, i) => doc.text(l, M + labelW + 1, p.y + i * 4.6));
+    const bottom = p.y + (lines.length - 1) * 4.6 + 1.8;
+    doc.setDrawColor(...rule);
+    doc.line(M + labelW, bottom, W - M, bottom);
+    p.y = bottom + 5.2;
+  }
+  p.y += 4;
   p.font(12, 'bold');
   doc.text('Terms & Conditions', M, p.y);
   p.y += 6;

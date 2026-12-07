@@ -43,6 +43,8 @@ import {
   CancelOrderBody,
   CommissionListQuery,
   CommissionListSchema,
+  PpfCommissionQuery,
+  PpfCommissionSchema,
   CommissionRateBody,
   CommissionReceiveBody,
   CommissionReceiveMonthBody,
@@ -110,6 +112,12 @@ import {
   VisitRemarksBody,
   VariantImportResultSchema,
   PpfCarSchema,
+  PpfDeliverBody,
+  PpfDeliveriesSchema,
+  PpfMaintenanceBody,
+  PpfPaymentCreate,
+  PpfPaymentParams,
+  PpfPaymentsSchema,
   PpfPhotoBody,
   PpfPhotoDataSchema,
   PpfPhotoParams,
@@ -338,7 +346,49 @@ const quotationActions = new ApiRouter('/sales/quotations', 'Quotation')
   response: QuotationDocumentSchema,
   handler: (ctx) => svc.quotationDocument(ctx, ctx.params.id),
 });
+const ppfCommissionRoutes = new ApiRouter('/sales/ppf-commission', 'PPF commission').route({
+  method: 'get',
+  path: '/',
+  operationId: 'listPpfCommission',
+  summary: "The salespeople's commission on the PPF sold in a month: everyone's for the PPF team and the commission right, else your own",
+  permission: [P.ppfViewAll, P.ppfViewOwn, P.ppfSlots],
+  query: PpfCommissionQuery,
+  response: PpfCommissionSchema,
+  handler: (ctx) => svc.listPpfCommission(ctx, ctx.query),
+});
+
 const ppfActions = new ApiRouter('/sales/ppf-forms', 'PPF form')
+  .route({
+    method: 'get',
+    path: '/:id/payments',
+    operationId: 'getPpfPayments',
+    summary: 'Everything received on a PPF voucher, who recorded each payment, and what is still due',
+    permission: [P.ppfViewAll, P.ppfViewOwn, P.ppfSlots],
+    params: IdParam,
+    response: PpfPaymentsSchema,
+    handler: (ctx) => svc.getPpfPayments(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/payments',
+    operationId: 'addPpfPayment',
+    summary: 'Record a payment received on a PPF voucher',
+    permission: [P.ppfUpdate, P.ppfUpdateOwn, P.ppfSlots],
+    params: IdParam,
+    body: PpfPaymentCreate,
+    response: PpfPaymentsSchema,
+    handler: (ctx) => svc.addPpfPayment(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'delete',
+    path: '/:id/payments/:paymentId',
+    operationId: 'removePpfPayment',
+    summary: 'Remove a wrongly recorded payment (a Manager)',
+    permission: P.ppfUpdate,
+    params: PpfPaymentParams,
+    response: PpfPaymentsSchema,
+    handler: (ctx) => svc.removePpfPayment(ctx, ctx.params.id, ctx.params.paymentId),
+  })
   .route({
     method: 'post',
     path: '/standalone',
@@ -446,6 +496,37 @@ const ppfSlotActions = new ApiRouter('/sales/ppf-slots', 'PpfSlot')
     response: PpfSlotBookedSchema,
     status: 201,
     handler: (ctx) => svc.bookPpfSlot(ctx, ctx.body),
+  })
+  .route({
+    method: 'get',
+    path: '/deliveries',
+    operationId: 'listPpfDeliveries',
+    summary: 'Cars received and not yet delivered, and delivered cars with their maintenance visits',
+    permission: P.ppfSlots,
+    response: PpfDeliveriesSchema,
+    handler: (ctx) => svc.listPpfDeliveries(ctx),
+  })
+  .route({
+    method: 'post',
+    path: '/deliveries',
+    operationId: 'deliverPpfCar',
+    summary: 'The car is delivered to the customer, with any note; starts the maintenance reminders',
+    permission: P.ppfSlots,
+    body: PpfDeliverBody,
+    response: z.object({ id: z.number().int() }),
+    status: 201,
+    handler: (ctx) => svc.deliverPpfCar(ctx, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/deliveries/:id/maintenance',
+    operationId: 'markPpfMaintenance',
+    summary: 'The first or second maintenance of a delivered car is done',
+    permission: P.ppfSlots,
+    params: IdParam,
+    body: PpfMaintenanceBody,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.markPpfMaintenance(ctx, ctx.params.id, ctx.body),
   })
   .route({
     method: 'patch',
@@ -1286,6 +1367,7 @@ const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation'
 
 export const salesRouters = [
   commissionActions,
+  ppfCommissionRoutes,
   cancellationActions,
   leaveActions,
   dashboardActions,

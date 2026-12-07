@@ -435,7 +435,7 @@ export const INVOICE_COLUMNS: Col[] = [
   { header: 'Remarks', value: (r) => text(r.invoiceNotes), w: 28 },
 ];
 
-/** "Invoices received report" for the Invoices received page: the cars whose invoice is recorded, in the order the invoices arrived. */
+/** "Invoices received report" for the Invoices received page: the cars whose invoice is recorded, the latest invoice received first. */
 export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger, which = 'all' }: { period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; trigger?: ReportTrigger; /** All the invoices received, only those not yet given to the customer, or only those given. */ which?: 'all' | 'not_given' | 'given' }) {
   const title = which === 'not_given' ? 'Invoices received, not given to the customer' : which === 'given' ? 'Invoices received and given to the customer' : 'Invoices received report';
   const perm = usePermission();
@@ -448,7 +448,7 @@ export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger
       const all = (await load({ from: period.from, to: period.to, dealershipId }).unwrap()) as Row[];
       const got = all
         .filter((r) => !!text(r.invoiceNo) && (which === 'all' || (which === 'given' ? !!r.invoiceDeliveredAt : !r.invoiceDeliveredAt)))
-        .sort((a, b) => text(a.invoiceReceivedOn).localeCompare(text(b.invoiceReceivedOn)));
+        .sort((a, b) => text(b.invoiceReceivedOn).localeCompare(text(a.invoiceReceivedOn)) || num(b.orderId) - num(a.orderId));
       if (!got.length) return toast.error(which === 'not_given' ? `No received invoices waiting to be given to the customer ${periodLabel}` : which === 'given' ? `No invoices given to the customers ${periodLabel}` : `No invoices received ${periodLabel}`);
       setRows(got.map((r, i) => ({ ...r, sr: i + 1 })));
     } catch (e) {
@@ -496,7 +496,7 @@ export function DeliveredReportButton({ period, periodLabel, dealershipId, by = 
           const d = text(r[by]);
           return !!d && !!text(r.deliveredOn) && (!period.from || d >= period.from) && (!period.to || d <= period.to);
         })
-        .sort((a, b) => text(a.deliveredOn).localeCompare(text(b.deliveredOn)));
+        .sort((a, b) => text(b.deliveredOn).localeCompare(text(a.deliveredOn)) || num(b.orderId) - num(a.orderId));
       if (!inPeriod.length) return toast.error(`No cars delivered ${periodLabel}`);
       setRows(inPeriod.map((r, i) => ({ ...r, sr: i + 1 })));
     } catch (e) {

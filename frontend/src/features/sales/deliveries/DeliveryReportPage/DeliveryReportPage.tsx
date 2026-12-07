@@ -48,7 +48,7 @@ function toCsv(r: DeliveryReport, periodText: string) {
     ...r.byModel.map((m) => [`${m.brand} ${m.model}`, m.delivered, m.avgDaysToDeliver ?? '']),
     [],
     [`By month (${periodText})`, 'Orders booked', 'Cars delivered'],
-    ...r.byMonth.map((m) => [monthName(m.month), m.booked, m.delivered]),
+    ...[...r.byMonth].reverse().map((m) => [monthName(m.month), m.booked, m.delivered]),
   ];
   return lines.map((l) => l.map(esc).join(',')).join('\r\n');
 }
@@ -206,7 +206,7 @@ export default function DeliveryReportPage() {
                 { key: 'booked', header: 'Orders booked', align: 'right' },
                 { key: 'delivered', header: 'Cars delivered', align: 'right' },
               ]}
-              rows={data.byMonth.map((m) => ({ month: monthName(m.month), booked: m.booked, delivered: m.delivered }))}
+              rows={[...data.byMonth].reverse().map((m) => ({ month: monthName(m.month), booked: m.booked, delivered: m.delivered }))}
               empty="No orders booked or delivered in this period"
             />
           </div>

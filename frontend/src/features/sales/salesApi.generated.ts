@@ -2,6 +2,7 @@ import { baseApi as api } from "../../shared/api/baseApi";
 export const addTagTypes = [
   "Lead",
   "Quotation",
+  "PPF commission",
   "PPF form",
   "PpfSlot",
   "DeliveryDocument",
@@ -235,6 +236,48 @@ const injectedRtkApi = api
         }),
         providesTags: ["Quotation"],
       }),
+      listPpfCommission: build.query<
+        ListPpfCommissionApiResponse,
+        ListPpfCommissionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-commission`,
+          params: {
+            month: queryArg.month,
+          },
+        }),
+        providesTags: ["PPF commission"],
+      }),
+      getPpfPayments: build.query<
+        GetPpfPaymentsApiResponse,
+        GetPpfPaymentsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/payments`,
+        }),
+        providesTags: ["PPF form"],
+      }),
+      addPpfPayment: build.mutation<
+        AddPpfPaymentApiResponse,
+        AddPpfPaymentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/payments`,
+          method: "POST",
+          body: queryArg.ppfPaymentCreate,
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      removePpfPayment: build.mutation<
+        RemovePpfPaymentApiResponse,
+        RemovePpfPaymentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/payments/${queryArg.paymentId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
       createStandalonePpfForm: build.mutation<
         CreateStandalonePpfFormApiResponse,
         CreateStandalonePpfFormApiArg
@@ -322,6 +365,35 @@ const injectedRtkApi = api
           url: `/api/sales/ppf-slots`,
           method: "POST",
           body: queryArg.ppfSlotBook,
+        }),
+        invalidatesTags: ["PpfSlot"],
+      }),
+      listPpfDeliveries: build.query<
+        ListPpfDeliveriesApiResponse,
+        ListPpfDeliveriesApiArg
+      >({
+        query: () => ({ url: `/api/sales/ppf-slots/deliveries` }),
+        providesTags: ["PpfSlot"],
+      }),
+      deliverPpfCar: build.mutation<
+        DeliverPpfCarApiResponse,
+        DeliverPpfCarApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-slots/deliveries`,
+          method: "POST",
+          body: queryArg.ppfDeliverRequest,
+        }),
+        invalidatesTags: ["PpfSlot"],
+      }),
+      markPpfMaintenance: build.mutation<
+        MarkPpfMaintenanceApiResponse,
+        MarkPpfMaintenanceApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-slots/deliveries/${queryArg.id}/maintenance`,
+          method: "POST",
+          body: queryArg.ppfMaintenanceRequest,
         }),
         invalidatesTags: ["PpfSlot"],
       }),
@@ -1998,17 +2070,23 @@ export type CreateLeadPpfFormApiResponse = /** status 201 Success */ {
   pboNo: string | null;
   chassisNo: string | null;
   engineNo: string | null;
-  coverage: "full_body" | "front_package" | "partial" | "custom";
+  coverage: string;
   coverageDetails: string | null;
-  protectionPackage: ("nenotek_prime" | "proskin_platinum" | null) | null;
+  protectionPackage: string | null;
   customerEmail: string | null;
   customerAddress: string | null;
   customerCnic?: string | null;
   salespersonName?: string | null;
+  referredBy?: string | null;
+  referredAsExecutive?: boolean;
+  salesExecutiveName?: string | null;
+  commissionAmount?: string | null;
+  receivedAmount?: string;
+  balanceAmount?: string;
   handoverOn?: string | null;
   handoverNote?: string | null;
   filmBrand: string | null;
-  finish: "gloss" | "matte";
+  finish: string;
   warrantyYears: number | null;
   amount: string;
   discount: string;
@@ -2482,6 +2560,25 @@ export type GetQuotationDocumentApiResponse =
 export type GetQuotationDocumentApiArg = {
   id: number;
 };
+export type ListPpfCommissionApiResponse =
+  /** status 200 Success */ PpfCommission;
+export type ListPpfCommissionApiArg = {
+  month?: string;
+};
+export type GetPpfPaymentsApiResponse = /** status 200 Success */ PpfPayments;
+export type GetPpfPaymentsApiArg = {
+  id: number;
+};
+export type AddPpfPaymentApiResponse = /** status 200 Success */ PpfPayments;
+export type AddPpfPaymentApiArg = {
+  id: number;
+  ppfPaymentCreate: PpfPaymentCreate;
+};
+export type RemovePpfPaymentApiResponse = /** status 200 Success */ PpfPayments;
+export type RemovePpfPaymentApiArg = {
+  id: number;
+  paymentId: number;
+};
 export type CreateStandalonePpfFormApiResponse = /** status 201 Success */ {
   id: number;
   dealershipId: number;
@@ -2499,17 +2596,23 @@ export type CreateStandalonePpfFormApiResponse = /** status 201 Success */ {
   pboNo: string | null;
   chassisNo: string | null;
   engineNo: string | null;
-  coverage: "full_body" | "front_package" | "partial" | "custom";
+  coverage: string;
   coverageDetails: string | null;
-  protectionPackage: ("nenotek_prime" | "proskin_platinum" | null) | null;
+  protectionPackage: string | null;
   customerEmail: string | null;
   customerAddress: string | null;
   customerCnic?: string | null;
   salespersonName?: string | null;
+  referredBy?: string | null;
+  referredAsExecutive?: boolean;
+  salesExecutiveName?: string | null;
+  commissionAmount?: string | null;
+  receivedAmount?: string;
+  balanceAmount?: string;
   handoverOn?: string | null;
   handoverNote?: string | null;
   filmBrand: string | null;
-  finish: "gloss" | "matte";
+  finish: string;
   warrantyYears: number | null;
   amount: string;
   discount: string;
@@ -2583,6 +2686,22 @@ export type ListPpfSlotsApiArg = {
 export type BookPpfSlotApiResponse = /** status 201 Success */ PpfSlotBooked;
 export type BookPpfSlotApiArg = {
   ppfSlotBook: PpfSlotBook;
+};
+export type ListPpfDeliveriesApiResponse =
+  /** status 200 Success */ PpfDeliveries;
+export type ListPpfDeliveriesApiArg = void;
+export type DeliverPpfCarApiResponse = /** status 201 Success */ {
+  id: number;
+};
+export type DeliverPpfCarApiArg = {
+  ppfDeliverRequest: PpfDeliverRequest;
+};
+export type MarkPpfMaintenanceApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type MarkPpfMaintenanceApiArg = {
+  id: number;
+  ppfMaintenanceRequest: PpfMaintenanceRequest;
 };
 export type UpdatePpfSlotApiResponse = /** status 200 Success */ {
   ok: true;
@@ -4320,18 +4439,20 @@ export type PpfFormCreate = {
   pboNo?: string | null;
   chassisNo?: string | null;
   engineNo?: string | null;
-  coverage: "full_body" | "front_package" | "partial" | "custom";
+  coverage: string;
   coverageDetails?: string | null;
-  protectionPackage: "nenotek_prime" | "proskin_platinum";
+  protectionPackage: string;
   customerName: string;
   customerEmail: string;
   customerAddress: string;
   customerCnic: string;
   salespersonName?: string | null;
+  referredBy?: string | null;
+  referredAsExecutive?: boolean;
   handoverOn?: string | null;
   handoverNote?: string | null;
   filmBrand?: string | null;
-  finish?: "gloss" | "matte";
+  finish?: string;
   warrantyYears?: number | null;
   amount: string;
   discount?: string;
@@ -4514,10 +4635,61 @@ export type QuotationDocument = {
     bookingAmount: string | null;
   };
 };
+export type PpfCommission = {
+  month: string;
+  all: boolean;
+  count: number;
+  total: string;
+  staff: string[];
+  people: {
+    name: string | null;
+    sales: string;
+    commission: string;
+    vouchers: {
+      id: number;
+      formNo: string;
+      soldOn: string;
+      customer: string | null;
+      dealershipName: string;
+      amount: string;
+      discount: string;
+      price: string;
+      unpaid: string;
+      commission: string;
+    }[];
+  }[];
+};
+export type PpfPayments = {
+  formNo: string;
+  customerName: string | null;
+  total: number;
+  advance: number;
+  advanceByName: string | null;
+  advanceOn: string;
+  received: number;
+  balance: number;
+  canAdd: boolean;
+  canRemove: boolean;
+  payments: {
+    id: number;
+    amount: number;
+    method: "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+    reference: string | null;
+    receivedOn: string;
+    receivedByName: string | null;
+  }[];
+};
+export type PpfPaymentCreate = {
+  amount: number;
+  method: "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+  reference?: string | null;
+  receivedOn: string;
+};
 export type StandalonePpfCreate = PpfFormCreate & {
   dealershipId: number;
   customerMobile: string;
-  modelId: number;
+  modelId?: number;
+  modelName?: string | null;
   variant?: string | null;
   color?: string | null;
 };
@@ -4562,11 +4734,11 @@ export type PpfDocument = {
   updatedByName: string | null;
   updatedAt: string;
   notes: string | null;
-  coverage: "full_body" | "front_package" | "partial" | "custom";
+  coverage: string;
   coverageDetails: string | null;
-  protectionPackage: ("nenotek_prime" | "proskin_platinum" | null) | null;
+  protectionPackage: string | null;
   filmBrand: string | null;
-  finish: "gloss" | "matte";
+  finish: string;
   warrantyYears: number | null;
   startDate?: string | null;
   installationDate: string | null;
@@ -4587,6 +4759,17 @@ export type PpfCar = {
   bayReceivedByName: string | null;
   side: ("sales" | "ppf" | null) | null;
   maxPerSide: number;
+  delivery: {
+    deliveredOn: string;
+    note: string | null;
+    byName: string | null;
+    visits: {
+      visit: number;
+      dueOn: string;
+      doneOn: string | null;
+      remind: boolean;
+    }[];
+  } | null;
   photos: {
     id: number;
     side: "sales" | "ppf";
@@ -4662,6 +4845,46 @@ export type PpfSlotBook = {
   amount?: string;
   extra?: boolean;
   blocked?: boolean;
+};
+export type PpfDeliveries = {
+  waiting: {
+    ppfFormId: number | null;
+    bookingId: number | null;
+    formNo: string | null;
+    customerName: string | null;
+    customerMobile: string | null;
+    vehicle: string | null;
+    chassisNo: string | null;
+    receivedOn: string | null;
+  }[];
+  delivered: {
+    id: number;
+    ppfFormId: number | null;
+    bookingId: number | null;
+    formNo: string | null;
+    customerName: string | null;
+    customerMobile: string | null;
+    vehicle: string | null;
+    chassisNo: string | null;
+    deliveredOn: string;
+    note: string | null;
+    byName: string | null;
+    visits: {
+      visit: number;
+      dueOn: string;
+      doneOn: string | null;
+      remind: boolean;
+    }[];
+  }[];
+};
+export type PpfDeliverRequest = {
+  ppfFormId?: number;
+  bookingId?: number;
+  deliveredOn?: string;
+  note?: string | null;
+};
+export type PpfMaintenanceRequest = {
+  visit: 1 | 2;
 };
 export type PpfSlotUpdate = {
   customerName?: string | null;
@@ -6094,17 +6317,23 @@ export type PpfForm = {
   pboNo: string | null;
   chassisNo: string | null;
   engineNo: string | null;
-  coverage: "full_body" | "front_package" | "partial" | "custom";
+  coverage: string;
   coverageDetails: string | null;
-  protectionPackage: ("nenotek_prime" | "proskin_platinum" | null) | null;
+  protectionPackage: string | null;
   customerEmail: string | null;
   customerAddress: string | null;
   customerCnic?: string | null;
   salespersonName?: string | null;
+  referredBy?: string | null;
+  referredAsExecutive?: boolean;
+  salesExecutiveName?: string | null;
+  commissionAmount?: string | null;
+  receivedAmount?: string;
+  balanceAmount?: string;
   handoverOn?: string | null;
   handoverNote?: string | null;
   filmBrand: string | null;
-  finish: "gloss" | "matte";
+  finish: string;
   warrantyYears: number | null;
   amount: string;
   discount: string;
@@ -6136,18 +6365,20 @@ export type PpfFormUpdate = {
   pboNo?: string | null;
   chassisNo?: string | null;
   engineNo?: string | null;
-  coverage?: "full_body" | "front_package" | "partial" | "custom";
+  coverage?: string;
   coverageDetails?: string | null;
-  protectionPackage?: "nenotek_prime" | "proskin_platinum";
+  protectionPackage?: string;
   customerName?: string;
   customerEmail?: string;
   customerAddress?: string;
   customerCnic?: string;
   salespersonName?: string | null;
+  referredBy?: string | null;
+  referredAsExecutive?: boolean;
   handoverOn?: string | null;
   handoverNote?: string | null;
   filmBrand?: string | null;
-  finish?: "gloss" | "matte";
+  finish?: string;
   warrantyYears?: number | null;
   amount?: string;
   discount?: string;
@@ -6237,6 +6468,12 @@ export const {
   useCreateStandaloneQuotationMutation,
   useGetQuotationDocumentQuery,
   useLazyGetQuotationDocumentQuery,
+  useListPpfCommissionQuery,
+  useLazyListPpfCommissionQuery,
+  useGetPpfPaymentsQuery,
+  useLazyGetPpfPaymentsQuery,
+  useAddPpfPaymentMutation,
+  useRemovePpfPaymentMutation,
   useCreateStandalonePpfFormMutation,
   useGetPpfDocumentQuery,
   useLazyGetPpfDocumentQuery,
@@ -6251,6 +6488,10 @@ export const {
   useListPpfSlotsQuery,
   useLazyListPpfSlotsQuery,
   useBookPpfSlotMutation,
+  useListPpfDeliveriesQuery,
+  useLazyListPpfDeliveriesQuery,
+  useDeliverPpfCarMutation,
+  useMarkPpfMaintenanceMutation,
   useUpdatePpfSlotMutation,
   useCancelPpfSlotMutation,
   useReceivePpfSlotMutation,

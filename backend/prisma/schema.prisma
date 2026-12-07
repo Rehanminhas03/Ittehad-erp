@@ -1641,6 +1641,10 @@ model PpfForm {
   installationDate  DateTime?  @map("installation_date") @db.Date
   /// Which salesperson gave the car (typed; the voucher may be made by the PPF team).
   salespersonName   String?    @map("salesperson_name")
+  /// Who referred the customer (for the record; not printed).
+  referredBy        String?    @map("referred_by")
+  /// Ticked: the referred-by name is shown and printed as the Sales Executive.
+  referredAsExecutive Boolean  @default(false) @map("referred_as_executive")
   /// When the customer will hand the car over, and any details about it (information only).
   handoverOn        DateTime?  @map("handover_on") @db.Date
   handoverNote      String?    @map("handover_note")
@@ -2348,6 +2352,40 @@ model ReminderCall {
   @@index([scheduleId], map: "reminder_call_schedule_id_index")
   @@map("reminder_call")
   @@schema("service")
+}
+
+/// The car handed back to the customer after PPF, and its first two maintenance visits.
+model PpfDelivery {
+  id           BigInt    @id @default(autoincrement())
+  dealershipId BigInt    @map("dealership_id")
+  ppfFormId    BigInt?   @unique(map: "ppf_delivery_ppf_form_id_unique") @map("ppf_form_id")
+  ppfSlotId    BigInt?   @unique(map: "ppf_delivery_ppf_slot_id_unique") @map("ppf_slot_id")
+  deliveredOn  DateTime  @map("delivered_on") @db.Date
+  note         String?
+  firstDoneOn  DateTime? @map("first_done_on") @db.Date
+  secondDoneOn DateTime? @map("second_done_on") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt?   @map("created_by_id")
+
+  @@map("ppf_delivery")
+  @@schema("sales")
+}
+
+/// Money received on a PPF voucher after what was paid with the voucher.
+model PpfPayment {
+  id           BigInt   @id @default(autoincrement())
+  dealershipId BigInt   @map("dealership_id")
+  ppfFormId    BigInt   @map("ppf_form_id")
+  amount       Decimal  @db.Decimal(14, 2)
+  method       String
+  reference    String?
+  receivedOn   DateTime @map("received_on") @db.Date
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt   @map("created_by_id")
+
+  @@index([ppfFormId], map: "ppf_payment_ppf_form_id_index")
+  @@map("ppf_payment")
+  @@schema("sales")
 }
 
 /// A picture of a car on a PPF voucher (the file is in UPLOAD_DIR, not here).

@@ -20,6 +20,56 @@ const gettingStarted = (role, dash) => ({
   ],
 });
 
+const storeStart = (role) => ({
+  t: 'Log in, dashboard, notifications, sign out',
+  intro: 'Start of the day.',
+  steps: [
+    { t: 'Open the portal in Google Chrome, type your email and password and click Log In.' },
+    { t: 'The Dashboard has the three main actions (Add stock, Issue parts to RO / job card, Counter sale) and shows what is waiting.', img: role + '/01-dashboard.png' },
+    { t: 'The bell at the top shows new notifications.' },
+    { t: 'When you finish, click your name at the top right and choose Sign out.' },
+  ],
+});
+
+const storeDaily = (role) => [
+  {
+    t: 'Store stock',
+    intro: 'What is on the shelf now.',
+    steps: [
+      { t: 'Store stock: search by part number or name; filter by vehicle and category. Stock in and Stock out on a row start from that part.', img: role + '/02-stock.png' },
+    ],
+  },
+  {
+    t: 'Receive parts',
+    intro: 'Parts that came from head office go into stock straight away.',
+    steps: [
+      { t: 'Receive parts: choose who it came from, the invoice / challan number and the vehicles the parts fit. Search each part, give the quantity and the price without sales tax, then “Receive into stock”.', img: role + '/05-receive.png' },
+    ],
+  },
+  {
+    t: 'Issue parts to the workshop',
+    intro: 'Against a repair order (job card).',
+    steps: [
+      { t: 'Parts requests lists the job cards waiting for parts. Open one and issue what was asked.', img: role + '/06-requests.png' },
+      { t: 'Or Issue parts: choose the open job card, add the parts (a discount % can be applied to all), then “Issue from stock”.', img: role + '/08-issue.png' },
+      { t: 'Part returns: when the workshop sends a part back, open the request and “Accept the return”; it goes back into stock.', img: role + '/07-returns.png' },
+    ],
+  },
+  {
+    t: 'Counter sale',
+    intro: 'Selling parts with no job card.',
+    steps: [
+      { t: 'Counter sale: the customer’s details (a name is needed with a mobile), add the parts, then “Issue from stock”.', img: role + '/09-counter-sale.png' },
+      { t: 'The sale makes an invoice, listed under Counter sale invoices; the customer pays at Accounts.', img: role + '/10-counter-invoices.png' },
+    ],
+  },
+  {
+    t: 'Price the parts on an estimate',
+    intro: 'The Service Advisor’s estimates.',
+    steps: [{ t: 'Estimates: open a draft estimate and add the parts and their prices.', img: role + '/11-estimates.png' }],
+  },
+];
+
 const guides = [
   // ------------------------------------------------------------------------------------------------ Salesperson
   {
@@ -486,6 +536,199 @@ const guides = [
     help: [
       'A day cannot be picked: it is already taken; choose another day or add a car to it.',
       'A salesperson asks when the car will be ready: open the day; the estimate date is on it.',
+    ],
+  },
+  // ------------------------------------------------------------------------------------------------ Store Manager
+  {
+    file: 'Store-Manager-Guide.docx',
+    title: 'Store Manager',
+    subtitle: 'User Guide',
+    audience: 'For: the Store Manager',
+    oneLine: 'You run the parts store: keep the parts and prices right, receive stock, issue parts to job cards and over the counter, order from the supplier, approve stock adjustments and read the store reports.',
+    menu: 'Your menu: Dashboard, Activity, Notifications · Store: Store stock, Estimates, Receive parts, Parts requests, Part returns, Issue parts, Counter sale and its invoices, Reports, Price list, Parts and prices, Purchase orders, Goods receipts, Adjustments, Stock movements, Suppliers · Accounts: Invoices.',
+    flow: [
+      'Order what is short from the supplier (Purchase orders).',
+      'Receive the parts when they arrive: stock goes up straight away.',
+      'Issue parts to the workshop’s job cards, or sell them over the counter.',
+      'Take back what the workshop did not use.',
+      'Count, correct differences with an adjustment, and read the reports.',
+    ],
+    tasks: [
+      storeStart('storemanager'),
+      ...storeDaily('storemanager'),
+      {
+        t: 'Parts and prices',
+        intro: 'The catalogue: every part, its price and the vehicles it fits.',
+        steps: [
+          { t: 'Price list: search any part by code or name to tell its price; print or download the list with Price list report.', img: 'storemanager/03-price-list.png' },
+          { t: 'Parts and prices: Add part for a new one, or Edit on a row. “Raise / lower all prices” changes the whole list; “Set the vehicle of parts” marks what fits which model.', img: 'storemanager/04-parts-manage.png' },
+          { t: 'Add part: part number, description, category, retail price, customer price (with sales tax) and at least one vehicle. Save.', img: 'storemanager/21-add-part.png' },
+          { t: 'Edit: change the part number or a price. Untick Active to stop using a part. Every change is saved with your name.', img: 'storemanager/22-edit-part.png' },
+        ],
+        note: 'A part with no customer price shows Rs 0. Give it a price before it is sold.',
+      },
+      {
+        t: 'Purchase orders, receipts and suppliers',
+        intro: 'There is no approval step on screen: the order is printed, signed on paper and sent.',
+        steps: [
+          { t: 'Purchase orders lists what was ordered. Click New purchase order.', img: 'storemanager/12-purchase-orders.png' },
+          { t: 'Choose the supplier and expected delivery, search each part, give the quantity and the cost we pay per piece, then Save purchase order.', img: 'storemanager/13-po-new.png' },
+          { t: 'Open the order to print it. When the goods come, tick what arrived under Receive goods, type the supplier’s invoice number and receive.', img: 'storemanager/23-po-detail.png' },
+          { t: 'Goods receipts keeps every delivery; open one to view and print it.', img: 'storemanager/24-receipt-detail.png' },
+          { t: 'Suppliers: New supplier needs a code and a name.', img: 'storemanager/26-supplier-new.png' },
+        ],
+      },
+      {
+        t: 'Stock adjustments and reorder levels',
+        intro: 'Use an adjustment when the shelf count differs from the system.',
+        steps: [
+          { t: 'Adjustments, then New stock adjustment: choose the branch and the reason, create it, add the parts with the difference and Submit for approval.', img: 'storemanager/25-adjustment-new.png' },
+          { t: 'You approve it with Approve & post (stock changes then) or Reject with a reason.' },
+          { t: 'Store stock, then Reorder level on a part: at or below this quantity the part shows as Low.', img: 'storemanager/28-reorder.png' },
+        ],
+      },
+      {
+        t: 'Reports',
+        intro: 'Every report opens on screen first, then Print, PDF or Excel.',
+        steps: [
+          { t: 'Reports: stock, parts in, parts out, purchases, store and sale report, price list, receipts and movements.', img: 'storemanager/18-reports.png' },
+          { t: 'Example: Stock report shows every part with its quantity, cost value and price.', img: 'storemanager/27-stock-report.png' },
+          { t: 'Stock movements shows who moved what and when. Entries can never be changed.', img: 'storemanager/16-movements.png' },
+        ],
+      },
+      {
+        t: 'Accessories vouchers (view)',
+        intro: 'To see which accessories were sold.',
+        steps: [{ t: 'Accessories vouchers lists every voucher with its total, what was received and the balance. View opens it.', img: 'storemanager/19-accessories.png' }],
+      },
+    ],
+    help: [
+      'A part is not found when receiving: use “Not in the list? Add a new part”, with the vehicles ticked.',
+      'Stock looks wrong: open Stock movements for that part, then correct it with an adjustment.',
+    ],
+  },
+  // ------------------------------------------------------------------------------------------------ Storekeeper
+  {
+    file: 'Storekeeper-Guide.docx',
+    title: 'Storekeeper',
+    subtitle: 'User Guide',
+    audience: 'For: the parts desk',
+    oneLine: 'You receive parts, issue them to job cards, sell them over the counter and take back what the workshop returns.',
+    menu: 'Your menu: Dashboard, Activity, Notifications · Store: the same list as the Store Manager. Approving adjustments, supplier changes and reorder levels belong to the Store Manager.',
+    flow: [
+      'Receive the parts that arrive.',
+      'Check Parts requests and issue what the workshop asked for.',
+      'Sell over the counter when a customer comes in.',
+      'Accept returns from the workshop.',
+      'Report any shortage to the Store Manager.',
+    ],
+    tasks: [
+      storeStart('storekeeper'),
+      ...storeDaily('storekeeper'),
+      {
+        t: 'Prices, orders and counting',
+        intro: 'What you look up and prepare.',
+        steps: [
+          { t: 'Price list: search by part code or name to tell a price.', img: 'storekeeper/03-price-list.png' },
+          { t: 'Purchase orders: you can prepare an order, print it and receive the goods against it.', img: 'storekeeper/23-po-detail.png' },
+          { t: 'Adjustments: when a count differs, create the adjustment, add the parts and Submit for approval. The Store Manager approves it.', img: 'storekeeper/15-adjustments.png' },
+        ],
+      },
+    ],
+    help: [
+      'The job card is not in the Issue parts list: it is not open yet. Ask the Service Advisor.',
+      'Not enough stock: tell the Store Manager so it can be ordered.',
+    ],
+  },
+  // ------------------------------------------------------------------------------------------------ Service Advisor
+  {
+    file: 'Service-Advisor-Guide.docx',
+    title: 'Service Advisor',
+    subtitle: 'User Guide',
+    audience: 'For: Service Advisors',
+    oneLine: 'You receive the customer’s car, open the job card, record the work and parts, make estimates, bill the customer and hand the car back.',
+    menu: 'Your menu: Dashboard, Activity, Notifications · After sales: Services due, Appointments, Service visits, Job cards, Estimates, Service schedules, Inspection checklist · Store: stock, parts requests, price list · Accounts: invoices, payments · Customers & vehicles.',
+    flow: [
+      'Call the customers whose service is due.',
+      'The car arrives: check it in, which opens the job card.',
+      'Inspect, record the work, request parts from the store.',
+      'Give an estimate for extra work.',
+      'Close the job card, bill the customer, take the payment and hand the car back.',
+    ],
+    tasks: [
+      {
+        t: 'Log in, dashboard, notifications, sign out',
+        intro: 'Start of the day.',
+        steps: [
+          { t: 'Open the portal in Google Chrome, type your email and password and click Log In.' },
+          { t: 'The Dashboard shows open job cards, service calls, appointments today and the cars in the workshop. “+ New service” starts a visit.', img: 'advisor/01-dashboard.png' },
+          { t: 'The bell shows new notifications. The search box at the top finds a customer or car by VIN, registration, mobile, CNIC or name.', img: 'advisor/20-notifications.png' },
+          { t: 'When you finish, click your name at the top right and choose Sign out.' },
+        ],
+      },
+      {
+        t: 'Services due and appointments',
+        intro: 'The call list: cars whose next service is due soon or overdue.',
+        steps: [
+          { t: 'Services due: choose the period; WhatsApp opens a chat with the customer.', img: 'advisor/02-reminders.png' },
+          { t: 'After each call click Record call, choose what the customer said, add a remark and Save call.', img: 'advisor/21-record-call.png' },
+          { t: 'Appointments shows who is booked today, tomorrow or later.', img: 'advisor/03-appointments.png' },
+        ],
+      },
+      {
+        t: 'The customer arrives',
+        intro: 'One window checks the car in and opens the job card.',
+        steps: [
+          { t: 'Click + New service. Find the customer or the car, choose the visit type, type the odometer and what the customer says (Voice of Customer), then “Check in and open job card”.', img: 'advisor/25-new-service.png' },
+          { t: 'Customer or car not in the records: “+ New customer and car”. Chassis, engine, model, variant, colour, year and odometer are required.', img: 'advisor/22-register-car.png' },
+          { t: 'Service visits lists every car checked in, with its status: Checked in, In progress, Ready, Delivered.', img: 'advisor/04-visits.png' },
+        ],
+      },
+      {
+        t: 'Work on the job card',
+        intro: 'Everything about the repair is on its job card.',
+        steps: [
+          { t: 'Open Job cards and the car’s card.', img: 'advisor/06-job-cards.png' },
+          { t: 'Inspection: Start inspection, mark each item OK, Attention or Urgent, Save findings, then Complete inspection. These are the items.', img: 'advisor/11-checklist.png' },
+          { t: 'Work: add the jobs, each charged to the customer or free of charge, and mark them done. For a periodic service, choose which service (5,000 km, 10,000 km…) and “Add and send request to parts”.' },
+          { t: 'Service schedules shows what is due at each mileage and which services are free.', img: 'advisor/10-schedules.png' },
+          { t: 'Parts requests shows what you asked the store for and whether it is issued.', img: 'advisor/13-requests.png' },
+        ],
+        note: 'The job card screens are not pictured: no job card had been opened in the portal when this guide was made.',
+      },
+      {
+        t: 'Estimates',
+        intro: 'A price for the customer, from a job card or on its own.',
+        steps: [
+          { t: 'Estimates, then New estimate (or New estimate / Estimate from inspection on the job card).', img: 'advisor/08-estimates.png' },
+          { t: 'Customer name, mobile, model and variant are required; pick a registered car to fill the rest. Create estimate, then add the parts and labour. The store can price the parts.', img: 'advisor/09-estimate-new.png' },
+          { t: 'Print it for the customer and Submit for approval. The Service Manager approves it when the customer agrees.' },
+        ],
+      },
+      {
+        t: 'Finish, bill and hand back',
+        intro: 'When all the work is done.',
+        steps: [
+          { t: 'On the job card, “Finish the job” and answer “Yes, everything is done”. The invoice is drafted.' },
+          { t: 'Invoices: open the draft, check it and issue it.', img: 'advisor/15-invoices.png' },
+          { t: 'Payments, then New payment: choose the customer, amount, date and method, then Post receipt.', img: 'advisor/23-new-payment.png' },
+          { t: 'On the service visit, print the Gate pass and click “Hand back to customer”.' },
+        ],
+        note: 'A payment is posted at once. A mistake is corrected by voiding it, not by editing.',
+      },
+      {
+        t: 'Customers, vehicles and parts',
+        intro: 'Looking things up.',
+        steps: [
+          { t: 'Customers lists everyone; New customer adds one (name and mobile are required).', img: 'advisor/24-new-customer.png' },
+          { t: 'Vehicles lists the cars with their owner and history.', img: 'advisor/19-vehicles.png' },
+          { t: 'Store stock shows whether a part is available; Price list gives its price.', img: 'advisor/12-stock.png' },
+        ],
+      },
+    ],
+    help: [
+      'The car is not found at check-in: use “+ New customer and car”.',
+      'A part is not issued: check Parts requests, then speak to the store.',
     ],
   },
 ];

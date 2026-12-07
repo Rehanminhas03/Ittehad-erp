@@ -5,6 +5,7 @@ import { useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useReceivePpfSlotMutation, useUpdatePpfSlotMutation } from '../salesApi';
 import type { PpfSlotDay } from './PpfDayList';
+import { BookingDelivery } from './PpfDelivery';
 
 const Row = ({ label, value }: { label: string; value: string | null | undefined }) => (
   <div className="flex gap-3 py-1 text-sm">
@@ -150,7 +151,8 @@ export function PpfSlotDetail({ day, onClose, onAddExtra, startEditing = false }
               Open the voucher: all details and pictures →
             </Link>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {!day.blocked && <BookingDelivery bookingId={id} ppfFormId={day.ppfFormId} received={!!day.receivedOn} who={day.customerName} />}
             {!day.blocked && !day.finishedOn && !day.receivedOn && (
               <Button onClick={() => run(() => receive({ id }).unwrap(), 'Car marked as received', true)}>Mark car received</Button>
             )}

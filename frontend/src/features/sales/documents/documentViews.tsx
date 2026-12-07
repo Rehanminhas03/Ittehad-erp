@@ -6,6 +6,7 @@ import { Button, Input } from '@/shared/components/ui';
 import { usePermission } from '@/shared/hooks';
 import { useVehicleModelOptions } from '@/features/crm';
 import { PpfCarPanel } from '../ppf/PpfCarPanel';
+import { PpfPaymentButton } from '../ppf/PpfPayments';
 import { type CustomFieldProps, dealershipFilter, type EntityViewConfig, type FilterDef, idField, mono, money, muted, optionalDate, optionalText, requiredText, strong } from '@/shared/entity';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
 import { P } from '../permissions';
@@ -26,7 +27,9 @@ import {
 } from '../salesApi';
 import { type DocKind, DocumentPreview, DownloadIcon, EyeIcon, PrintIcon } from './DocumentPreview';
 import { EditDocumentLink } from './EditDocumentLink';
-import { FILM_BRAND_PLACEHOLDER, PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
+import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES, ppfLabel, ppfPackageText } from './labels';
+import { PPF_FILMS } from './ppfPrices';
+import { SelectOrType } from '../components/SelectOrType';
 
 /** Jetour staff: their quotations print a delivery period sentence instead of a number of days. */
 const isJetourStaff = (perm: ReturnType<typeof usePermission>) =>
@@ -300,6 +303,12 @@ function ExtraFieldsInput({ id, value, onChange }: CustomFieldProps) {
   );
 }
 
+/** A voucher choice on the edit form: from its list, or typed. */
+function PpfChoice({ id, value, onChange, invalid, options }: CustomFieldProps & { options: readonly { value: string; label: string }[] }) {
+  return <SelectOrType id={id} value={String(value ?? '')} onChange={onChange} options={options} invalid={invalid} placeholder="Choose…" />;
+}
+const filmsOf = (pkg: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg] : Object.values(PPF_FILMS).flat()).map((f) => ({ value: f.name, label: f.name }));
+
 /** Where the car is in the PPF bay: waiting for the day, received by the PPF team, or done. */
 export const bayStatusBadge = (s: string | null | undefined) =>
   s === 'done' ? (
@@ -334,15 +343,18 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { key: 'vehicle', header: 'Car', render: (f) => [f.modelName, f.variant, f.color].filter(Boolean).join(' · ') || '—' },
       { key: 'chassisNo', header: 'Chassis no.', render: (f) => mono(f.chassisNo ?? '—') },
       { key: 'engineNo', header: 'Engine no.', render: (f) => mono(f.engineNo ?? '—') },
-      { key: 'coverage', header: 'Coverage', render: (f) => PPF_COVERAGES.find((c) => c.value === f.coverage)?.label.replace(/ \(.*\)$/, '') },
+      { key: 'coverage', header: 'Coverage', render: (f) => ppfLabel(PPF_COVERAGES, f.coverage)?.replace(/ \(.*\)$/, '') },
       { key: 'totalAmount', header: 'Price', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (f) => formatMoney(f.totalAmount) },
-      { key: 'advancePaid', header: 'Paid', className: 'text-right tabular-nums', render: (f) => muted(formatMoney(f.advancePaid)) },
-      { key: 'ownerName', header: 'Salesperson', render: (f) => muted(f.ownerName) },
+      { key: 'advancePaid', header: 'Paid', className: 'text-right tabular-nums', render: (f) => muted(formatMoney(f.receivedAmount ?? f.advancePaid)) },
+      { key: 'ownerName', header: 'Sales executive', render: (f) => muted(f.salesExecutiveName) },
+      { key: 'referredBy', header: 'Referred by', render: (f) => muted(f.referredBy) },
+      { key: 'commissionAmount', header: 'Commission', className: 'text-right tabular-nums', render: (f) => (f.commissionAmount ? formatMoney(f.commissionAmount) : '—') },
       { key: 'createdByName', header: 'Created / changed by', render: trail },
       { key: 'createdAt', header: 'Sold on (date and time)', sortKey: 'createdAt', render: (f) => formatDateTime(f.createdAt) },
       { key: 'bayStatus', header: 'PPF status', render: (f) => bayStatusBadge(f.bayStatus) },
       { key: 'startDate', header: 'Car comes on', render: (f) => formatDate(f.startDate) },
       { key: 'installationDate', header: 'Estimate date', sortKey: 'installationDate', render: (f) => formatDate(f.installationDate) },
+      { key: 'payment', header: 'Payment', render: (f) => <PpfPaymentButton formId={f.id} due={Number(f.balanceAmount ?? 0)} showDue /> },
       { key: 'pdf', header: 'PDF', className: 'w-px text-right', render: (f) => <PreviewIcon kind="ppf" id={f.id} label={f.formNo} /> },
       { key: 'edit', header: 'Edit', className: 'w-px text-right', render: (f) => <EditDocumentLink kind="ppf" doc={f} text /> },
     ],
@@ -354,21 +366,23 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Customer', value: (f) => f.customerName },
       { label: 'Email', value: (f) => f.customerEmail },
       { label: 'CNIC', value: (f) => f.customerCnic },
-      { label: 'Salesperson (gave the car)', value: (f) => f.salespersonName },
+      { label: 'Referred by', value: (f) => f.referredBy },
       { label: 'Address', value: (f) => f.customerAddress },
-      { label: 'Sales executive', value: (f) => f.ownerName },
+      { label: 'Sales executive', value: (f) => f.salesExecutiveName },
+      { label: 'Sales commission', value: (f) => (f.commissionAmount ? `${formatMoney(f.commissionAmount)} to ${f.salesExecutiveName}` : null) },
       { label: 'PBO / CBO no.', value: (f) => f.pboNo },
       { label: 'Chassis', value: (f) => f.chassisNo },
       { label: 'Engine', value: (f) => f.engineNo },
-      { label: 'Coverage', value: (f) => PPF_COVERAGES.find((c) => c.value === f.coverage)?.label },
-      { label: 'Protection package', value: (f) => PPF_PACKAGES.find((p) => p.value === f.protectionPackage)?.label ?? f.coverageDetails },
-      { label: 'Finish', value: (f) => PPF_FINISHES.find((c) => c.value === f.finish)?.label },
+      { label: 'Coverage', value: (f) => ppfLabel(PPF_COVERAGES, f.coverage) },
+      { label: 'Protection package', value: (f) => ppfPackageText(f.protectionPackage, f.coverageDetails) },
+      { label: 'Finish', value: (f) => ppfLabel(PPF_FINISHES, f.finish) },
       { label: 'Film brand', value: (f) => f.filmBrand },
       { label: 'Amount', value: (f) => formatMoney(f.amount) },
       { label: 'Discount', value: (f) => formatMoney(f.discount) },
       { label: 'Price', value: (f) => <span className="font-semibold">{formatMoney(f.totalAmount)}</span> },
-      { label: 'Paid', value: (f) => formatMoney(f.advancePaid) },
-      { label: 'Un-paid', value: (f) => <span className="font-semibold">{formatMoney(String(Number(f.totalAmount) - Number(f.advancePaid)))}</span> },
+      { label: 'Paid', value: (f) => formatMoney(f.receivedAmount ?? f.advancePaid) },
+      { label: 'Un-paid', value: (f) => <span className="font-semibold">{formatMoney(f.balanceAmount ?? '0')}</span> },
+      { label: 'Payments', value: (f) => <PpfPaymentButton formId={f.id} due={Number(f.balanceAmount ?? 0)} /> },
       { label: 'PPF status', value: (f) => bayStatusBadge(f.bayStatus) },
       { label: 'Car comes on (PPF bay day)', value: (f) => formatDate(f.startDate) },
       { label: 'Received by the PPF team', value: (f) => formatDate(f.receivedOn) },
@@ -401,17 +415,20 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'customerName', label: 'Customer name', type: 'text', required: true },
       { name: 'customerEmail', label: 'Email', type: 'email', required: true },
       { name: 'customerCnic', label: 'CNIC', type: 'text', required: true, hint: '13 digits, e.g. 35202-1234567-1' },
-      { name: 'salespersonName', label: 'Salesperson (gave the car)', type: 'text' },
+      { name: 'salespersonName', label: 'Sales executive (referred by)', type: 'text', hint: 'On a voucher made by the PPF team this prints as the Sales Executive', visible: (perm) => perm.can(P.ppfSlots) },
+      { name: 'referredBy', label: 'Referred by', type: 'text', visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
+      { name: 'referredAsExecutive', label: 'Show the "referred by" name as the Sales Executive', type: 'boolean', visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
       { name: 'handoverOn', label: 'Customer hands over the car on', type: 'date' },
       { name: 'handoverNote', label: 'Hand-over details', type: 'textarea', span: 2 },
       { name: 'customerAddress', label: 'Address', type: 'text', required: true, span: 2 },
-      { name: 'coverage', label: 'Coverage', type: 'select', required: true, options: [...PPF_COVERAGES] },
-      { name: 'finish', label: 'Finish', type: 'select', required: true, options: [...PPF_FINISHES] },
-      { name: 'protectionPackage', label: 'Protection package', type: 'select', required: true, options: [...PPF_PACKAGES] },
-      { name: 'filmBrand', label: 'Film brand', type: 'text', placeholder: FILM_BRAND_PLACEHOLDER },
+      { name: 'coverage', label: 'Coverage', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_COVERAGES} /> },
+      { name: 'finish', label: 'Finish', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_FINISHES} /> },
+      { name: 'protectionPackage', label: 'Protection package', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
+      { name: 'coverageDetails', label: 'Add-on services', type: 'text', hint: 'Printed with the package' },
+      { name: 'filmBrand', label: 'Film brand', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
       { name: 'amount', label: 'Price before discount (PKR)', type: 'money', required: true },
       { name: 'discount', label: 'Discount (PKR)', type: 'money' },
-      { name: 'advancePaid', label: 'Paid (PKR)', type: 'money' },
+      { name: 'advancePaid', label: 'Paid with the voucher (PKR)', type: 'money', hint: 'The first payment. Add later payments with the Add payment button' },
       { name: 'installationDate', label: 'Estimate date', type: 'date' },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ],
@@ -425,13 +442,16 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       customerEmail: z.email('Enter a valid email').trim(),
       customerAddress: requiredText(),
       salespersonName: optionalText(120),
+      referredBy: optionalText(120),
+      referredAsExecutive: z.boolean().optional(),
       handoverOn: optionalDate(),
       handoverNote: optionalText(500),
       customerCnic: z.string().trim().refine((v) => v.replace(/\D/g, '').length === 13, "Enter the customer's CNIC (13 digits)"),
-      coverage: z.enum(PPF_COVERAGES.map((c) => c.value) as [string, ...string[]]),
-      finish: z.enum(PPF_FINISHES.map((c) => c.value) as [string, ...string[]]),
-      protectionPackage: z.enum(PPF_PACKAGES.map((c) => c.value) as [string, ...string[]], { error: 'Choose the protection package' }),
+      coverage: z.string().trim().min(1, 'Choose the coverage').max(80),
+      finish: z.string().trim().min(1, 'Choose the finish').max(40),
+      protectionPackage: z.string({ error: 'Choose the protection package' }).trim().min(1, 'Choose the protection package').max(200),
       filmBrand: optionalText(80),
+      coverageDetails: optionalText(500),
       amount: money('PPF amount'),
       discount: money('Discount'),
       advancePaid: money('Advance'),

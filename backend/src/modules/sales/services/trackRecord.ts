@@ -36,7 +36,7 @@ function countsSql(dealershipId: number, userCol: SQL, when: (col: string, isDat
     (select count(*)::int from sales.delivery d where d.dealership_id = ${dealershipId} and d.salesperson_id = ${userCol} and d.status = 'delivered' and ${when('d.delivered_on', true)}) as "carsDelivered",
     (select count(*)::int from sales.ppf_form p where p.dealership_id = ${dealershipId} and p.owner_id = ${userCol} and ${when('p.created_at')}) as "ppfSold",
     (select coalesce(sum(p.total_amount), 0)::numeric(14,2)::text from sales.ppf_form p where p.dealership_id = ${dealershipId} and p.owner_id = ${userCol} and ${when('p.created_at')}) as "ppfAmount",
-    (select coalesce(sum(p.advance_paid), 0)::numeric(14,2)::text from sales.ppf_form p where p.dealership_id = ${dealershipId} and p.owner_id = ${userCol} and ${when('p.created_at')}) as "ppfAdvance",
+    (select coalesce(sum(p.advance_paid + coalesce((select sum(pp.amount) from sales.ppf_payment pp where pp.ppf_form_id = p.id), 0)), 0)::numeric(14,2)::text from sales.ppf_form p where p.dealership_id = ${dealershipId} and p.owner_id = ${userCol} and ${when('p.created_at')}) as "ppfAdvance",
     (select count(*)::int from sales.quotation q where q.dealership_id = ${dealershipId} and q.owner_id = ${userCol} and ${when('q.created_at')}) as quotations`;
 }
 
@@ -142,7 +142,7 @@ export async function trackRecord(ctx: EntityCtx, q: z.output<typeof TrackRecord
            where x.dealership_id = ${dealershipId} and x.status <> 'cancelled'),
     d as (select to_char(x.delivered_on, 'YYYY-MM') as month, x.salesperson_id as uid from sales.delivery x
            where x.dealership_id = ${dealershipId} and x.status = 'delivered'),
-    p as (select to_char(x.created_at at time zone 'Asia/Karachi', 'YYYY-MM') as month, x.owner_id as uid, x.total_amount, x.advance_paid from sales.ppf_form x
+    p as (select to_char(x.created_at at time zone 'Asia/Karachi', 'YYYY-MM') as month, x.owner_id as uid, x.total_amount, x.advance_paid + coalesce((select sum(pp.amount) from sales.ppf_payment pp where pp.ppf_form_id = x.id), 0) as advance_paid from sales.ppf_form x
            where x.dealership_id = ${dealershipId}),
     q as (select to_char(x.created_at at time zone 'Asia/Karachi', 'YYYY-MM') as month, x.owner_id as uid from sales.quotation x
            where x.dealership_id = ${dealershipId})
@@ -176,7 +176,7 @@ export async function trackRecord(ctx: EntityCtx, q: z.output<typeof TrackRecord
       left join core."user" eb on eb.id = l.created_by_id
       left join core."user" cb on cb.id = l.converted_by_id
      where l.dealership_id = ${dealershipId} and l.owner_id in (${shown}) ${extra} and ${inSelection(dateCol)}
-     order by l.owner_id, ${raw(dateCol)}
+     order by l.owner_id, ${raw(dateCol)} desc
      limit 2000`;
   type LeadRow = { userId: number; customer: string; phone: string; vehicle: string | null; source: string; status: string; loggedOn: string; convertedOn: string | null; enteredBy: string | null; convertedBy: string | null };
   const leadsLogged = await query<LeadRow>(ctx.tx, leadRows('l.created_at', empty));
@@ -184,12 +184,12 @@ export async function trackRecord(ctx: EntityCtx, q: z.output<typeof TrackRecord
   const ppf = await query<{ userId: number; formNo: string; customer: string; phone: string; soldOn: string; coverage: string; price: string; paid: string; unpaid: string }>(ctx.tx, sql`
     select p.owner_id::int as "userId", p.form_no as "formNo", coalesce(p.customer_name, l.prospect_name, '') as customer, coalesce(l.prospect_mobile, p.customer_mobile, '') as phone,
            ${day('p.created_at')} as "soldOn", p.coverage,
-           p.total_amount::text as price, p.advance_paid::text as paid, (p.total_amount - p.advance_paid)::numeric(14,2)::text as unpaid
+           p.total_amount::text as price, (p.advance_paid + coalesce((select sum(pp.amount) from sales.ppf_payment pp where pp.ppf_form_id = p.id), 0))::numeric(14,2)::text as paid, (p.total_amount - p.advance_paid - coalesce((select sum(pp.amount) from sales.ppf_payment pp where pp.ppf_form_id = p.id), 0))::numeric(14,2)::text as unpaid
       from sales.ppf_form p
       -- Vouchers issued without a lead count too (their customer is on the voucher).
       left join sales.lead l on l.id = p.lead_id
      where p.dealership_id = ${dealershipId} and p.owner_id in (${shown}) and ${inSelection('p.created_at')}
-     order by p.owner_id, p.created_at
+     order by p.owner_id, p.created_at desc
      limit 2000`);
   return { ...out, details: { leads: leadsLogged, converted, ppf } };
 }

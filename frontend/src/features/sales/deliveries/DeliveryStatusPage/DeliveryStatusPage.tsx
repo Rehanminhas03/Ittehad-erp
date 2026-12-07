@@ -15,7 +15,7 @@ type Row = DeliveryPipeline['items'][number];
 type Stage = DeliveryPipeline['stage'];
 
 const STAGES: { key: Stage; label: string; hint: string }[] = [
-  { key: 'waiting', label: 'Waiting for car', hint: 'Booked; the car is not dispatched yet (oldest first)' },
+  { key: 'waiting', label: 'Waiting for car', hint: 'Booked; the car is not dispatched yet (newest first)' },
   { key: 'in_transit', label: 'In transit', hint: 'Dispatched from the plant / head office' },
   { key: 'received', label: 'Received', hint: 'At the dealership, waiting to be handed over' },
   { key: 'delivered', label: 'Delivered', hint: 'Handed over (latest first)' },

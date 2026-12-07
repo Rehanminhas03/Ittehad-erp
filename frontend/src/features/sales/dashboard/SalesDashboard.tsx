@@ -211,7 +211,7 @@ export function SalesDashboard() {
   // …and the cars that have arrived and are not delivered yet (they leave this list when handed over).
   const arrivedCars = useListStockVehiclesQuery({ arrived: 'true', pageSize: 8, sort: '-updatedAt' }, { skip: layout !== 'delivery' });
   const recordsOrders = useListSalesOrdersQuery(
-    { ...(layout === 'delivery' ? { pageSize: 6, live: 'true' as const, sort: 'createdAt' } : { pageSize: 6, live: 'true' as const, sort: '-createdAt' }), salespersonId: person ?? undefined },
+    { pageSize: 6, live: 'true' as const, sort: '-createdAt', salespersonId: person ?? undefined },
     { skip: layout !== 'delivery' && layout !== 'manager' },
   );
 
@@ -451,7 +451,7 @@ export function SalesDashboard() {
       {layout === 'manager' || layout === 'delivery' ? (
         <Panel
           title={layout === 'delivery' ? 'Delivery queue' : 'Latest booked orders'}
-          subtitle={layout === 'delivery' ? 'Booked orders, oldest first' : 'Newest first; the Vehicle column shows where the car is'}
+          subtitle={layout === 'delivery' ? 'Booked orders, newest first' : 'Newest first; the Vehicle column shows where the car is'}
           to={layout === 'delivery' ? '/sales/delivery-status?range=all' : '/sales/orders?range=all&live=true'}
         >
           <RecordsTable

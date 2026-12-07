@@ -13,7 +13,7 @@ import { subMoney } from '../../../lib/money';
 import type { z } from '../../../lib/zod';
 import { DocType, nextDocumentNumber } from '../../core/documents';
 import { assertActiveModel } from '../../master/entities';
-import { assertVariantCodeGiven, brandOf, leads, money2, ppfForms, pricePpf, priceQuotation, quotations, resolveVariant } from '../entities';
+import { assertVariantCodeGiven, brandOf, leads, money2, ppfForms, ppfSalesExecutives, pricePpf, priceQuotation, quotations, resolveVariant } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { PpfFormCreate, QuotationCreate, StandalonePpfCreate, StandaloneQuotationCreate } from '../schemas';
 import { loadTemplate } from './templates';
@@ -150,9 +150,12 @@ export async function createPpfForm(ctx: EntityCtx, leadId: number, input: z.out
 export async function createStandalonePpf(ctx: EntityCtx, input: z.output<typeof StandalonePpfCreate>) {
   const target = standaloneTarget(ctx, input.dealershipId, P.ppfCreate);
   if (!ctx.access.canIn(P.ppfCreate, target)) throw forbidden('You cannot issue PPF vouchers at this dealership');
-  await assertActiveModel(ctx, input.modelId);
-  const { dealershipId: _d, customerMobile, modelId, variant, color, ...rest } = input;
-  return issuePpf(ctx, target, ctx.access.userId, null, { customerMobile, modelId, variant: variant ?? null, color: color ?? null }, rest);
+  const { dealershipId: _d, customerMobile, modelId, modelName, variant, color, ...rest } = input;
+  if (modelId) await assertActiveModel(ctx, modelId);
+  else if (!modelName) throw validationError([{ in: 'body', path: 'modelId', message: 'Choose the model, or type it' }]);
+  // A car that is not on the list has no model: its typed name is written in front of the variant.
+  const written = (modelId ? variant : [modelName, variant].filter(Boolean).join(' ')) || null;
+  return issuePpf(ctx, target, ctx.access.userId, null, { customerMobile, modelId: modelId ?? null, variant: written, color: color ?? null }, rest);
 }
 
 async function issuePpf(
@@ -160,7 +163,7 @@ async function issuePpf(
   target: Target,
   ownerId: number,
   l: Row | null,
-  standalone: { customerMobile: string; modelId: number; variant: string | null; color: string | null } | null,
+  standalone: { customerMobile: string; modelId: number | null; variant: string | null; color: string | null } | null,
   input: z.output<typeof PpfFormCreate>,
 ) {
   const leadId = l ? (l.id as number) : null;
@@ -210,7 +213,10 @@ async function issuePpf(
     customerEmail: input.customerEmail,
     customerAddress: input.customerAddress,
     customerCnic: input.customerCnic ?? null,
+    // Typed by the PPF team only; everyone else's voucher names themselves (or the ticked "referred by").
     salespersonName: input.salespersonName ?? null,
+    referredBy: input.referredBy ?? null,
+    referredAsExecutive: !!input.referredAsExecutive && !!input.referredBy,
     handoverOn: input.handoverOn ?? null,
     handoverNote: input.handoverNote ?? null,
     filmBrand: input.filmBrand ?? null,
@@ -251,6 +257,8 @@ async function parties(ctx: EntityCtx, doc: Row, modelId: number | null) {
   const mr = mId ? await ctx.tx.vehicleModel.findUnique({ where: { id: mId }, select: { brand: true, name: true } }) : null;
   const m = mr ? { name: `${mr.brand} ${mr.name}` } : undefined;
   const v = order?.vehicleId ? await ctx.tx.vehicle.findUnique({ where: { id: order.vehicleId }, select: { vin: true, engineNo: true } }) : null;
+  // A voucher for a car that is not on the model list: what was typed is the vehicle.
+  const typedCar = !m && !doc.leadId ? ((doc.variant as string | null | undefined) ?? null) : null;
   return {
     // A quotation whose date was changed prints that date.
     issuedAt: doc.issuedOn ? new Date(`${doc.issuedOn as string}T09:00:00+05:00`) : (doc.createdAt as Date),
@@ -264,8 +272,8 @@ async function parties(ctx: EntityCtx, doc: Row, modelId: number | null) {
     },
     salesperson: sp!,
     vehicle: {
-      model: m?.name ?? 'Vehicle',
-      variant: ((doc.variant as string | null | undefined) ?? l?.variant) || null,
+      model: m?.name ?? typedCar ?? 'Vehicle',
+      variant: typedCar ? null : ((doc.variant as string | null | undefined) ?? l?.variant) || null,
       color: ((doc.color as string | null | undefined) ?? l?.color) || null,
       vin: v?.vin ?? null,
       engineNo: v?.engineNo ?? null,
@@ -326,6 +334,8 @@ export async function ppfDocument(ctx: EntityCtx, id: number) {
     ppfTemplate: await loadTemplate(ctx, f.dealershipId as number, 'ppf'),
     extraFields: (f.extraFields as Record<string, string> | null) ?? {},
     ...p,
+    // Sales Executive: the ticked "referred by", else whoever created the voucher (see ppfSalesExecutives).
+    salesperson: { ...(await ppfSalesExecutives(ctx, [f]))[0]!, email: null },
     // As written on the voucher (older vouchers: the lead's).
     customer: {
       ...p.customer,
@@ -348,8 +358,9 @@ export async function ppfDocument(ctx: EntityCtx, id: number) {
       amount: f.amount as string,
       discount: f.discount as string,
       total,
-      advancePaid: f.advancePaid as string,
-      balance: subMoney(total, f.advancePaid as string),
+      // Everything received so far: with the voucher and the payments recorded after.
+      advancePaid: (f.receivedAmount as string | undefined) ?? (f.advancePaid as string),
+      balance: (f.balanceAmount as string | undefined) ?? subMoney(total, f.advancePaid as string),
     },
   };
 }

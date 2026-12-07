@@ -8,7 +8,7 @@ import { amountOrBlank, drCr } from '../../lib/format';
 import { P } from '../../permissions';
 import { ReportTable } from '../ReportTable';
 
-/** The account's postings, oldest first, with the running balance. */
+/** The account's postings, newest first, with the running balance after each one. */
 export function AccountLedger({ account }: { account: Account }) {
   const perm = usePermission();
   const [page, setPage] = useState(1);

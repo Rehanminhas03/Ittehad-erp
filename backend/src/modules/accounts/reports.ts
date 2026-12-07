@@ -74,7 +74,7 @@ export async function accountLedger(ctx: EntityCtx, page: PageQuery, q: z.output
         from ${journalLine} l join ${journalEntry} e on e.id = l.journal_entry_id
         where l.account_id = ${q.accountId} and e.entry_date between ${from} and ${to}
       ) x
-      order by "entryDate", "lineId"
+      order by "entryDate" desc, "lineId" desc
       limit ${page.pageSize} offset ${offsetOf(page)}`,
   );
   const [{ total } = { total: 0 }] = await rows<{ total: number }>(

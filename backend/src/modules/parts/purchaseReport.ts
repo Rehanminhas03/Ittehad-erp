@@ -38,7 +38,7 @@ export async function purchaseReport(ctx: EntityCtx, f: z.output<typeof Purchase
           inner join ${branchTable} on ${branchTable.id} = ${goodsReceipt.branchId}
           left join ${purchaseOrder} on ${purchaseOrder.id} = ${goodsReceipt.purchaseOrderId}
          where ${received}${partMatch}
-         order by ${goodsReceipt.receivedDate} asc, ${goodsReceipt.id} asc, ${goodsReceiptLine.id} asc
+         order by ${goodsReceipt.receivedDate} desc, ${goodsReceipt.id} desc, ${goodsReceiptLine.id} desc
          limit 20000`,
   );
   const got = await query<{ partId: number; partNo: string; description: string; receivedQty: string; receivedCost: string; minCost: string; maxCost: string }>(
@@ -76,7 +76,8 @@ export async function purchaseReport(ctx: EntityCtx, f: z.output<typeof Purchase
 
   const avgOf = new Map(avgAll.map((r) => [r.partId, r.average]));
   const lastOf = new Map<number, Line>();
-  for (const l of lines) lastOf.set(l.partId, l);
+  // The lines come newest first: the first one seen is the last purchase.
+  for (const l of lines) if (!lastOf.has(l.partId)) lastOf.set(l.partId, l);
   type Row = { partId: number; partNo: string; description: string; orderedQty: string; orderedValue: string; receivedQty: string; receivedCost: string; minCost: string | null; maxCost: string | null };
   const merged = new Map<number, Row>();
   for (const o of ordered) merged.set(o.partId, { ...o, receivedQty: '0', receivedCost: '0', minCost: null, maxCost: null });

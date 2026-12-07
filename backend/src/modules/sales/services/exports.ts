@@ -54,7 +54,7 @@ export async function exportOrders(ctx: EntityCtx, q: z.output<typeof ExportQuer
           left join core."user" u on u.id = ${salesOrder.salespersonId}
           left join sales.delivery dl on dl.sales_order_id = ${salesOrder.id} and dl.status <> 'cancelled'
          where ${and(...conds)}
-         order by ${salesOrder.createdAt}, ${salesOrder.id}
+         order by ${salesOrder.createdAt} desc, ${salesOrder.id} desc
          limit 5000`,
   );
   const ids = rows.map((r) => r.orderId);
@@ -99,7 +99,7 @@ export async function exportStockSheet(ctx: EntityCtx, q: { dealershipId?: numbe
           left join sales.sales_order so on so.vehicle_id = ${vehicle.id} and so.status <> 'cancelled'
           left join core.customer c on c.id = so.customer_id
          where ${and(...conds)}
-         order by m.brand, m.name, ${vehicle.variant}, ${vehicle.createdAt}, ${vehicle.id}
+         order by m.brand, m.name, "receivedOn" desc, ${vehicle.id} desc
          limit 5000`,
   );
 }
@@ -145,7 +145,7 @@ export async function exportLeads(ctx: EntityCtx, q: z.output<typeof ExportQuery
           left join core."user" cb on cb.id = ${lead.createdById}
           left join sales.sales_order o on o.id = ${lead.salesOrderId}
          where ${and(...conds)}
-         order by ${lead.createdAt}, ${lead.id}
+         order by ${lead.createdAt} desc, ${lead.id} desc
          limit 10000`,
   );
 }

@@ -1,8 +1,9 @@
 import { ColorSelect } from '../components/ColorSelect';
 import { PHONE_HINT } from '@/shared/lib';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea } from '@/shared/components/ui';
-import { usePermission, useToast } from '@/shared/hooks';
+import { useAuth, usePermission, useToast } from '@/shared/hooks';
+import { P } from '../permissions';
 import { apiFieldErrors } from '@/shared/lib';
 import { digitsOnly } from '@/shared/components';
 import {
@@ -12,17 +13,21 @@ import {
   useCreateStandalonePpfFormMutation,
   useCreateStandaloneQuotationMutation,
   useGetDocumentTemplateQuery,
+  useListPpfCommissionQuery,
   useGetLeadOrderVehicleQuery,
   useListVariantCodesQuery,
 } from '../salesApi';
 import { LeadModelSelect } from '../leads/components/LeadModelSelect';
+import { useLeadModelOptions } from '../leads/useLeadModelOptions';
+import { SelectOrType } from '../components/SelectOrType';
 import { formatCnic, maskCnic } from '@/features/crm';
 import { formatAmount, formatMoney } from '@/shared/lib';
 import type { VariantCode } from '../salesApi';
 import { VariantPicker } from '../leads/components/VariantPicker';
 import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch';
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
-import { FILM_BRAND_PLACEHOLDER, PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
+import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
+import { addonsFor, filmOf, PPF_ADDONS, PPF_FILMS, PPF_VEHICLE_TYPES, ppfCommission, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
 
 /** Jetour's usual tentative delivery period (its quotations print a sentence, not a number of days). */
 const P_QUOTATIONS_CREATE = 'sales.quotations.create';
@@ -389,6 +394,17 @@ export function QuotationDialog({ lead, dealershipId: dealer, open, onClose, onC
 const PPF_MODEL_ACCESS = ['sales.ppf.create'];
 
 export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated }: Props) {
+  const access = usePermission();
+  const ppfTeam = access.can(P.ppfSlots) && !access.can(P.leadsViewAll) && !access.can(P.leadsViewOwn);
+  const { user } = useAuth();
+  const [referredAsExecutive, setReferredAsExecutive] = useState(false);
+  // The price list: the vehicle type and the add-ons ticked.
+  const [vehicleType, setVehicleType] = useState('');
+  const [addons, setAddons] = useState<string[]>([]);
+  // A car that is not on the model list: its name is typed.
+  const [typingModel, setTypingModel] = useState(false);
+  const [typedModel, setTypedModel] = useState('');
+  const priced = useRef(false);
   const [create, { isLoading: creating }] = useCreateLeadPpfFormMutation();
   const [createStandalone, { isLoading: creatingStandalone }] = useCreateStandalonePpfFormMutation();
   const isLoading = creating || creatingStandalone;
@@ -402,6 +418,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     customerEmail: lead?.email ?? '',
     customerAddress: lead?.customerAddress ?? '',
     salespersonName: '',
+    referredBy: '',
     handoverOn: '',
     handoverNote: '',
     customerCnic: lead?.customerCnic ? formatCnic(lead.customerCnic) : '',
@@ -443,6 +460,31 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     }));
     setStandalone((s) => ({ ...s, mobile: digitsOnly(c.mobile) || s.mobile, modelId: c.modelId ? String(c.modelId) : s.modelId, variant: c.variant || s.variant, color: c.color || s.color }));
   };
+  // The vehicle type follows the model on the voucher; it can be changed.
+  const models = useLeadModelOptions(dealershipId, PPF_MODEL_ACCESS);
+  const modelName = lead ? lead.modelName : typingModel ? typedModel : models.find((m) => String(m.value) === standalone.modelId)?.label;
+  useEffect(() => setVehicleType(ppfTypeOfModel(modelName)), [modelName]);
+  // The price follows the list as soon as the type, package and film are chosen; it can still be typed over.
+  const addonKey = addons.join();
+  // A package typed by hand has no list price of its own (the add-ons still do).
+  const listed = PPF_PACKAGES.some((p) => p.value === v.protectionPackage);
+  const listPrice = ppfListPrice(vehicleType, v.coverage, listed || !v.protectionPackage ? v.protectionPackage : 'custom', v.filmBrand, addons);
+  useEffect(() => {
+    if (listPrice !== null) {
+      priced.current = true;
+      setV((s) => ({ ...s, amount: String(listPrice) }));
+    } else if (priced.current) {
+      priced.current = false;
+      setV((s) => ({ ...s, amount: '' }));
+    }
+  }, [vehicleType, v.coverage, v.protectionPackage, v.filmBrand, addonKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offered = addonsFor(v.coverage, v.protectionPackage, v.filmBrand);
+  const addonText = offered.filter((a) => addons.includes(a.value)).map((a) => a.label.replace(/ \(.*\)$/, '')).join(', ');
+  const chosenFilm = filmOf(v.protectionPackage, v.filmBrand);
+  const price = Number(v.amount.replace(/,/g, '')) || 0;
+  const afterDiscount = Math.max(0, price - (Number(v.discount) || 0));
+  const rupees = (n: number) => `PKR ${n.toLocaleString('en-GB')}`;
+  const { data: commission } = useListPpfCommissionQuery({}, { skip: !ppfTeam || !open });
   // The dealership's own voucher fields (PPF format).
   const { data: format } = useGetDocumentTemplateQuery({ kind: 'ppf', dealershipId }, { skip: !dealershipId });
   const customFields = format?.customFields ?? [];
@@ -458,11 +500,13 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     if (!/^\S+@\S+\.\S+$/.test(v.customerEmail.trim())) missing.customerEmail = 'Enter a valid email address';
     if (!v.customerAddress.trim()) missing.customerAddress = 'Enter the address';
     if (v.customerCnic.replace(/\D/g, '').length !== 13) missing.customerCnic = "Enter the customer's CNIC (13 digits)";
-    if (!v.protectionPackage) missing.protectionPackage = 'Choose the protection package';
+    if (!v.protectionPackage.trim()) missing.protectionPackage = 'Choose the protection package';
+    if (!v.coverage.trim()) missing.coverage = 'Choose the coverage';
+    if (!v.finish.trim()) missing.finish = 'Choose the finish';
     if (!v.amount.trim()) missing.amount = 'Enter the PPF price';
     if (!v.slotDate) missing.slotDate = 'Pick the day the car comes to the PPF bay';
     if (!lead && standalone.mobile.replace(/\D/g, '').length < 10) missing.customerMobile = 'Enter a valid phone number, e.g. 03001234567';
-    if (!lead && !standalone.modelId) missing.modelId = 'Choose the model';
+    if (!lead && (typingModel ? !typedModel.trim() : !standalone.modelId)) missing.modelId = 'Choose the model, or type it';
     if (Object.keys(missing).length) return setErrors(missing);
     const ppfFormCreate = {
             pboNo: blank(v.pboNo),
@@ -473,11 +517,16 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             customerAddress: v.customerAddress.trim(),
             customerCnic: v.customerCnic.trim(),
             salespersonName: blank(v.salespersonName),
+            referredBy: blank(v.referredBy),
+            referredAsExecutive: !ppfTeam && referredAsExecutive && !!v.referredBy.trim(),
             handoverOn: v.handoverOn || null,
             handoverNote: blank(v.handoverNote),
             coverage: v.coverage as 'full_body',
             protectionPackage: v.protectionPackage as 'nenotek_prime',
             filmBrand: blank(v.filmBrand),
+            // The add-ons sold, printed with the package.
+            coverageDetails: addonText || null,
+            warrantyYears: v.coverage === 'full_body' ? (chosenFilm?.years ?? null) : null,
             finish: v.finish as 'gloss',
             amount: v.amount.trim(),
             discount: v.discount.trim() || '0',
@@ -496,7 +545,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
                 ...ppfFormCreate,
                 dealershipId,
                 customerMobile: standalone.mobile,
-                modelId: Number(standalone.modelId),
+                ...(typingModel ? { modelName: typedModel.trim() } : { modelId: Number(standalone.modelId) }),
                 variant: blank(standalone.variant),
                 color: blank(standalone.color),
               },
@@ -553,9 +602,32 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
               <Input id="ppf-phone" type="tel" inputMode="tel" maxLength={16} placeholder="03001234567" value={standalone.mobile} onChange={(e) => setStandalone((s) => ({ ...s, mobile: digitsOnly(e.target.value) }))} invalid={!!errors.customerMobile} />
             </Field>
             <Field label="Model" htmlFor="ppf-model" required error={errors.modelId}>
-              <LeadModelSelect id="ppf-model" value={standalone.modelId} onChange={(modelId) => setStandalone((s) => ({ ...s, modelId }))} invalid={!!errors.modelId} dealershipId={dealershipId} access={PPF_MODEL_ACCESS} />
+              <div className="space-y-2">
+                <Select
+                  id="ppf-model"
+                  value={typingModel ? 'other' : standalone.modelId}
+                  invalid={!!errors.modelId && !typingModel}
+                  onChange={(e) => {
+                    const other = e.target.value === 'other';
+                    setTypingModel(other);
+                    setStandalone((s) => ({ ...s, modelId: other ? '' : e.target.value }));
+                  }}
+                >
+                  <option value="">Select…</option>
+                  {models.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                  <option value="other">Other (type it)</option>
+                </Select>
+                {typingModel && <Input aria-label="Car name" value={typedModel} maxLength={80} onChange={(e) => setTypedModel(e.target.value)} invalid={!!errors.modelId} placeholder="Type the car, e.g. Toyota Corolla" />}
+              </div>
             </Field>
             <Field label="Variant" htmlFor="ppf-variant">
+              {typingModel ? (
+                <Input id="ppf-variant" value={standalone.variant} maxLength={70} onChange={(e) => setStandalone((s) => ({ ...s, variant: e.target.value }))} />
+              ) : (
               <VariantPicker
                 id="ppf-variant"
                 value={standalone.variant}
@@ -564,9 +636,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
                 dealershipId={dealershipId}
                 printedOn="voucher"
               />
+              )}
             </Field>
             <Field label="Colour" htmlFor="ppf-color">
-              <ColorSelect id="ppf-color" value={standalone.color} onChange={(color) => setStandalone((s) => ({ ...s, color }))} modelId={standalone.modelId} modelName={standalone.variant} dealershipId={dealershipId} access={PPF_MODEL_ACCESS} />
+              <ColorSelect id="ppf-color" value={standalone.color} onChange={(color) => setStandalone((s) => ({ ...s, color }))} modelId={standalone.modelId} modelName={standalone.variant} dealershipId={dealershipId} access={PPF_MODEL_ACCESS} allowOther />
             </Field>
           </>
         )}
@@ -592,17 +665,15 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
           </Field>
         ))}
         <Field label="Coverage" htmlFor="ppf-coverage" required error={errors.coverage}>
-          <Select id="ppf-coverage" value={v.coverage} onChange={set('coverage')}>
-            {PPF_COVERAGES.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+          <SelectOrType id="ppf-coverage" value={v.coverage} onChange={(coverage) => setV((s) => ({ ...s, coverage }))} options={PPF_COVERAGES} invalid={!!errors.coverage} typePlaceholder="Type the coverage" />
         </Field>
-        <Field label="Finish" htmlFor="ppf-finish">
-          <Select id="ppf-finish" value={v.finish} onChange={set('finish')}>
-            {PPF_FINISHES.map((o) => (
+        <Field label="Finish" htmlFor="ppf-finish" error={errors.finish}>
+          <SelectOrType id="ppf-finish" value={v.finish} onChange={(finish) => setV((s) => ({ ...s, finish }))} options={PPF_FINISHES} invalid={!!errors.finish} typePlaceholder="Type the finish" maxLength={40} />
+        </Field>
+        <Field label="Vehicle type" htmlFor="ppf-type" hint={ppfTypeOfModel(modelName) ? `Set from the model (${modelName})` : 'From the price list: chooses the price'}>
+          <Select id="ppf-type" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
+            <option value="">Choose the vehicle type…</option>
+            {PPF_VEHICLE_TYPES.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -610,25 +681,71 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
           </Select>
         </Field>
         <Field label="Protection package" htmlFor="ppf-package" required error={errors.protectionPackage}>
-          <Select id="ppf-package" value={v.protectionPackage} onChange={set('protectionPackage')} invalid={!!errors.protectionPackage}>
-            <option value="">Choose the package…</option>
-            {PPF_PACKAGES.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+          <SelectOrType
+            id="ppf-package"
+            value={v.protectionPackage}
+            onChange={(protectionPackage) => setV((s) => ({ ...s, protectionPackage, filmBrand: PPF_PACKAGES.some((p) => p.value === protectionPackage) ? '' : s.filmBrand }))}
+            options={PPF_PACKAGES}
+            invalid={!!errors.protectionPackage}
+            placeholder="Choose the package…"
+            otherLabel="Custom (type it)"
+            typePlaceholder="Type the package"
+            maxLength={200}
+          />
         </Field>
-        <Field label="Film brand" htmlFor="ppf-brand">
-          <Input id="ppf-brand" value={v.filmBrand} onChange={set('filmBrand')} placeholder={FILM_BRAND_PLACEHOLDER} />
+        <Field label="Film brand" htmlFor="ppf-brand" hint={chosenFilm ? `${chosenFilm.years} years warranty` : undefined}>
+          <SelectOrType
+            // A new package starts its film list afresh.
+            key={listed ? v.protectionPackage : 'typed'}
+            id="ppf-brand"
+            value={v.filmBrand}
+            onChange={(filmBrand) => setV((s) => ({ ...s, filmBrand, finish: filmOf(s.protectionPackage, filmBrand)?.finish ?? s.finish }))}
+            options={(v.protectionPackage === 'nenotek_prime' || v.protectionPackage === 'proskin_platinum' ? PPF_FILMS[v.protectionPackage] : Object.values(PPF_FILMS).flat()).map((f) => ({ value: f.name, label: f.name }))}
+            placeholder="Choose the film…"
+            typePlaceholder="Type the film brand"
+          />
         </Field>
-        <Field label="Price (PKR)" htmlFor="ppf-amount" required error={errors.amount}>
+        {offered.length > 0 && (
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1 text-sm font-medium text-slate-700">Add-on services (optional)</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {offered.map((o) => (
+                <Checkbox
+                  key={o.value}
+                  label={vehicleType ? `${o.label}: ${rupees(PPF_ADDONS.find((x) => x.value === o.value)!.price[vehicleType as 'sedan'])}` : o.label}
+                  checked={addons.includes(o.value)}
+                  onChange={(e) =>
+                    // Nano Cool is with or without the roof, not both.
+                    setAddons((list) => (e.target.checked ? [...list.filter((x) => !(o.value.startsWith('nano_cool') && x.startsWith('nano_cool'))), o.value] : list.filter((x) => x !== o.value)))
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <Field label="Price (PKR)" htmlFor="ppf-amount" required error={errors.amount} hint={listPrice !== null ? 'From the price list (before discount)' : 'Before discount'}>
           <Input id="ppf-amount" inputMode="decimal" value={v.amount} onChange={set('amount')} invalid={!!errors.amount} placeholder="e.g. 350000" />
         </Field>
         <Field label="Discount (PKR)" htmlFor="ppf-discount" error={errors.discount}>
           <Input id="ppf-discount" inputMode="decimal" value={v.discount} onChange={set('discount')} invalid={!!errors.discount} placeholder="0" />
         </Field>
-        <Field label="Paid (PKR)" htmlFor="ppf-advance" error={errors.advancePaid}>
+        {price > 0 && (
+          <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200 sm:col-span-2">
+            <span>
+              Total price <b>{rupees(price)}</b>
+            </span>
+            <span>
+              Discount <b>{rupees(price - afterDiscount)}</b>
+            </span>
+            <span className="text-emerald-700">
+              After discount <b>{rupees(afterDiscount)}</b>
+            </span>
+            <span className="text-slate-600">
+              Sales commission <b>{rupees(ppfCommission(price - afterDiscount, afterDiscount))}</b>
+            </span>
+          </div>
+        )}
+        <Field label="Paid (PKR)" htmlFor="ppf-advance" error={errors.advancePaid} hint="What the customer pays now; add the rest later with Add payment">
           <Input id="ppf-advance" inputMode="decimal" value={v.advancePaid} onChange={set('advancePaid')} invalid={!!errors.advancePaid} placeholder="0" />
         </Field>
         <Field label="Customer hands over the car on" htmlFor="ppf-handover" hint="When the customer will bring the car (for information)">
@@ -637,9 +754,31 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         <Field label="Hand-over details" htmlFor="ppf-handover-note">
           <Input id="ppf-handover-note" value={v.handoverNote} onChange={set('handoverNote')} maxLength={500} placeholder="e.g. after 2 weeks, in the evening" />
         </Field>
-        <Field label="Salesperson" htmlFor="ppf-salesperson" className="sm:col-span-2" hint="Which salesperson gave this car (shown on the PPF slot; not printed on the voucher)">
-          <Input id="ppf-salesperson" value={v.salespersonName} onChange={set('salespersonName')} maxLength={120} placeholder="Salesperson's name" />
-        </Field>
+        {ppfTeam ? (
+          <Field label="Sales executive (referred by)" htmlFor="ppf-salesperson" className="sm:col-span-2" hint="Who sold it: printed as Sales Executive, and the commission goes to this name">
+            <SelectOrType
+              id="ppf-salesperson"
+              value={v.salespersonName}
+              onChange={(salespersonName) => setV((s) => ({ ...s, salespersonName }))}
+              options={(commission?.staff ?? []).map((n) => ({ value: n, label: n }))}
+              placeholder="Choose the salesperson…"
+              typePlaceholder="Salesperson's name"
+              maxLength={120}
+            />
+          </Field>
+        ) : (
+          <>
+            <Field label="Sales executive" htmlFor="ppf-salesperson" hint="Printed on the voucher">
+              <Input id="ppf-salesperson" value={referredAsExecutive && v.referredBy.trim() ? v.referredBy.trim() : (user?.fullName ?? '')} readOnly disabled />
+            </Field>
+            <Field label="Referred by" htmlFor="ppf-referred" hint="Optional, e.g. Shaban, Sir Tahir">
+              <Input id="ppf-referred" value={v.referredBy} onChange={set('referredBy')} maxLength={120} placeholder="Who referred the customer" />
+              <div className="mt-2">
+                <Checkbox label="Show this name as the Sales Executive" checked={referredAsExecutive && !!v.referredBy.trim()} disabled={!v.referredBy.trim()} onChange={(e) => setReferredAsExecutive(e.target.checked)} />
+              </div>
+            </Field>
+          </>
+        )}
         <Field label="PPF bay day" htmlFor="ppf-slot" required className="sm:col-span-2" hint="One car starts per day, shared by Hyundai, Jetour and CSM. A booked day is taken for everyone; the estimate date is set 4 working days after the day you pick.">
           <PpfSlotPicker dealershipId={dealershipId} value={v.slotDate} onChange={(slotDate) => setV((s) => ({ ...s, slotDate }))} error={errors.slotDate ?? errors.installationDate} />
         </Field>

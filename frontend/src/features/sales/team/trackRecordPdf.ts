@@ -129,7 +129,7 @@ export async function buildTrackRecordPdf(input: {
     y += 5;
     section(`Month by month · ${input.data.year}`);
     header('Month');
-    for (const m of input.data.months) row(monthName(m.month), m);
+    for (const m of [...input.data.months].reverse()) row(monthName(m.month), m);
   }
 
   // ---- Per salesperson: the customers behind the figures ---------------------------------------------------------

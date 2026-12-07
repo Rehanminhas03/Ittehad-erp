@@ -63,6 +63,15 @@ export const PPF_COVERAGES = ['full_body', 'front_package', 'partial', 'custom']
 export const PPF_FINISHES = ['gloss', 'matte'] as const;
 /** Protection packages (film products) offered: Nanotek Prime, ProSkin (Platinum). */
 export const PPF_PACKAGES = ['nenotek_prime', 'proskin_platinum'] as const;
+/**
+ * The salesperson's commission on one PPF, in rupees: 8,000 sold at the full price, 6,000 with a discount of up to
+ * 30,000, 4,000 with more. Nothing on a voucher with no price (given free).
+ */
+export function ppfCommission(discount: string, total: string) {
+  if (Number(total) <= 0) return '0';
+  const given = Number(discount);
+  return given <= 0 ? '8000' : given <= 30000 ? '6000' : '4000';
+}
 /** The PPF voucher's printed fields (in order). Labels can be renamed in the dealership's PPF format. */
 export const PPF_VOUCHER_FIELDS = ['pbo', 'customerName', 'email', 'address', 'phone', 'chassis', 'engine', 'vehicle', 'salesExecutive', 'startDate', 'promiseDate', 'ppf', 'price', 'paid', 'unpaid', 'notes'] as const;
 /** Fields the format may leave off the voucher (PBO, customer, chassis, engine and the amounts always print). */

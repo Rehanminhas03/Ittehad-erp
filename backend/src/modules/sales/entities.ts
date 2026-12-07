@@ -17,7 +17,7 @@ import { customer, vehicle, vehicleDealership, VEHICLE_STATUSES } from '../maste
 import { CUSTOMER_ADDRESS, CUSTOMER_CNIC, CUSTOMER_EMAIL, CUSTOMER_FILER_STATUS, CUSTOMER_MOBILE, CUSTOMER_NTN, CUSTOMER_OCCUPATION, CUSTOMER_NAME, MODEL_NAME, USER_NAME, VEHICLE_LABEL, VEHICLE_STATUS } from '../master/nameSources';
 import { mobileSearchTerm, normalizeCnic, normalizeIdentifier, normalizeMobile } from '../master/normalize';
 import { findVehicleByIdentifiers, vehicleVisibility } from '../master/repository';
-import { ACTIVE_LEAD_STATES, delivery, lead, LEAD_STATES, LEAD_TEMPERATURES, nextFollowUpAfter, ppfForm, quotation, salesOrder, vehicleVariant } from './models';
+import { ACTIVE_LEAD_STATES, delivery, lead, LEAD_STATES, LEAD_TEMPERATURES, nextFollowUpAfter, ppfCommission, ppfForm, quotation, salesOrder, vehicleVariant } from './models';
 import { SalesPerm as P } from './permissions';
 import { detectModel } from './variantCatalog';
 import { LEAD_NAME, ORDER_INVOICE_NO, ORDER_INVOICE_ON, ORDER_NO, ORDER_VEHICLE_STAGE } from './repository';
@@ -1070,6 +1070,57 @@ export function pricePpf(data: Record<string, unknown>, before?: Row) {
   return { ...data, totalAmount };
 }
 
+/** Which of these users are the PPF team's own login: it runs the bay and does no selling. */
+async function ppfTeamIds(ctx: EntityCtx, userIds: number[]) {
+  if (!userIds.length) return new Set<number>();
+  const held = await ctx.tx.userRole.findMany({
+    where: { userId: { in: userIds } },
+    select: { userId: true, role: { select: { rolePermissions: { select: { permission: { select: { code: true } } } } } } },
+  });
+  const codes = new Map<number, Set<string>>();
+  for (const r of held) {
+    const set = codes.get(Number(r.userId)) ?? new Set<string>();
+    for (const p of r.role.rolePermissions) set.add(p.permission.code);
+    codes.set(Number(r.userId), set);
+  }
+  return new Set([...codes].filter(([, c]) => c.has(P.ppfSlots) && !c.has(P.leadsViewAll) && !c.has(P.leadsViewOwn)).map(([id]) => id));
+}
+
+/**
+ * Who each PPF voucher names as Sales Executive: the "referred by" name when that is ticked; else whoever created the
+ * voucher. A voucher the PPF team made names the salesperson they typed, never the team itself (blank if none).
+ */
+export async function ppfSalesExecutives(ctx: EntityCtx, vouchers: Row[]) {
+  const creatorOf = (v: Row) => Number(v.createdById ?? v.ownerId);
+  const ids = [...new Set(vouchers.map(creatorOf))];
+  const team = await ppfTeamIds(ctx, ids);
+  const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true, phone: true } }) : [];
+  const userOf = new Map(users.map((u) => [Number(u.id), u]));
+  return vouchers.map((v) => {
+    if (v.referredAsExecutive && v.referredBy) return { name: v.referredBy as string, phone: null };
+    if (team.has(creatorOf(v))) return { name: (v.salespersonName as string | null) ?? '', phone: null };
+    const u = userOf.get(creatorOf(v));
+    return { name: u?.fullName ?? '', phone: u?.phone ?? null };
+  });
+}
+
+/** The names of those who sell PPF (the PPF team's own login does not). */
+export async function ppfSalesStaff(ctx: EntityCtx) {
+  const held = await ctx.tx.userRole.findMany({ where: { role: { rolePermissions: { some: { permission: { code: P.ppfCreate } } } } }, select: { userId: true } });
+  const ids = [...new Set(held.map((r) => Number(r.userId)))];
+  const team = await ppfTeamIds(ctx, ids);
+  const users = await ctx.tx.user.findMany({ where: { id: { in: ids.filter((id) => !team.has(id)) }, isActive: true }, select: { fullName: true } });
+  return [...new Set(users.map((u) => u.fullName.trim().replace(/\s+/g, ' ')))].sort((a, b) => a.localeCompare(b));
+}
+
+/** What was received on each voucher after what was paid with it. */
+export async function ppfLaterPayments(ctx: EntityCtx, formIds: number[]) {
+  const rows = formIds.length ? await ctx.tx.ppfPayment.findMany({ where: { ppfFormId: { in: formIds } }, select: { ppfFormId: true, amount: true } }) : [];
+  const sum = new Map<number, string>();
+  for (const r of rows) sum.set(Number(r.ppfFormId), addMoney(sum.get(Number(r.ppfFormId)) ?? '0', String(r.amount)));
+  return sum;
+}
+
 export const ppfFormEntity: EntityConfig = {
   entityType: 'sales.ppf_form',
   module: 'sales',
@@ -1108,11 +1159,27 @@ export const ppfFormEntity: EntityConfig = {
         throw validationError(blank.map((k) => ({ in: 'body' as const, path: k, message: `Enter the ${names[k]}` })));
       }
       if (patch.extraFields !== undefined) patch.extraFields = Object.fromEntries(Object.entries((patch.extraFields as Record<string, string>) ?? {}).filter(([k, v]) => k.trim() && String(v).trim()));
-      return patch.amount !== undefined || patch.discount !== undefined || patch.advancePaid !== undefined ? pricePpf(patch, row) : patch;
+      if (patch.amount === undefined && patch.discount === undefined && patch.advancePaid === undefined) return patch;
+      const priced = pricePpf(patch, row) as Record<string, unknown> & { totalAmount: string };
+      // The price cannot drop below what has already been received.
+      const later = (await ppfLaterPayments(ctx, [Number(row.id)])).get(Number(row.id)) ?? '0';
+      const received = addMoney(String(priced.advancePaid ?? row.advancePaid ?? '0'), later);
+      if (cmpMoney(received, priced.totalAmount) > 0) throw validationError([{ in: 'body', path: patch.advancePaid !== undefined ? 'advancePaid' : 'amount', message: `PKR ${Number(received).toLocaleString('en-US')} has already been received on this voucher` }]);
+      return priced;
     },
     // The customer's name as written on the voucher; older vouchers: the lead's.
-    decorate: async (ctx, rows) =>
-      (await withNames(ctx.tx, rows, { ...docTrailNames, modelName: { key: 'modelId', source: MODEL_NAME } })).map((r, i) => ({ ...r, customerName: (rows[i]!.customerName as string | null) || r.customerName })),
+    decorate: async (ctx, rows) => {
+      const executives = await ppfSalesExecutives(ctx, rows);
+      const later = await ppfLaterPayments(ctx, rows.map((r) => Number(r.id)));
+      return (await withNames(ctx.tx, rows, { ...docTrailNames, modelName: { key: 'modelId', source: MODEL_NAME } })).map((r, i) => ({
+        ...r,
+        customerName: (rows[i]!.customerName as string | null) || r.customerName,
+        salesExecutiveName: executives[i]!.name || null,
+        commissionAmount: executives[i]!.name ? ppfCommission(String(rows[i]!.discount ?? '0'), String(rows[i]!.totalAmount ?? '0')) : null,
+        receivedAmount: addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0'),
+        balanceAmount: subMoney(String(rows[i]!.totalAmount ?? '0'), addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0')),
+      }));
+    },
   },
 };
 

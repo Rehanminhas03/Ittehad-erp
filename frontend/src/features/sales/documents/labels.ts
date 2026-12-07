@@ -14,7 +14,10 @@ export const PPF_PACKAGES = [
   { value: 'nenotek_prime', label: 'Nanotek Prime' },
   { value: 'proskin_platinum', label: 'ProSkin (Platinum)' },
 ] as const;
-export const FILM_BRAND_PLACEHOLDER = 'Gold, Platinum, Hyper, Ultra, Matte';
+/** A listed choice by its name; one typed by hand as it was typed. */
+export const ppfLabel = (list: readonly { value: string; label: string }[], v: string | null | undefined) => list.find((o) => o.value === v)?.label ?? v ?? null;
+/** The package as written: its name, with any add-ons. */
+export const ppfPackageText = (pkg: string | null | undefined, details: string | null | undefined) => [ppfLabel(PPF_PACKAGES, pkg), details].filter(Boolean).join(' + ') || null;
 
 /** The PPF voucher's standard fields, in print order, with their default labels (the dealership's PPF format can rename them). */
 export const PPF_VOUCHER_FIELDS = [

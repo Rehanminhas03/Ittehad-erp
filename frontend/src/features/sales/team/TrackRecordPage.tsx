@@ -120,7 +120,7 @@ export default function TrackRecordPage() {
         ...full.members.map((m) => row([m.fullName, ...nums(m)])),
         row(['Total', ...nums(full.totals)]),
       ];
-      if (full.months.length) lines.push('', row(['Month', ...figures]), ...full.months.map((m) => row([m.month, ...nums(m)])));
+      if (full.months.length) lines.push('', row(['Month', ...figures]), ...[...full.months].reverse().map((m) => row([m.month, ...nums(m)])));
       const leads = full.details?.leads ?? [];
       if (leads.length) {
         const nameOf = new Map(full.members.map((m) => [m.userId, m.fullName]));

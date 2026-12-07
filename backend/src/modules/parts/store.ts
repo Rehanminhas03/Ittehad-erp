@@ -502,7 +502,7 @@ export async function saleReport(ctx: EntityCtx, f: z.output<typeof SaleReportQu
           inner join ${branchTable} on ${branchTable.id} = ${inventoryTransaction.branchId}
           left join ${user} on ${user.id} = ${inventoryTransaction.actorId}
          where ${and(...conds)!}
-         order by ${inventoryTransaction.occurredAt} asc, ${inventoryTransaction.id} asc
+         order by ${inventoryTransaction.occurredAt} desc, ${inventoryTransaction.id} desc
          limit 20000`,
   );
 }
@@ -521,7 +521,7 @@ export async function earlierSales(ctx: EntityCtx, f: z.output<typeof EarlierSal
     sql`select ${legacySale.lineNo} as "lineNo", ${legacySale.roNo} as "roNo", ${legacySale.invoiceNo} as "invoiceNo", ${legacySale.partNo} as "partNo",
                ${legacySale.partName} as "partName", ${legacySale.quantity}::text as "quantity", ${legacySale.unitPrice}::text as "unitPrice",
                ${legacySale.totalPrice}::text as "totalPrice", ${legacySale.remarks} as "remarks"
-          from ${legacySale} where ${where} order by ${legacySale.lineNo} asc limit ${f.pageSize} offset ${(f.page - 1) * f.pageSize}`,
+          from ${legacySale} where ${where} order by ${legacySale.lineNo} desc limit ${f.pageSize} offset ${(f.page - 1) * f.pageSize}`,
   );
   const [t] = await query<{ total: number; invoices: number; totalAmount: string; totalQuantity: string }>(
     ctx.tx,

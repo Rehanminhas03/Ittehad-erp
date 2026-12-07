@@ -8,6 +8,7 @@ import type { EntityCtx } from '../../../entity/types';
 import { conflict, forbidden, notFound, validationError } from '../../../lib/errors';
 import { addDays, pakistanToday } from '../../../lib/dates';
 import { SalesPerm as P } from '../permissions';
+import { ppfSalesExecutives } from '../entities';
 import type { PpfSlotBookBody, PpfSlotUpdateBody, PpfSlotsQuery } from '../schemas';
 import type { z } from '../../../lib/zod';
 
@@ -44,12 +45,14 @@ export async function listPpfSlots(ctx: EntityCtx, q: z.output<typeof PpfSlotsQu
     where: { cancelledAt: null, slotDate: { gte: new Date(`${earliest}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } },
   });
   const formIds = rows.flatMap((r) => (r.ppfFormId ? [r.ppfFormId] : []));
-  const forms = formIds.length ? await ctx.tx.ppfForm.findMany({ where: { id: { in: formIds } }, select: { id: true, formNo: true, ownerId: true, chassisNo: true, engineNo: true, installationDate: true, salespersonName: true } }) : [];
+  const forms = formIds.length ? await ctx.tx.ppfForm.findMany({ where: { id: { in: formIds } }, select: { id: true, formNo: true, ownerId: true, createdById: true, referredBy: true, referredAsExecutive: true, chassisNo: true, engineNo: true, installationDate: true, salespersonName: true } }) : [];
+  const executives = await ppfSalesExecutives(ctx, forms as never);
+  const executiveOf = new Map(forms.map((f, i) => [Number(f.id), executives[i]!.name]));
   const formOf = new Map(forms.map((f) => [Number(f.id), f]));
   const dealerIds = [...new Set(rows.map((r) => r.dealershipId))];
   const dealers = dealerIds.length ? await ctx.tx.dealership.findMany({ where: { id: { in: dealerIds } }, select: { id: true, name: true } }) : [];
   const dealerName = new Map(dealers.map((d) => [Number(d.id), d.name]));
-  const userIds = [...new Set([...rows.flatMap((r) => (r.createdById ? [r.createdById] : [])), ...forms.map((f) => f.ownerId)])];
+  const userIds = [...new Set(rows.flatMap((r) => (r.createdById ? [r.createdById] : [])))];
   const users = userIds.length ? await ctx.tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }) : [];
   const userName = new Map(users.map((u) => [Number(u.id), u.fullName]));
   const by = new Map(rows.filter((r) => !r.extra).map((r) => [day(r.slotDate), r]));
@@ -97,7 +100,7 @@ export async function listPpfSlots(ctx: EntityCtx, q: z.output<typeof PpfSlotsQu
       formNo: detail ? (form?.formNo ?? null) : null,
       dealershipName: canManage && r ? (dealerName.get(Number(r.dealershipId)) ?? null) : null,
       bookedByName: canManage && r && r.createdById ? (userName.get(Number(r.createdById)) ?? null) : null,
-      salespersonName: detail && form ? (form.salespersonName ?? userName.get(Number(form.ownerId)) ?? null) : detail ? (r!.salespersonName ?? (r!.createdById ? (userName.get(Number(r!.createdById)) ?? null) : null)) : null,
+      salespersonName: detail && form ? (executiveOf.get(Number(form.id)) || null) : detail ? (r!.salespersonName ?? (r!.createdById ? (userName.get(Number(r!.createdById)) ?? null) : null)) : null,
       chassisNo: detail ? (form?.chassisNo ?? r!.chassisNo ?? null) : null,
       engineNo: detail ? (form?.engineNo ?? r!.engineNo ?? null) : null,
       registrationNo: detail ? (r!.registrationNo ?? null) : null,

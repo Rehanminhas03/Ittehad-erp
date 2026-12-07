@@ -59,7 +59,7 @@ export async function inOutReport(ctx: EntityCtx, f: z.output<typeof InOutReport
           from ${inventoryTransaction}
           inner join ${part} on ${part.id} = ${inventoryTransaction.partId}
          where ${and(...conds)!}
-         order by ${inventoryTransaction.occurredAt} asc, ${inventoryTransaction.id} asc
+         order by ${inventoryTransaction.occurredAt} desc, ${inventoryTransaction.id} desc
          limit 10000`,
   );
   const sum = (k: 'inQty' | 'inCost' | 'outQty' | 'outCost' | 'outPrice') => rows.reduce((n, r) => n + Number(r[k]), 0);

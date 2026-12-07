@@ -4,6 +4,8 @@ import { useAuth, usePermission } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { Panel, StatTile } from '../dashboard/components';
 import { PpfDayList, type PpfSlotDay } from './PpfDayList';
+import { PpfDeliveryPanels } from './PpfDelivery';
+import { PpfCommissionPanel } from './PpfCommissionPanel';
 import { P } from '../permissions';
 import { useListPpfFormsQuery, useListPpfSlotsQuery } from '../salesApi';
 import { bayStatusBadge } from '../documents/documentViews';
@@ -93,6 +95,8 @@ export function PpfDashboard() {
         <StatTile label="Free days" value={free.length} icon="check" tone="aqua" to="/sales/ppf-slots" hint="Next 4 weeks, Sundays off" loading={isLoading} />
         <StatTile label="Next free day" value={undefined} icon="clock" tone="orange" to="/sales/ppf-slots" hint={free[0] ? `${dayLabel(free[0].date)} · estimate ${formatDate(free[0].estimateDate)}` : '—'} loading={isLoading} />
       </div>
+      <PpfDeliveryPanels />
+      <PpfCommissionPanel />
       <Panel title="The bay calendar" subtitle="Every day of the next 4 weeks: free, booked (with the car and who booked it) or in the bay" to="/sales/ppf-slots" toLabel="Book / cancel">
         <PpfDayList days={days.filter((d) => d.date >= today || (d.booked && !d.finishedOn))} details onOpen={(d) => navigate(`/sales/ppf-slots/${d.date}`)} />
       </Panel>

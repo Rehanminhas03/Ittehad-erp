@@ -18,9 +18,6 @@ import {
   DOCUMENT_KINDS,
   PPF_HIDEABLE_FIELDS,
   PPF_VOUCHER_FIELDS,
-  PPF_COVERAGES,
-  PPF_FINISHES,
-  PPF_PACKAGES,
   CUSTOMER_TYPES,
   PAYMENT_TYPES,
   ORDER_PAYMENT_KINDS,
@@ -409,18 +406,27 @@ export const PpfFormSchema = z.object({
   pboNo: z.string().nullable(),
   chassisNo: z.string().nullable(),
   engineNo: z.string().nullable(),
-  coverage: z.enum(PPF_COVERAGES),
+  coverage: z.string(),
   coverageDetails: z.string().nullable(),
-  protectionPackage: z.enum(PPF_PACKAGES).nullable(),
+  protectionPackage: z.string().nullable(),
   /** The customer as printed on the voucher (older vouchers: null, the lead's details print). */
   customerEmail: z.string().nullable(),
   customerAddress: z.string().nullable(),
   customerCnic: z.string().nullable().optional(),
   salespersonName: z.string().nullable().optional(),
+  referredBy: z.string().nullable().optional(),
+  referredAsExecutive: z.boolean().optional(),
+  /** The name shown and printed as Sales Executive. */
+  salesExecutiveName: z.string().nullable().optional(),
+  /** The Sales Executive's commission on this voucher (null: no name on it). Never printed. */
+  commissionAmount: z.string().nullable().optional(),
+  /** Everything received (with the voucher and later), and what is still due. */
+  receivedAmount: z.string().optional(),
+  balanceAmount: z.string().optional(),
   handoverOn: z.string().nullable().optional(),
   handoverNote: z.string().nullable().optional(),
   filmBrand: z.string().nullable(),
-  finish: z.enum(PPF_FINISHES),
+  finish: z.string(),
   warrantyYears: z.number().int().nullable(),
   amount: z.string(),
   discount: z.string(),
@@ -442,22 +448,27 @@ const ppfFields = {
   pboNo: optionalText(40),
   chassisNo: optionalText(40),
   engineNo: optionalText(40),
-  coverage: z.enum(PPF_COVERAGES),
+  /** One of PPF_COVERAGES, PPF_PACKAGES and PPF_FINISHES, or what was typed instead. */
+  coverage: requiredText('Coverage', 80),
   coverageDetails: optionalText(500),
-  protectionPackage: z.enum(PPF_PACKAGES, { error: 'Choose the protection package' }),
+  protectionPackage: z.string({ error: 'Choose the protection package' }).trim().min(1, 'Choose the protection package').max(200),
   /** The customer as printed on the voucher: name, email and address are required. */
   customerName: requiredText('Customer name'),
   customerEmail: email,
   customerAddress: requiredText('Address', 300),
   /** The customer's CNIC (required): printed on the voucher. */
   customerCnic: requiredText('CNIC', 25).refine((v) => normalizeCnic(v) !== null, 'CNIC must be 13 digits, e.g. 35202-1234567-1'),
-  /** Which salesperson gave the car (shown on the PPF slot; not printed). */
+  /** PPF team vouchers: the salesperson who referred the car, printed as Sales Executive. Not kept on a salesperson's own voucher. */
   salespersonName: optionalText(120),
+  /** Who referred the customer. */
+  referredBy: optionalText(120),
+  /** Ticked: the referred-by name is the Sales Executive; else whoever created the voucher. */
+  referredAsExecutive: z.boolean().optional(),
   /** When the customer will hand the car over, and any details about it (not printed). */
   handoverOn: isoDate.nullish(),
   handoverNote: optionalText(500),
   filmBrand: optionalText(80),
-  finish: z.enum(PPF_FINISHES),
+  finish: requiredText('Finish', 40),
   /** No longer on the form; kept for older vouchers. */
   warrantyYears: z.number().int().min(0).max(15).nullish(),
   amount: Money,
@@ -563,6 +574,55 @@ export const PpfSlotUpdateBody = z
   .partial()
   .openapi('PpfSlotUpdate');
 export const PpfSlotBookedSchema = z.object({ id: Id, slotDate: z.string(), estimateDate: z.string() }).openapi('PpfSlotBooked');
+/** The car goes back to the customer: which car (its voucher or its bay booking), when and any note. */
+export const PpfDeliverBody = z
+  .object({ ppfFormId: Id.optional(), bookingId: Id.optional(), deliveredOn: isoDate.optional(), note: optionalText(1000) })
+  .openapi('PpfDeliverRequest');
+export const PpfMaintenanceBody = z.object({ visit: z.union([z.literal(1), z.literal(2)]) }).openapi('PpfMaintenanceRequest');
+const ppfDeliveryFields = {
+  deliveredOn: z.string(),
+  note: z.string().nullable(),
+  byName: z.string().nullable(),
+  visits: z.array(z.object({ visit: z.number().int(), dueOn: z.string(), doneOn: z.string().nullable(), remind: z.boolean() })),
+};
+const ppfCarFields = {
+  ppfFormId: Id.nullable(),
+  bookingId: Id.nullable(),
+  formNo: z.string().nullable(),
+  customerName: z.string().nullable(),
+  customerMobile: z.string().nullable(),
+  vehicle: z.string().nullable(),
+  chassisNo: z.string().nullable(),
+};
+export const PpfDeliveriesSchema = z
+  .object({
+    waiting: z.array(z.object({ ...ppfCarFields, receivedOn: z.string().nullable() })),
+    delivered: z.array(z.object({ id: Id, ...ppfCarFields, ...ppfDeliveryFields })),
+  })
+  .openapi('PpfDeliveries');
+
+/** Money received on a PPF voucher after what was paid with it. */
+export const PpfPaymentCreate = z
+  .object({ amount: z.number().positive('Enter the amount received').max(100_000_000), method: z.enum(PAYMENT_INSTRUMENTS), reference: optionalText(80), receivedOn: isoDate })
+  .openapi('PpfPaymentCreate');
+export const PpfPaymentParams = z.object({ id: IdQuery, paymentId: IdQuery });
+export const PpfPaymentsSchema = z
+  .object({
+    formNo: z.string(),
+    customerName: z.string().nullable(),
+    total: z.number(),
+    /** Paid with the voucher itself, and who created it. */
+    advance: z.number(),
+    advanceByName: z.string().nullable(),
+    advanceOn: z.string(),
+    received: z.number(),
+    balance: z.number(),
+    canAdd: z.boolean(),
+    canRemove: z.boolean(),
+    payments: z.array(z.object({ id: Id, amount: z.number(), method: z.enum(PAYMENT_INSTRUMENTS), reference: z.string().nullable(), receivedOn: z.string(), receivedByName: z.string().nullable() })),
+  })
+  .openapi('PpfPayments');
+
 /** A picture (and its small copy) as JPEG data URLs, already shrunk by the browser. */
 export const PpfPhotoBody = z.object({ data: z.string().max(900_000, 'The picture is too large'), thumb: z.string().max(60_000, 'The picture is too large') }).openapi('PpfPhotoRequest');
 export const PpfPhotoParams = z.object({ id: IdQuery, photoId: IdQuery });
@@ -578,6 +638,8 @@ export const PpfCarSchema = z
     /** Which side the caller is (null: may only look). */
     side: z.enum(['sales', 'ppf']).nullable(),
     maxPerSide: z.number().int(),
+    /** The car handed back to the customer (null: not yet). */
+    delivery: z.object(ppfDeliveryFields).nullable(),
     photos: z.array(
       z.object({ id: Id, side: z.enum(['sales', 'ppf']), thumb: z.string().nullable(), createdByName: z.string().nullable(), createdAt: Timestamp, canRemove: z.boolean() }),
     ),
@@ -600,7 +662,9 @@ export const PpfFormUpdate = z.object(ppfFields).partial().openapi('PpfFormUpdat
 export const StandalonePpfCreate = PpfFormCreate.extend({
   dealershipId: Id,
   customerMobile: mobile,
-  modelId: Id,
+  /** A listed model, or the car's name typed when it is not on the list. */
+  modelId: Id.optional(),
+  modelName: optionalText(80),
   variant: optionalText(160),
   color: optionalText(40),
 }).openapi('StandalonePpfCreate');
@@ -722,11 +786,11 @@ export const PpfDocumentSchema = z
     ppfTemplate: DocumentTemplateSchema,
     extraFields: z.record(z.string(), z.string()),
     ...documentParties,
-    coverage: z.enum(PPF_COVERAGES),
+    coverage: z.string(),
     coverageDetails: z.string().nullable(),
-    protectionPackage: z.enum(PPF_PACKAGES).nullable(),
+    protectionPackage: z.string().nullable(),
     filmBrand: z.string().nullable(),
-    finish: z.enum(PPF_FINISHES),
+    finish: z.string(),
     warrantyYears: z.number().int().nullable(),
     startDate: z.string().nullable().optional(),
     installationDate: z.string().nullable(),
@@ -1931,3 +1995,36 @@ export const CommissionReceiveMonthBody = z
   .openapi('CommissionReceiveMonthRequest');
 export const CommissionRateBody = z.object({ modelId: Id, amount: Money.refine((v) => Number(v) >= 0, 'The amount cannot be negative') }).openapi('CommissionRateRequest');
 export const CommissionReceiveMonthResult = z.object({ cars: z.number(), total: z.string() }).openapi('CommissionReceiveMonthResult');
+
+export const PpfCommissionQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'A month, e.g. 2026-12').optional() });
+export const PpfCommissionSchema = z
+  .object({
+    month: z.string(),
+    /** Everyone's (the PPF team, the commission right); otherwise only the caller's own. */
+    all: z.boolean(),
+    count: z.number().int(),
+    total: z.string(),
+    staff: z.array(z.string()),
+    people: z.array(
+      z.object({
+        name: z.string().nullable(),
+        sales: z.string(),
+        commission: z.string(),
+        vouchers: z.array(
+          z.object({
+            id: Id,
+            formNo: z.string(),
+            soldOn: Timestamp,
+            customer: z.string().nullable(),
+            dealershipName: z.string(),
+            amount: z.string(),
+            discount: z.string(),
+            price: z.string(),
+            unpaid: z.string(),
+            commission: z.string(),
+          }),
+        ),
+      }),
+    ),
+  })
+  .openapi('PpfCommission');
