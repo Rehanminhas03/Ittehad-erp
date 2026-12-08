@@ -1,5 +1,6 @@
+import { PpfPriceBreakdown } from './PpfPriceBreakdown';
 import { ColorSelect } from '../components/ColorSelect';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { Button, Input, Select } from '@/shared/components/ui';
@@ -321,20 +322,16 @@ function PpfModel({ id, value, onChange, invalid }: CustomFieldProps) {
   );
 }
 
-/** The price on the edit form: fixed for a listed package, and refilled when the car or package changes. */
+/** The price on the edit form: for a listed package it is always the list price. */
 function PpfPrice({ id, value, onChange, invalid, values }: CustomFieldProps) {
   const models = useLeadModelOptions(undefined, [P.ppfUpdate, P.ppfUpdateOwn]);
   const car = values.modelId ? models.find((m) => String(m.value) === String(values.modelId))?.label : String(values.variant ?? '');
   const withoutHeat = /without heat rejection/i.test(String(values.coverageDetails ?? ''));
   const list = ppfListPrice(ppfTypeOfModel(car), String(values.coverage ?? ''), String(values.protectionPackage ?? ''), String(values.filmBrand ?? ''), withoutHeat);
-  const chosen = [values.modelId, values.coverage, values.protectionPackage, values.filmBrand, withoutHeat].map(String).join('|');
-  // A saved voucher keeps its price until one of these is changed.
-  const saved = useRef<string | null>(chosen);
+  // A saved price that is not the list price is replaced by it.
   useEffect(() => {
-    if (chosen === saved.current || list === null) return;
-    saved.current = null;
-    onChange(String(list));
-  }, [chosen, list]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (list !== null && Number(String(value ?? '').replace(/,/g, '')) !== list) onChange(String(list));
+  }, [list, value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <Input id={id} inputMode="decimal" readOnly={list !== null} className={list !== null ? 'bg-slate-100' : undefined} invalid={invalid} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} />
@@ -384,7 +381,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { key: 'chassisNo', header: 'Chassis no.', render: (f) => mono(f.chassisNo ?? '—') },
       { key: 'engineNo', header: 'Engine no.', render: (f) => mono(f.engineNo ?? '—') },
       { key: 'coverage', header: 'Coverage', render: (f) => ppfLabel(PPF_COVERAGES, f.coverage)?.replace(/ \(.*\)$/, '') },
-      { key: 'totalAmount', header: 'Price', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (f) => formatMoney(f.totalAmount) },
+      { key: 'totalAmount', header: 'Price', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (f) => <PpfPriceBreakdown f={f} /> },
       { key: 'advancePaid', header: 'Paid', className: 'text-right tabular-nums', render: (f) => muted(formatMoney(f.receivedAmount ?? f.advancePaid)) },
       { key: 'ownerName', header: 'Sales executive', render: (f) => muted(f.salesExecutiveName) },
       { key: 'referredBy', header: 'Referred by', render: (f) => muted(f.referredBy) },
@@ -437,7 +434,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Discount', value: (f) => formatMoney(f.discount) },
       { label: 'Add-ons', value: (f) => (f.addOns.length ? f.addOns.map((a) => `${a.name} ${formatMoney(a.amount)}`).join(', ') : null) },
       { label: 'Extra above price', value: (f) => (Number(f.extraAmount) > 0 ? formatMoney(f.extraAmount) : null) },
-      { label: 'Price', value: (f) => <span className="font-semibold">{formatMoney(f.totalAmount)}</span> },
+      { label: 'Total', value: (f) => <span className="font-semibold"><PpfPriceBreakdown f={f} /></span> },
       { label: 'Paid', value: (f) => formatMoney(f.receivedAmount ?? f.advancePaid) },
       { label: 'Un-paid', value: (f) => <span className="font-semibold">{formatMoney(f.balanceAmount ?? '0')}</span> },
       { label: 'Payments', value: (f) => <PpfPaymentButton formId={f.id} due={Number(f.balanceAmount ?? 0)} /> },

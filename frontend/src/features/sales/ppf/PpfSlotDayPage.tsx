@@ -131,7 +131,7 @@ export default function PpfSlotDayPage() {
                   <Row key={i} label={a.name} value={`PKR ${Number(a.amount).toLocaleString('en-GB')}`} />
                 ))}
                 {Number(form.extraAmount) > 0 && <Row label="Extra above price" value={`PKR ${Number(form.extraAmount).toLocaleString('en-GB')}`} />}
-                <Row label="Price" value={`PKR ${Number(form.totalAmount).toLocaleString('en-GB')}`} />
+                <Row label="Total" value={`PKR ${Number(form.totalAmount).toLocaleString('en-GB')}`} />
                 <Row label="Paid" value={`PKR ${Number(form.receivedAmount ?? form.advancePaid).toLocaleString('en-GB')}`} />
                 <Row label="Un-paid" value={`PKR ${Number(form.balanceAmount ?? 0).toLocaleString('en-GB')}`} />
                 <Row label="Sales executive" value={form.salesExecutiveName} />

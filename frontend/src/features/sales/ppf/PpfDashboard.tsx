@@ -7,6 +7,7 @@ import { PpfDayList, type PpfSlotDay } from './PpfDayList';
 import { PpfDeliveryPanels } from './PpfDelivery';
 import { PpfCommissionPanel } from './PpfCommissionPanel';
 import { P } from '../permissions';
+import { PpfPriceBreakdown } from '../documents/PpfPriceBreakdown';
 import { useListPpfFormsQuery, useListPpfSlotsQuery } from '../salesApi';
 import { bayStatusBadge } from '../documents/documentViews';
 
@@ -143,6 +144,7 @@ export function PpfBayPanel() {
                 <th className="py-1 pr-3 font-medium">Voucher</th>
                 <th className="py-1 pr-3 font-medium">Customer</th>
                 <th className="py-1 pr-3 font-medium">Car</th>
+                <th className="py-1 pr-3 text-right font-medium">Price</th>
                 <th className="py-1 pr-3 font-medium">Car comes</th>
                 <th className="py-1 pr-3 font-medium">Estimate</th>
                 <th className="py-1 font-medium">Status</th>
@@ -154,6 +156,9 @@ export function PpfBayPanel() {
                   <td className="py-1 pr-3 font-mono text-xs">{f.formNo}</td>
                   <td className="py-1 pr-3">{f.customerName ?? '—'}</td>
                   <td className="py-1 pr-3 text-slate-600">{[f.modelName, f.variant].filter(Boolean).join(' ') || '—'}</td>
+                  <td className="py-1 pr-3 text-right tabular-nums">
+                    <PpfPriceBreakdown f={f} />
+                  </td>
                   <td className="py-1 pr-3 whitespace-nowrap text-slate-600">{f.startDate ? formatDate(f.startDate) : '—'}</td>
                   <td className="py-1 pr-3 whitespace-nowrap text-slate-600">{f.installationDate ? formatDate(f.installationDate) : '—'}</td>
                   <td className="py-1">{bayStatusBadge(f.bayStatus)}</td>
