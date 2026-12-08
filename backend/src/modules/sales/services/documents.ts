@@ -215,8 +215,8 @@ async function issuePpf(
     customerAddress: input.customerAddress,
     customerCnic: input.customerCnic ?? null,
     // Typed by the PPF team only; everyone else's voucher names themselves (or the ticked "referred by").
-    salespersonName: input.salespersonName ?? null,
-    referredBy: input.referredBy ?? null,
+    salespersonName: input.salespersonName?.toUpperCase() ?? null,
+    referredBy: input.referredBy?.toUpperCase() ?? null,
     referredAsExecutive: !!input.referredAsExecutive && !!input.referredBy,
     handoverOn: input.handoverOn ?? null,
     handoverNote: input.handoverNote ?? null,

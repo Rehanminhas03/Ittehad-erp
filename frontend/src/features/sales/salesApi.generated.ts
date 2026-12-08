@@ -4664,6 +4664,7 @@ export type PpfCommission = {
   pendingCount: number;
   pendingTotal: string;
   staff: string[];
+  names: string[];
   people: {
     name: string | null;
     sales: string;

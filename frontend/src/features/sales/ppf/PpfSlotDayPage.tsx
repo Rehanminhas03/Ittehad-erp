@@ -5,10 +5,11 @@ import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { PPF_COVERAGES, PPF_FINISHES, ppfLabel, ppfPackageText } from '../documents/labels';
 import { P } from '../permissions';
-import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useGetPpfFormQuery, useListPpfSlotsQuery, useReceivePpfSlotMutation } from '../salesApi';
+import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useGetPpfFormQuery, useListPpfSlotsQuery } from '../salesApi';
 import { dayTone } from './PpfDayList';
 import { PpfSlotDetail } from './PpfSlotDetail';
 import { BookingDelivery } from './PpfDelivery';
+import { ReceiveCarButton } from './PpfReceive';
 import { PpfPaymentButton } from './PpfPayments';
 
 const long = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
@@ -30,7 +31,6 @@ export default function PpfSlotDayPage() {
   const dealers = own.length ? own : [...perm.dealershipsFor(P.ppfCreate), ...perm.dealershipsFor(P.ppfViewAll), ...perm.dealershipsFor(P.ppfViewOwn)];
   const dealershipId = dealers[0]?.id ?? 0;
   const { data, isLoading, isError, refetch } = useListPpfSlotsQuery({ dealershipId, days: 90, back: 14 }, { skip: !dealershipId, refetchOnMountOrArgChange: true });
-  const [receive, { isLoading: receiving }] = useReceivePpfSlotMutation();
   const [finish, { isLoading: finishing }] = useFinishPpfSlotMutation();
   const [cancel] = useCancelPpfSlotMutation();
   const [editing, setEditing] = useState(false);
@@ -168,9 +168,7 @@ export default function PpfSlotDayPage() {
                 {!day.blocked && <BookingDelivery bookingId={day.bookingId} ppfFormId={day.ppfFormId} received={!!day.receivedOn} who={day.customerName} />}
                 {day.ppfFormId && <PpfPaymentButton formId={day.ppfFormId} due={form ? Number(form.balanceAmount ?? 0) : undefined} />}
                 {!day.blocked && !day.finishedOn && !day.receivedOn && (
-                  <Button loading={receiving} onClick={() => void run(() => receive({ id: day.bookingId! }).unwrap(), 'Car marked as received')}>
-                    Mark car received
-                  </Button>
+                  <ReceiveCarButton day={day} label="Mark car received" />
                 )}
                 {!day.blocked && !day.finishedOn && (
                   <Button

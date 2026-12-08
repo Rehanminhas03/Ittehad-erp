@@ -2054,6 +2054,8 @@ export const PpfCommissionSchema = z
     pendingCount: z.number().int(),
     pendingTotal: z.string(),
     staff: z.array(z.string()),
+    /** Names to choose as Sales Executive or "referred by", in capitals. */
+    names: z.array(z.string()),
     people: z.array(
       z.object({
         name: z.string().nullable(),

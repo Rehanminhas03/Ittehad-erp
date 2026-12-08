@@ -1117,10 +1117,10 @@ export async function ppfSalesExecutives(ctx: EntityCtx, vouchers: Row[]) {
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true, phone: true } }) : [];
   const userOf = new Map(users.map((u) => [Number(u.id), u]));
   return vouchers.map((v) => {
-    if (v.referredAsExecutive && v.referredBy) return { name: v.referredBy as string, phone: null };
-    if (team.has(creatorOf(v))) return { name: (v.salespersonName as string | null) ?? '', phone: null };
+    if (v.referredAsExecutive && v.referredBy) return { name: (v.referredBy as string).toUpperCase(), phone: null };
+    if (team.has(creatorOf(v))) return { name: ((v.salespersonName as string | null) ?? '').toUpperCase(), phone: null };
     const u = userOf.get(creatorOf(v));
-    return { name: u?.fullName ?? '', phone: u?.phone ?? null };
+    return { name: (u?.fullName ?? '').toUpperCase(), phone: u?.phone ?? null };
   });
 }
 
@@ -1205,6 +1205,8 @@ export const ppfFormEntity: EntityConfig = {
       }
       if (patch.extraFields !== undefined) patch.extraFields = Object.fromEntries(Object.entries((patch.extraFields as Record<string, string>) ?? {}).filter(([k, v]) => k.trim() && String(v).trim()));
       if (patch.modelId) await assertActiveModel(ctx, patch.modelId as number);
+      // Sales Executive names are kept in capitals.
+      for (const k of ['salespersonName', 'referredBy'] as const) if (patch[k]) patch[k] = String(patch[k]).toUpperCase();
       // Checked only when the price or the package changes: an older voucher keeps its price while the rest is edited.
       const noHeat = (v: unknown) => /without heat rejection/i.test(String(v ?? ''));
       const repriced =

@@ -5615,6 +5615,12 @@
               "type": "string"
             }
           },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "people": {
             "type": "array",
             "items": {
@@ -5797,6 +5803,7 @@
           "pendingCount",
           "pendingTotal",
           "staff",
+          "names",
           "people"
         ]
       },

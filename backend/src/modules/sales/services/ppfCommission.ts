@@ -15,6 +15,10 @@ import type { PpfCommissionQuery } from '../schemas';
 
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
+/** The Sales Executive names offered at the start (set by the owner); older vouchers add none. */
+const FIRST_NAMES = ['AQEEL', 'RAHEEL', 'REHAN HUSSAIN MINHAS'];
+const NAMES_SINCE = new Date('2026-12-08T12:30:00Z');
+
 export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCommissionQuery>) {
   const month = q.month ?? pakistanToday().slice(0, 7);
   const grants = [...ctx.access.grantsFor(P.ppfSlots), ...ctx.access.grantsFor(P.commissionView)];
@@ -37,6 +41,9 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     const first = staff.filter((s) => clean(s).split(' ')[0] === t);
     return first.length === 1 ? first[0]! : typed.trim().replace(/\s+/g, ' ');
   };
+  // The names to choose from: the starting list, then whatever is written on vouchers made since.
+  const written = forms.filter((f) => new Date(f.createdAt) >= NAMES_SINCE).flatMap((f) => [f.salespersonName, f.referredBy]);
+  const names = [...new Set([...FIRST_NAMES, ...written.map((n) => (n ?? '').trim().replace(/\s+/g, ' ').toUpperCase())])].filter(Boolean).sort();
   const own = clean((await ctx.tx.user.findUniqueOrThrow({ where: { id: ctx.access.userId }, select: { fullName: true } })).fullName);
 
   const dates = await ppfCommissionDates(ctx, forms);
@@ -49,7 +56,7 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     const price = String(f.totalAmount);
     // A voucher given free earns nothing, so there is nothing to wait for.
     if (!earnedOn && Number(price) <= 0) return;
-    const name = executives[i]!.name ? personOf(executives[i]!.name) : null;
+    const name = executives[i]!.name ? personOf(executives[i]!.name).toUpperCase() : null;
     if (!all && (!name || clean(name) !== own)) return;
     const received = addMoney(String(f.advancePaid ?? '0'), later.get(Number(f.id)) ?? '0');
     // Without a name nobody is owed it yet.
@@ -94,5 +101,6 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     pendingTotal: list.reduce((s, p) => addMoney(s, p.pendingCommission), '0'),
     /** The names offered where the PPF team writes who sold it. */
     staff,
+    names,
   };
 }

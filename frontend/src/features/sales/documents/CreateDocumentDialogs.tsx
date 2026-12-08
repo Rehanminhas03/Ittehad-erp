@@ -494,7 +494,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const extraCharged = typed(v.extraAmount);
   const addOnsSum = addOnsTotal(addOns);
   const rupees = (n: number) => `PKR ${n.toLocaleString('en-GB')}`;
-  const { data: commission } = useListPpfCommissionQuery({}, { skip: !ppfTeam || !open });
+  const { data: commission } = useListPpfCommissionQuery({}, { skip: !open, refetchOnMountOrArgChange: true });
+  const nameOptions = (commission?.names ?? []).map((n) => ({ value: n, label: n }));
+  // A name typed again instead of picked from the list.
+  const [typedAgain, setTypedAgain] = useState(false);
   // The dealership's own voucher fields (PPF format).
   const { data: format } = useGetDocumentTemplateQuery({ kind: 'ppf', dealershipId }, { skip: !dealershipId });
   const customFields = format?.customFields ?? [];
@@ -514,6 +517,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     if (!v.coverage.trim()) missing.coverage = 'Choose the coverage';
     if (!v.finish.trim()) missing.finish = 'Choose the finish';
     if (!v.amount.trim()) missing.amount = 'Enter the PPF price';
+    if (typedAgain) missing[ppfTeam ? 'salespersonName' : 'referredBy'] = 'This name is already in the list. Select it from the list';
     if (filledAddOns(addOns).some((a) => !a.name || !a.amount)) missing.addOns = 'Give each add-on a name and a price';
     if (!v.slotDate) missing.slotDate = 'Pick the day the car comes to the PPF bay';
     if (!lead && standalone.mobile.replace(/\D/g, '').length < 10) missing.customerMobile = 'Enter a valid phone number, e.g. 03001234567';
@@ -790,12 +794,14 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
           <Input id="ppf-handover-note" value={v.handoverNote} onChange={set('handoverNote')} maxLength={500} placeholder="e.g. after 2 weeks, in the evening" />
         </Field>
         {ppfTeam ? (
-          <Field label="Sales executive (referred by)" htmlFor="ppf-salesperson" className="sm:col-span-2" hint="Who sold it: printed as Sales Executive, and the commission goes to this name">
+          <Field label="Sales executive (referred by)" error={errors.salespersonName} htmlFor="ppf-salesperson" className="sm:col-span-2" hint="Who sold it: printed as Sales Executive, and the commission goes to this name">
             <SelectOrType
               id="ppf-salesperson"
               value={v.salespersonName}
               onChange={(salespersonName) => setV((s) => ({ ...s, salespersonName }))}
-              options={(commission?.staff ?? []).map((n) => ({ value: n, label: n }))}
+              options={nameOptions}
+              upper
+              onDuplicate={setTypedAgain}
               placeholder="Choose the salesperson…"
               typePlaceholder="Salesperson's name"
               maxLength={120}
@@ -804,10 +810,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         ) : (
           <>
             <Field label="Sales executive" htmlFor="ppf-salesperson" hint="Printed on the voucher">
-              <Input id="ppf-salesperson" value={referredAsExecutive && v.referredBy.trim() ? v.referredBy.trim() : (user?.fullName ?? '')} readOnly disabled />
+              <Input id="ppf-salesperson" value={(referredAsExecutive && v.referredBy.trim() ? v.referredBy.trim() : (user?.fullName ?? '')).toUpperCase()} readOnly disabled />
             </Field>
-            <Field label="Referred by" htmlFor="ppf-referred" hint="Optional, e.g. Shaban, Sir Tahir">
-              <Input id="ppf-referred" value={v.referredBy} onChange={set('referredBy')} maxLength={120} placeholder="Who referred the customer" />
+            <Field label="Referred by" error={errors.referredBy} htmlFor="ppf-referred" hint="Optional, e.g. Shaban, Sir Tahir">
+              <SelectOrType id="ppf-referred" value={v.referredBy} onChange={(referredBy) => setV((s) => ({ ...s, referredBy }))} options={nameOptions} upper onDuplicate={setTypedAgain} placeholder="No one" typePlaceholder="Who referred the customer" maxLength={120} />
               <div className="mt-2">
                 <Checkbox label="Show this name as the Sales Executive" checked={referredAsExecutive && !!v.referredBy.trim()} disabled={!v.referredBy.trim()} onChange={(e) => setReferredAsExecutive(e.target.checked)} />
               </div>

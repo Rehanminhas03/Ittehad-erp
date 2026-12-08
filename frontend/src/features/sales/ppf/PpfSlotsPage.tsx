@@ -6,7 +6,9 @@ import { LeadModelSelect } from '../leads/components/LeadModelSelect';
 import { VariantPicker } from '../leads/components/VariantPicker';
 import { P } from '../permissions';
 import { PpfDayList } from './PpfDayList';
-import { useBookPpfSlotMutation, useListPpfSlotsQuery, useReceivePpfSlotMutation } from '../salesApi';
+import { BookingDelivery } from './PpfDelivery';
+import { ReceiveCarButton } from './PpfReceive';
+import { useBookPpfSlotMutation, useCancelPpfSlotMutation, useListPpfSlotsQuery } from '../salesApi';
 
 const dayLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -27,7 +29,16 @@ export default function PpfSlotsPage() {
   const dealershipId = dealers[0]?.id ?? 0;
   const { data, isFetching, isError, refetch } = useListPpfSlotsQuery({ dealershipId, days: weeks * 7, back: 7 }, { skip: !dealershipId, refetchOnMountOrArgChange: true });
   const [book, { isLoading: booking }] = useBookPpfSlotMutation();
-  const [receive] = useReceivePpfSlotMutation();
+  const [cancel] = useCancelPpfSlotMutation();
+  const cancelSlot = async (id: number) => {
+    if (!window.confirm('Cancel this booking? The day becomes free again.')) return;
+    try {
+      await cancel({ id }).unwrap();
+      toast.success('Booking cancelled');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
   // The day being booked; `extra`: another car on a day that is already booked or closed.
   const [slot, setSlot] = useState<{ date: string; extra: boolean } | null>(null);
   const dialog = slot?.date ?? null;
@@ -113,20 +124,11 @@ export default function PpfSlotsPage() {
                       + Add another car
                     </Button>
                   )}
+                  {d.booked && !d.blocked && !d.finishedOn && !d.receivedOn && d.bookingId && <ReceiveCarButton size="sm" day={d} />}
+                  {d.booked && !d.blocked && d.bookingId && <BookingDelivery size="sm" bookingId={d.bookingId} ppfFormId={d.ppfFormId} received={!!d.receivedOn} who={d.customerName} />}
                   {d.booked && !d.blocked && !d.finishedOn && !d.receivedOn && d.bookingId && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={async () => {
-                        try {
-                          await receive({ id: d.bookingId! }).unwrap();
-                          toast.success('Car marked as received');
-                        } catch (e) {
-                          toast.error(e);
-                        }
-                      }}
-                    >
-                      Mark received
+                    <Button size="sm" variant="secondary" onClick={() => void cancelSlot(d.bookingId!)}>
+                      Cancel slot
                     </Button>
                   )}
                   {d.booked && (
