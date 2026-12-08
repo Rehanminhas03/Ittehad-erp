@@ -483,8 +483,10 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const included = v.coverage === 'full_body' ? chosenFilm : undefined;
   const heatLeftOut = !!included?.nanoCool && withoutHeat;
   const heatPrice = vehicleType ? PPF_WITHOUT_HEAT[vehicleType as PpfVehicleType] : 0;
-  const price = Number(v.amount.replace(/,/g, '')) || 0;
-  const afterDiscount = Math.max(0, price - (Number(v.discount) || 0));
+  // The amount boxes add commas as you type: read the number without them.
+  const typed = (s: string) => Number(s.replace(/,/g, '')) || 0;
+  const price = typed(v.amount);
+  const afterDiscount = Math.max(0, price - typed(v.discount));
   const rupees = (n: number) => `PKR ${n.toLocaleString('en-GB')}`;
   const { data: commission } = useListPpfCommissionQuery({}, { skip: !ppfTeam || !open });
   // The dealership's own voucher fields (PPF format).

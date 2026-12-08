@@ -431,7 +431,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
               <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                 <th className="py-1.5 pr-3 font-medium">Item</th>
                 <th className="py-1.5 pr-3 text-right font-medium">Price</th>
-                <th className="py-1.5 pr-3 text-right font-medium">Installation / Tax</th>
+                <th className="py-1.5 pr-3 text-right font-medium">Installation Charges</th>
                 <th className="py-1.5 font-medium">Discount on this item (PKR)</th>
               </tr>
             </thead>
@@ -510,7 +510,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
         )}
         <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200" style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
           {totalRow('Prices', priceTotal)}
-          {totalRow('Installation / Tax', installTotal)}
+          {totalRow('Installation Charges', installTotal)}
           {totalRow('Discounts', itemDiscount + priceDiscount + installDiscount)}
           {totalRow(`Tax on installation (${INSTALL_TAX_PCT}%)`, installTax)}
           {totalRow('Total after discount', total, true)}
@@ -549,7 +549,7 @@ function PriceRow({ item, dealershipId, onDone }: { item: Accessory | null; deal
         <Input aria-label="Price" inputMode="numeric" value={f.price} onChange={(e) => setF((s) => ({ ...s, price: e.target.value }))} placeholder="Price" />
       </td>
       <td className="py-1.5 pr-3" style={{ minWidth: 120 }}>
-        <Input aria-label="Installation / tax" inputMode="numeric" value={f.installation} onChange={(e) => setF((s) => ({ ...s, installation: e.target.value }))} placeholder="0" />
+        <Input aria-label="Installation charges" inputMode="numeric" value={f.installation} onChange={(e) => setF((s) => ({ ...s, installation: e.target.value }))} placeholder="0" />
       </td>
       <td className="py-1.5 whitespace-nowrap">
         {item ? (
@@ -592,7 +592,7 @@ function PriceList({ dealershipId }: { dealershipId: number }) {
             <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
               <th className="py-1.5 pr-3 font-medium">Item</th>
               <th className="py-1.5 pr-3 font-medium">Price (PKR)</th>
-              <th className="py-1.5 pr-3 font-medium">Installation / Tax (PKR)</th>
+              <th className="py-1.5 pr-3 font-medium">Installation Charges (PKR)</th>
               {manage && <th className="py-1.5" />}
             </tr>
           </thead>

@@ -65,7 +65,7 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   }
   doc.setFontSize(10);
 
-  // The table: S.NO | Item Names | Prices | Installation / Tax
+  // The table: S.NO | Item Names | Prices | Installation Charges
   const x = [L, L + 14, L + 98, L + 134, R];
   const rowH = 6.4;
   y += 3;
@@ -74,7 +74,7 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   doc.text('S.NO', (x[0]! + x[1]!) / 2, y + 4.5, { align: 'center' });
   doc.text('Item Names', (x[1]! + x[2]!) / 2, y + 4.5, { align: 'center' });
   doc.text('Prices (PKR)', (x[2]! + x[3]!) / 2, y + 4.5, { align: 'center' });
-  doc.text(['Installation / Tax', '(PKR)'], (x[3]! + x[4]!) / 2, y + 4.2, { align: 'center' });
+  doc.text(['Installation Charges', '(PKR)'], (x[3]! + x[4]!) / 2, y + 4.2, { align: 'center' });
   y += 10;
 
   doc.setTextColor(0);
@@ -128,7 +128,7 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
     text(value, 1, 'right', one);
     y += rowH;
   };
-  single('Total Amount after discount (Prices + Installation / Tax)', num(v.total), true, 'left', true);
+  single('Total Amount after discount (Prices + Installation Charges)', num(v.total), true, 'left', true);
   const advancePct = v.total ? Math.round((v.advance / v.total) * 100) : 0;
   single(v.advance && Math.abs(v.advance - Math.round((v.total * advancePct) / 100)) <= 1 ? `Advance (${advancePct}%)` : 'Advance', num(v.advance));
   const later = v.received - v.advance;
@@ -193,7 +193,7 @@ export async function buildAccessoryPriceListPdf(items: Accessory[]): Promise<Bu
     doc.text('S.NO', (x[0]! + x[1]!) / 2, y + 6, { align: 'center' });
     doc.text('Item Names', (x[1]! + x[2]!) / 2, y + 6, { align: 'center' });
     doc.text('Prices (PKR)', (x[2]! + x[3]!) / 2, y + 6, { align: 'center' });
-    doc.text(['Installation', '(PKR)'], (x[3]! + x[4]!) / 2, y + 4.2, { align: 'center' });
+    doc.text(['Installation', 'Charges (PKR)'], (x[3]! + x[4]!) / 2, y + 4.2, { align: 'center' });
     y += 10;
     doc.setTextColor(0).setFont('helvetica', 'normal').setDrawColor(150).setLineWidth(0.2);
   };
