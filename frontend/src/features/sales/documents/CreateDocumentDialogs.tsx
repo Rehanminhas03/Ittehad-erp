@@ -28,6 +28,8 @@ import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 import { PPF_COMMISSION_CLAUSE } from '../commission/clause';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
+import { isCnicOrNtn } from './labels';
+import { addOnsTotal, filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
 import { filmOf, PPF_FILMS, PPF_INCLUDED, PPF_VEHICLE_TYPES, PPF_WITHOUT_HEAT, ppfCommission, ppfListPrice, ppfTypeOfModel, type PpfVehicleType, WITHOUT_HEAT_TEXT } from './ppfPrices';
 
 /** Jetour's usual tentative delivery period (its quotations print a sentence, not a number of days). */
@@ -402,6 +404,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   // The price list: the vehicle type, and whether the heat rejection film is left out.
   const [vehicleType, setVehicleType] = useState('');
   const [withoutHeat, setWithoutHeat] = useState(false);
+  const [addOns, setAddOns] = useState<PpfAddOn[]>([]);
   // A car that is not on the model list: its name is typed.
   const [typingModel, setTypingModel] = useState(false);
   const [typedModel, setTypedModel] = useState('');
@@ -432,6 +435,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     finish: 'gloss',
     amount: '',
     discount: '',
+    extraAmount: '',
     advancePaid: '',
     slotDate: '',
     notes: '',
@@ -465,7 +469,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const models = useLeadModelOptions(dealershipId, PPF_MODEL_ACCESS);
   const modelName = lead ? lead.modelName : typingModel ? typedModel : models.find((m) => String(m.value) === standalone.modelId)?.label;
   useEffect(() => setVehicleType(ppfTypeOfModel(modelName)), [modelName]);
-  // The price follows the list as soon as the type, package and film are chosen; it can still be typed over.
+  // The price follows the list as soon as the type, package and film are chosen, and is then fixed.
   const listed = PPF_PACKAGES.some((p) => p.value === v.protectionPackage);
   const listPrice = ppfListPrice(vehicleType, v.coverage, v.protectionPackage, v.filmBrand, withoutHeat);
   useEffect(() => {
@@ -487,6 +491,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const typed = (s: string) => Number(s.replace(/,/g, '')) || 0;
   const price = typed(v.amount);
   const afterDiscount = Math.max(0, price - typed(v.discount));
+  const extraCharged = typed(v.extraAmount);
+  const addOnsSum = addOnsTotal(addOns);
   const rupees = (n: number) => `PKR ${n.toLocaleString('en-GB')}`;
   const { data: commission } = useListPpfCommissionQuery({}, { skip: !ppfTeam || !open });
   // The dealership's own voucher fields (PPF format).
@@ -503,11 +509,12 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     if (!v.customerName.trim()) missing.customerName = 'Enter the customer name';
     if (!/^\S+@\S+\.\S+$/.test(v.customerEmail.trim())) missing.customerEmail = 'Enter a valid email address';
     if (!v.customerAddress.trim()) missing.customerAddress = 'Enter the address';
-    if (v.customerCnic.replace(/\D/g, '').length !== 13) missing.customerCnic = "Enter the customer's CNIC (13 digits)";
+    if (!isCnicOrNtn(v.customerCnic)) missing.customerCnic = 'Enter a CNIC (13 digits) or an NTN (7 or 8 digits)';
     if (!v.protectionPackage.trim()) missing.protectionPackage = 'Choose the protection package';
     if (!v.coverage.trim()) missing.coverage = 'Choose the coverage';
     if (!v.finish.trim()) missing.finish = 'Choose the finish';
     if (!v.amount.trim()) missing.amount = 'Enter the PPF price';
+    if (filledAddOns(addOns).some((a) => !a.name || !a.amount)) missing.addOns = 'Give each add-on a name and a price';
     if (!v.slotDate) missing.slotDate = 'Pick the day the car comes to the PPF bay';
     if (!lead && standalone.mobile.replace(/\D/g, '').length < 10) missing.customerMobile = 'Enter a valid phone number, e.g. 03001234567';
     if (!lead && (typingModel ? !typedModel.trim() : !standalone.modelId)) missing.modelId = 'Choose the model, or type it';
@@ -534,6 +541,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             finish: v.finish as 'gloss',
             amount: v.amount.trim(),
             discount: v.discount.trim() || '0',
+            extraAmount: v.extraAmount.trim() || '0',
+            addOns: filledAddOns(addOns),
             advancePaid: v.advancePaid.trim() || '0',
             // The bay day: booked for everyone with the voucher; the estimate date follows 4 working days later.
             slotDate: v.slotDate,
@@ -592,8 +601,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
         <Field label="Email" htmlFor="ppf-email" required error={errors.customerEmail}>
           <Input id="ppf-email" type="email" value={v.customerEmail} onChange={set('customerEmail')} invalid={!!errors.customerEmail} placeholder="customer@example.com" />
         </Field>
-        <Field label="CNIC" htmlFor="ppf-cnic" required error={errors.customerCnic}>
-          <Input id="ppf-cnic" inputMode="numeric" value={v.customerCnic} onChange={(e) => setV((s) => ({ ...s, customerCnic: maskCnic(e.target.value) }))} invalid={!!errors.customerCnic} placeholder="e.g. 61101-1234567-1" />
+        <Field label="CNIC / NTN" htmlFor="ppf-cnic" required error={errors.customerCnic} hint="CNIC: 13 digits. NTN: 7 or 8 digits">
+          <Input id="ppf-cnic" inputMode="numeric" value={v.customerCnic} onChange={(e) => setV((s) => ({ ...s, customerCnic: e.target.value.replace(/\D/g, '').length > 8 ? maskCnic(e.target.value) : e.target.value.replace(/[^\d-]/g, '') }))} invalid={!!errors.customerCnic} placeholder="61101-1234567-1 or 1234567-8" />
         </Field>
         <Field label="Address" htmlFor="ppf-address" required className="sm:col-span-2" error={errors.customerAddress}>
           <Input id="ppf-address" value={v.customerAddress} onChange={set('customerAddress')} invalid={!!errors.customerAddress} placeholder="House, street, sector, city" />
@@ -675,7 +684,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
           <SelectOrType id="ppf-finish" value={v.finish} onChange={(finish) => setV((s) => ({ ...s, finish }))} options={PPF_FINISHES} invalid={!!errors.finish} typePlaceholder="Type the finish" maxLength={40} />
         </Field>
         <Field label="Vehicle type" htmlFor="ppf-type" hint={ppfTypeOfModel(modelName) ? `Set from the model (${modelName})` : 'From the price list: chooses the price'}>
-          <Select id="ppf-type" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
+          <Select id="ppf-type" disabled={!!ppfTypeOfModel(modelName)} value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
             <option value="">Choose the vehicle type…</option>
             {PPF_VEHICLE_TYPES.map((o) => (
               <option key={o.value} value={o.value}>
@@ -730,12 +739,20 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             )}
           </fieldset>
         )}
-        <Field label="Price (PKR)" htmlFor="ppf-amount" required error={errors.amount} hint={listPrice === null ? 'Before discount' : heatLeftOut ? `Price list less ${rupees(heatPrice)} for no heat rejection film (before discount)` : 'From the price list (before discount)'}>
-          <Input id="ppf-amount" inputMode="decimal" value={v.amount} onChange={set('amount')} invalid={!!errors.amount} placeholder="e.g. 350000" />
+        <Field label="Price (PKR)" htmlFor="ppf-amount" required error={errors.amount} hint={listPrice === null ? 'Before discount' : heatLeftOut ? `Fixed: price list less ${rupees(heatPrice)} for no heat rejection film` : 'Fixed by the price list. Use Discount or Extra above price'}>
+          <Input id="ppf-amount" inputMode="decimal" readOnly={listPrice !== null} className={listPrice !== null ? 'bg-slate-100' : undefined} value={v.amount} onChange={set('amount')} invalid={!!errors.amount} placeholder="e.g. 350000" />
         </Field>
         <Field label="Discount (PKR)" htmlFor="ppf-discount" error={errors.discount}>
           <Input id="ppf-discount" inputMode="decimal" value={v.discount} onChange={set('discount')} invalid={!!errors.discount} placeholder="0" />
         </Field>
+        <Field label="Extra above price (PKR)" htmlFor="ppf-extra-amount" error={errors.extraAmount} hint="Sold higher than the price? Printed on the voucher">
+          <Input id="ppf-extra-amount" inputMode="decimal" value={v.extraAmount} onChange={set('extraAmount')} invalid={!!errors.extraAmount} placeholder="0" />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Add-ons" htmlFor="ppf-add-ons" error={errors.addOns}>
+            <PpfAddOnsInput id="ppf-add-ons" value={addOns} onChange={setAddOns} />
+          </Field>
+        </div>
         {price > 0 && (
           <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200 sm:col-span-2">
             <span>
@@ -744,11 +761,21 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             <span>
               Discount <b>{rupees(price - afterDiscount)}</b>
             </span>
+            {extraCharged > 0 && (
+              <span>
+                Extra <b>{rupees(extraCharged)}</b>
+              </span>
+            )}
+            {addOnsSum > 0 && (
+              <span>
+                Add-ons <b>{rupees(addOnsSum)}</b>
+              </span>
+            )}
             <span className="text-emerald-700">
-              After discount <b>{rupees(afterDiscount)}</b>
+              Customer pays <b>{rupees(afterDiscount + extraCharged + addOnsSum)}</b>
             </span>
             <span className="text-slate-600">
-              Sales commission <b>{rupees(ppfCommission(price - afterDiscount, afterDiscount))}</b>
+              Sales commission <b>{rupees(ppfCommission(price - afterDiscount, afterDiscount + extraCharged + addOnsSum, extraCharged + addOnsSum))}</b>
             </span>
             <span className="w-full text-xs text-amber-800">{PPF_COMMISSION_CLAUSE}</span>
           </div>

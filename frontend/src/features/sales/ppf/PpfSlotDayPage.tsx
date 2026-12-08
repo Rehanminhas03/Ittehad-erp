@@ -118,7 +118,7 @@ export default function PpfSlotDayPage() {
               <dl style={{ margin: 0 }}>
                 <Row label="Customer" value={form.customerName} />
                 <Row label="Email" value={form.customerEmail} />
-                <Row label="CNIC" value={form.customerCnic} />
+                <Row label="CNIC / NTN" value={form.customerCnic} />
                 <Row label="Address" value={form.customerAddress} />
                 <Row label="PBO / CBO no." value={form.pboNo} />
                 <Row label="Coverage" value={ppfLabel(PPF_COVERAGES, form.coverage)} />
@@ -127,6 +127,10 @@ export default function PpfSlotDayPage() {
                 <Row label="Film brand" value={form.filmBrand} />
                 <Row label="Amount" value={`PKR ${Number(form.amount).toLocaleString('en-GB')}`} />
                 <Row label="Discount" value={`PKR ${Number(form.discount).toLocaleString('en-GB')}`} />
+                {form.addOns.map((a, i) => (
+                  <Row key={i} label={a.name} value={`PKR ${Number(a.amount).toLocaleString('en-GB')}`} />
+                ))}
+                {Number(form.extraAmount) > 0 && <Row label="Extra above price" value={`PKR ${Number(form.extraAmount).toLocaleString('en-GB')}`} />}
                 <Row label="Price" value={`PKR ${Number(form.totalAmount).toLocaleString('en-GB')}`} />
                 <Row label="Paid" value={`PKR ${Number(form.receivedAmount ?? form.advancePaid).toLocaleString('en-GB')}`} />
                 <Row label="Un-paid" value={`PKR ${Number(form.balanceAmount ?? 0).toLocaleString('en-GB')}`} />

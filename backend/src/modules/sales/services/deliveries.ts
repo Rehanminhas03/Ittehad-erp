@@ -186,7 +186,8 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     invoiceNo: (o.invoiceNo as string | null) ?? null,
     owner: corp?.customerType === 'corporate' && corp.companyName ? corp.companyName : (buyer?.fullName ?? null),
     ownerContact: buyer?.mobile ?? null,
-    ownerCnic: buyer?.cnic || ppf?.customerCnic || null,
+    // A voucher may carry an NTN instead: only a CNIC goes here.
+    ownerCnic: buyer?.cnic || (ppf?.customerCnic?.replace(/\D/g, '').length === 13 ? ppf.customerCnic : null),
     address: buyer?.address || ppf?.customerAddress || null,
     ownerEmail: buyer?.email || corp?.email || ppf?.customerEmail || null,
     city: buyer?.city || corp?.city || null,

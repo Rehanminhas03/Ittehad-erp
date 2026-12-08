@@ -63,14 +63,14 @@ export const PPF_WITHOUT_HEAT: Record<PpfVehicleType, number> = { sedan: 25000, 
 /** Written on the voucher when the heat rejection film is left out. */
 export const WITHOUT_HEAT_TEXT = 'without heat rejection film (Nano Cool)';
 
-/** The salesperson's commission on one PPF (the server's ppfCommission): by the discount given. */
-export const ppfCommission = (discount: number, total: number) => (total <= 0 ? 0 : discount <= 0 ? 8000 : discount <= 30000 ? 6000 : 4000);
+/** The salesperson's commission on one PPF (the server's ppfCommission): by the discount given, or 10,000 above the price. `above`: the extra amount and add-ons. */
+export const ppfCommission = (discount: number, total: number, above = 0) => (total <= 0 ? 0 : above > discount ? 10000 : discount <= 0 ? 8000 : discount <= 30000 ? 6000 : 4000);
 
-export const filmOf = (pkg: string, brand: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg].find((f) => f.name === brand) : undefined);
+export const filmOf = (pkg: string, brand: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg].find((f) => f.name.toLowerCase() === brand.trim().toLowerCase()) : undefined);
 
 /**
  * The list price of a full-body package with its film, less the heat rejection film when it is left out of a package that
- * has it. Null when the list has no price (it is typed by hand).
+ * has it. This price is fixed. Null when the list has no price (it is typed by hand). The server keeps the same list.
  */
 export function ppfListPrice(type: string, coverage: string, pkg: string, brand: string, withoutHeat = false) {
   const f = coverage === 'full_body' ? filmOf(pkg, brand) : undefined;

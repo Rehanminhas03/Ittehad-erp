@@ -407,6 +407,7 @@ export const resultExtension = {
     receivedOn: { needs: { receivedOn: true }, compute: (r: { receivedOn: Date | null }) => fromDate(r.receivedOn) },
     finishedOn: { needs: { finishedOn: true }, compute: (r: { finishedOn: Date | null }) => fromDate(r.finishedOn) },
     installationDate: { needs: { installationDate: true }, compute: (r: { installationDate: Date | null }) => fromDate(r.installationDate) },
+    extraAmount: { needs: { extraAmount: true }, compute: (r: { extraAmount: { toFixed(dp: number): string } }) => fromDecimal(r.extraAmount, 2) },
     handoverOn: { needs: { handoverOn: true }, compute: (r: { handoverOn: Date | null }) => fromDate(r.handoverOn) },
     salesReceivedById: { needs: { salesReceivedById: true }, compute: (r: { salesReceivedById: bigint | null }) => fromBigInt(r.salesReceivedById) },
     bayReceivedById: { needs: { bayReceivedById: true }, compute: (r: { bayReceivedById: bigint | null }) => fromBigInt(r.bayReceivedById) },

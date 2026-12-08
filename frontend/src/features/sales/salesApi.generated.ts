@@ -2082,6 +2082,11 @@ export type CreateLeadPpfFormApiResponse = /** status 201 Success */ {
   referredBy?: string | null;
   referredAsExecutive?: boolean;
   salesExecutiveName?: string | null;
+  extraAmount: string;
+  addOns: {
+    name: string;
+    amount: string;
+  }[];
   commissionAmount?: string | null;
   commissionEarnedOn?: string | null;
   receivedAmount?: string;
@@ -2609,6 +2614,11 @@ export type CreateStandalonePpfFormApiResponse = /** status 201 Success */ {
   referredBy?: string | null;
   referredAsExecutive?: boolean;
   salesExecutiveName?: string | null;
+  extraAmount: string;
+  addOns: {
+    name: string;
+    amount: string;
+  }[];
   commissionAmount?: string | null;
   commissionEarnedOn?: string | null;
   receivedAmount?: string;
@@ -4462,6 +4472,11 @@ export type PpfFormCreate = {
   warrantyYears?: number | null;
   amount: string;
   discount?: string;
+  extraAmount?: string;
+  addOns?: {
+    name: string;
+    amount: string;
+  }[];
   advancePaid?: string;
   installationDate?: string | null;
   notes?: string | null;
@@ -4662,6 +4677,8 @@ export type PpfCommission = {
       dealershipName: string;
       amount: string;
       discount: string;
+      extra: string;
+      addOns: string;
       price: string;
       unpaid: string;
       commission: string;
@@ -4676,6 +4693,8 @@ export type PpfCommission = {
       dealershipName: string;
       amount: string;
       discount: string;
+      extra: string;
+      addOns: string;
       price: string;
       unpaid: string;
       commission: string;
@@ -4770,6 +4789,11 @@ export type PpfDocument = {
   pricing: {
     amount: string;
     discount: string;
+    extra: string;
+    addOns: {
+      name: string;
+      amount: string;
+    }[];
     total: string;
     advancePaid: string;
     balance: string;
@@ -6353,6 +6377,11 @@ export type PpfForm = {
   referredBy?: string | null;
   referredAsExecutive?: boolean;
   salesExecutiveName?: string | null;
+  extraAmount: string;
+  addOns: {
+    name: string;
+    amount: string;
+  }[];
   commissionAmount?: string | null;
   commissionEarnedOn?: string | null;
   receivedAmount?: string;
@@ -6409,12 +6438,20 @@ export type PpfFormUpdate = {
   warrantyYears?: number | null;
   amount?: string;
   discount?: string;
+  extraAmount?: string;
+  addOns?: {
+    name: string;
+    amount: string;
+  }[];
   advancePaid?: string;
   installationDate?: string | null;
   notes?: string | null;
   extraFields?: {
     [key: string]: string;
   };
+  modelId?: number | null;
+  variant?: string | null;
+  color?: string | null;
 };
 export type VariantCode = {
   id: number;

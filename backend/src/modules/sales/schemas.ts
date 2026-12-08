@@ -418,6 +418,8 @@ export const PpfFormSchema = z.object({
   referredAsExecutive: z.boolean().optional(),
   /** The name shown and printed as Sales Executive. */
   salesExecutiveName: z.string().nullable().optional(),
+  extraAmount: z.string(),
+  addOns: z.array(z.object({ name: z.string(), amount: z.string() })),
   /** The Sales Executive's commission on this voucher (null: no name on it). Never printed. */
   commissionAmount: z.string().nullable().optional(),
   /** The day it was earned (paid in full and the car delivered); null: still pending. */
@@ -459,7 +461,8 @@ const ppfFields = {
   customerEmail: email,
   customerAddress: requiredText('Address', 300),
   /** The customer's CNIC (required): printed on the voucher. */
-  customerCnic: requiredText('CNIC', 25).refine((v) => normalizeCnic(v) !== null, 'CNIC must be 13 digits, e.g. 35202-1234567-1'),
+  /** The customer's CNIC (13 digits), or the NTN (7 or 8 digits) of a company. */
+  customerCnic: requiredText('CNIC / NTN', 25).refine((v) => normalizeCnic(v) !== null || /^\d{7,8}$/.test(v.replace(/[\s-]/g, '')), 'Enter a CNIC (13 digits) or an NTN (7 or 8 digits)'),
   /** PPF team vouchers: the salesperson who referred the car, printed as Sales Executive. Not kept on a salesperson's own voucher. */
   salespersonName: optionalText(120),
   /** Who referred the customer. */
@@ -475,6 +478,9 @@ const ppfFields = {
   warrantyYears: z.number().int().min(0).max(15).nullish(),
   amount: Money,
   discount: Money,
+  /** Charged above the price (sold higher than the list): added to the total. */
+  extraAmount: Money,
+  addOns: z.array(z.object({ name: z.string().trim().min(1, 'Name the add-on').max(80), amount: Money })).max(10),
   advancePaid: Money,
   installationDate: isoDate.nullish(),
   notes: optionalText(1000),
@@ -654,12 +660,23 @@ export const PpfFormCreate = z
     ...ppfFields,
     finish: ppfFields.finish.default('gloss'),
     discount: Money.default('0'),
+    extraAmount: Money.default('0'),
+    addOns: ppfFields.addOns.default([]),
     advancePaid: Money.default('0'),
     /** The bay day the car comes (a free day of the PPF slots); the estimate date is set 4 working days after it. */
     slotDate: isoDate.optional(),
   })
   .openapi('PpfFormCreate');
-export const PpfFormUpdate = z.object(ppfFields).partial().openapi('PpfFormUpdate');
+export const PpfFormUpdate = z
+  .object({
+    ...ppfFields,
+    /** The car, where the voucher says something else than the lead (or has no lead). */
+    modelId: Id.nullable(),
+    variant: optionalText(160),
+    color: optionalText(40),
+  })
+  .partial()
+  .openapi('PpfFormUpdate');
 /** A PPF voucher without a lead: the dealership, the customer's phone and the vehicle (model, variant, colour). */
 export const StandalonePpfCreate = PpfFormCreate.extend({
   dealershipId: Id,
@@ -796,7 +813,15 @@ export const PpfDocumentSchema = z
     warrantyYears: z.number().int().nullable(),
     startDate: z.string().nullable().optional(),
     installationDate: z.string().nullable(),
-    pricing: z.object({ amount: z.string(), discount: z.string(), total: z.string(), advancePaid: z.string(), balance: z.string() }),
+    pricing: z.object({
+      amount: z.string(),
+      discount: z.string(),
+      extra: z.string(),
+      addOns: z.array(z.object({ name: z.string(), amount: z.string() })),
+      total: z.string(),
+      advancePaid: z.string(),
+      balance: z.string(),
+    }),
   })
   .openapi('PpfDocument');
 
@@ -2009,6 +2034,8 @@ const ppfCommissionVoucher = z.object({
   dealershipName: z.string(),
   amount: z.string(),
   discount: z.string(),
+  extra: z.string(),
+  addOns: z.string(),
   price: z.string(),
   unpaid: z.string(),
   commission: z.string(),

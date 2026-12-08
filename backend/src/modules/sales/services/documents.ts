@@ -13,7 +13,7 @@ import { subMoney } from '../../../lib/money';
 import type { z } from '../../../lib/zod';
 import { DocType, nextDocumentNumber } from '../../core/documents';
 import { assertActiveModel } from '../../master/entities';
-import { assertVariantCodeGiven, brandOf, leads, money2, ppfForms, ppfSalesExecutives, pricePpf, priceQuotation, quotations, resolveVariant } from '../entities';
+import { assertPpfListPrice, assertVariantCodeGiven, brandOf, leads, money2, ppfForms, ppfSalesExecutives, pricePpf, priceQuotation, quotations, resolveVariant } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { PpfFormCreate, QuotationCreate, StandalonePpfCreate, StandaloneQuotationCreate } from '../schemas';
 import { loadTemplate } from './templates';
@@ -179,7 +179,8 @@ async function issuePpf(
     !engineNo && { in: 'body' as const, path: 'engineNo', message: 'Enter the engine number' },
   ].filter((x) => !!x);
   if (missing.length) throw validationError(missing);
-  const priced = pricePpf({ amount: money2(input.amount), discount: money2(input.discount), advancePaid: money2(input.advancePaid) });
+  await assertPpfListPrice(ctx, { ...input, modelId: standalone?.modelId, leadId, variant: standalone?.variant });
+  const priced = pricePpf({ amount: money2(input.amount), discount: money2(input.discount), extraAmount: money2(input.extraAmount), addOns: input.addOns, advancePaid: money2(input.advancePaid) });
   // The bay day the salesperson picked is booked for the whole group (a day taken meanwhile is refused); the estimate
   // date is set 4 working days after it.
   let slotId: number | null = null;
@@ -357,6 +358,8 @@ export async function ppfDocument(ctx: EntityCtx, id: number) {
     pricing: {
       amount: f.amount as string,
       discount: f.discount as string,
+      extra: String(f.extraAmount ?? '0'),
+      addOns: (f.addOns as { name: string; amount: string }[] | null) ?? [],
       total,
       // Everything received so far: with the voucher and the payments recorded after.
       advancePaid: (f.receivedAmount as string | undefined) ?? (f.advancePaid as string),

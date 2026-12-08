@@ -1645,6 +1645,8 @@ model PpfForm {
   referredBy        String?    @map("referred_by")
   /// Ticked: the referred-by name is shown and printed as the Sales Executive.
   referredAsExecutive Boolean  @default(false) @map("referred_as_executive")
+  /// Charged above the list price.
+  extraAmount       Decimal    @default(0) @map("extra_amount") @db.Decimal(14, 2)
   /// When the customer will hand the car over, and any details about it (information only).
   handoverOn        DateTime?  @map("handover_on") @db.Date
   handoverNote      String?    @map("handover_note")
@@ -1654,6 +1656,8 @@ model PpfForm {
   bayReceivedById   BigInt?    @map("bay_received_by_id")
   notes             String?
   extraFields       Json       @default("{}") @map("extra_fields")
+  /// Add-ons sold with the PPF: [{ name, amount }].
+  addOns            Json       @default("[]") @map("add_ons")
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdById       BigInt?    @map("created_by_id")

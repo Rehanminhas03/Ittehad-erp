@@ -83,7 +83,7 @@ export function PpfFormatEditor({ dealer }: { dealer: Dealer }) {
       finish: 'gloss',
       warrantyYears: null,
       installationDate: today,
-      pricing: { amount: '350000', discount: '20000', total: '330000', advancePaid: '100000', balance: '230000' },
+      pricing: { amount: '350000', discount: '20000', extra: '0', addOns: [], total: '330000', advancePaid: '100000', balance: '230000' },
     };
     return () => buildPpfPdf(sample);
     // eslint-disable-next-line react-hooks/exhaustive-deps

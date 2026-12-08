@@ -40,7 +40,7 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
   const own = clean((await ctx.tx.user.findUniqueOrThrow({ where: { id: ctx.access.userId }, select: { fullName: true } })).fullName);
 
   const dates = await ppfCommissionDates(ctx, forms);
-  type Voucher = { id: number; formNo: string; soldOn: Date; customer: string | null; dealershipName: string; amount: string; discount: string; price: string; unpaid: string; commission: string; deliveredOn: string | null; earnedOn: string | null };
+  type Voucher = { id: number; formNo: string; soldOn: Date; customer: string | null; dealershipName: string; amount: string; discount: string; extra: string; price: string; unpaid: string; commission: string; deliveredOn: string | null; earnedOn: string | null };
   const people = new Map<string, { name: string | null; vouchers: Voucher[]; pending: Voucher[]; sales: string; commission: string; pendingCommission: string }>();
   forms.forEach((f, i) => {
     const { deliveredOn, earnedOn } = dates[i]!;
@@ -53,7 +53,7 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     if (!all && (!name || clean(name) !== own)) return;
     const received = addMoney(String(f.advancePaid ?? '0'), later.get(Number(f.id)) ?? '0');
     // Without a name nobody is owed it yet.
-    const commission = name ? ppfCommission(String(f.discount), price) : '0';
+    const commission = name ? ppfCommission(String(f.discount), price, String(f.extraAmount), f.addOns) : '0';
     const key = name ? clean(name) : '';
     const person = people.get(key) ?? { name, vouchers: [], pending: [], sales: '0', commission: '0', pendingCommission: '0' };
     const voucher = {
@@ -64,6 +64,8 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
       dealershipName: dealershipName.get(Number(f.dealershipId)) ?? '',
       amount: String(f.amount),
       discount: String(f.discount),
+      extra: String(f.extraAmount),
+      addOns: ((f.addOns as { amount: string }[] | null) ?? []).reduce((sum, a) => addMoney(sum, a.amount), '0'),
       price,
       unpaid: subMoney(price, received),
       commission,

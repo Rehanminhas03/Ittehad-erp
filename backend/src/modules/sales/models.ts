@@ -67,8 +67,11 @@ export const PPF_PACKAGES = ['nenotek_prime', 'proskin_platinum'] as const;
  * The salesperson's commission on one PPF, in rupees: 8,000 sold at the full price, 6,000 with a discount of up to
  * 30,000, 4,000 with more. Nothing on a voucher with no price (given free).
  */
-export function ppfCommission(discount: string, total: string) {
+export function ppfCommission(discount: string, total: string, extra: string, addOns: unknown = []) {
   if (Number(total) <= 0) return '0';
+  // Sold above the price (the extra amount and the add-ons, more than any discount): 10,000 however much more it was.
+  const above = ((addOns as { amount: string }[] | null) ?? []).reduce((sum, a) => sum + Number(a.amount), Number(extra));
+  if (above > Number(discount)) return '10000';
   const given = Number(discount);
   return given <= 0 ? '8000' : given <= 30000 ? '6000' : '4000';
 }

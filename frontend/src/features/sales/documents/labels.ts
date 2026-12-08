@@ -24,7 +24,7 @@ export const ppfPackageText = (pkg: string | null | undefined, details: string |
 export const PPF_VOUCHER_FIELDS = [
   { key: 'pbo', label: 'PBO', hideable: false },
   { key: 'customerName', label: 'Customer Name', hideable: false },
-  { key: 'cnic', label: 'CNIC', hideable: true },
+  { key: 'cnic', label: 'CNIC / NTN', hideable: true },
   { key: 'email', label: 'Email', hideable: true },
   { key: 'address', label: 'Address', hideable: false },
   { key: 'phone', label: 'Phone #', hideable: true },
@@ -41,3 +41,6 @@ export const PPF_VOUCHER_FIELDS = [
   { key: 'notes', label: 'Notes', hideable: true },
 ] as const;
 export type PpfVoucherField = (typeof PPF_VOUCHER_FIELDS)[number]['key'];
+
+/** A PPF voucher takes a CNIC (13 digits) or an NTN (7 or 8 digits). */
+export const isCnicOrNtn = (v: string) => /^(\d{7,8}|\d{13})$/.test(v.replace(/[\s-]/g, ''));

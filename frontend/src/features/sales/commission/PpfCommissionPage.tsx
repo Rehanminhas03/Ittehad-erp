@@ -13,7 +13,7 @@ type Voucher = PpfCommission['people'][number]['vouchers'][number];
 const waitingFor = (v: Voucher) => [Number(v.unpaid) > 0 ? `${formatMoney(v.unpaid)} to be paid` : null, v.deliveredOn ? null : 'car not delivered yet'].filter(Boolean).join(' · ');
 
 function Vouchers({ rows, pending, named }: { rows: Voucher[]; pending?: boolean; named: boolean }) {
-  const heads = ['Voucher', 'Sold on', 'Customer', 'Dealership', pending ? 'Waiting for' : 'Earned on', 'Discount', 'Sold for', 'Commission'];
+  const heads = ['Voucher', 'Sold on', 'Customer', 'Dealership', pending ? 'Waiting for' : 'Earned on', 'Discount', 'Extra', 'Add-ons', 'Sold for', 'Commission'];
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -39,6 +39,8 @@ function Vouchers({ rows, pending, named }: { rows: Voucher[]; pending?: boolean
               <td className="py-1.5 pr-3 text-slate-600">{v.dealershipName}</td>
               <td className={`py-1.5 pr-3 ${pending ? 'text-amber-700' : 'whitespace-nowrap'}`}>{pending ? waitingFor(v) : formatDate(v.earnedOn)}</td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{formatMoney(v.discount)}</td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">{Number(v.extra) > 0 ? formatMoney(v.extra) : '—'}</td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">{Number(v.addOns) > 0 ? formatMoney(v.addOns) : '—'}</td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{formatMoney(v.price)}</td>
               <td className={`py-1.5 pr-3 text-right font-semibold tabular-nums ${pending ? 'text-slate-500' : ''}`}>{named ? formatMoney(v.commission) : '—'}</td>
             </tr>
@@ -69,7 +71,7 @@ export default function PpfCommissionPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="PPF commission" subtitle="8,000 at the full price · 6,000 with a discount up to 30,000 · 4,000 with a bigger discount" />
+      <PageHeader title="PPF commission" subtitle="10,000 above the price · 8,000 at the full price · 6,000 with a discount up to 30,000 · 4,000 with a bigger discount" />
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{PPF_COMMISSION_CLAUSE}</p>
       <div className="flex flex-wrap items-end gap-4">
         <Button variant="secondary" onClick={() => setMonth(shiftMonth(month, -1))}>

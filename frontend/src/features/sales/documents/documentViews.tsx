@@ -1,8 +1,9 @@
 import { ColorSelect } from '../components/ColorSelect';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
-import { Button, Input } from '@/shared/components/ui';
+import { Button, Input, Select } from '@/shared/components/ui';
+import { useLeadModelOptions } from '../leads/useLeadModelOptions';
 import { usePermission } from '@/shared/hooks';
 import { useVehicleModelOptions } from '@/features/crm';
 import { PpfCarPanel } from '../ppf/PpfCarPanel';
@@ -28,7 +29,9 @@ import {
 import { type DocKind, DocumentPreview, DownloadIcon, EyeIcon, PrintIcon } from './DocumentPreview';
 import { EditDocumentLink } from './EditDocumentLink';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES, ppfLabel, ppfPackageText } from './labels';
-import { PPF_FILMS } from './ppfPrices';
+import { isCnicOrNtn } from './labels';
+import { filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
+import { PPF_FILMS, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
 import { SelectOrType } from '../components/SelectOrType';
 
 /** Jetour staff: their quotations print a delivery period sentence instead of a number of days. */
@@ -303,6 +306,43 @@ function ExtraFieldsInput({ id, value, onChange }: CustomFieldProps) {
   );
 }
 
+/** The voucher's car model, from the dealership's own list; left empty for a car that is not on it. */
+function PpfModel({ id, value, onChange, invalid }: CustomFieldProps) {
+  const models = useLeadModelOptions(undefined, [P.ppfUpdate, P.ppfUpdateOwn]);
+  return (
+    <Select id={id} value={value == null ? '' : String(value)} invalid={invalid} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+      <option value="">Not on the list</option>
+      {models.map((m) => (
+        <option key={m.value} value={m.value}>
+          {m.label}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** The price on the edit form: fixed for a listed package, and refilled when the car or package changes. */
+function PpfPrice({ id, value, onChange, invalid, values }: CustomFieldProps) {
+  const models = useLeadModelOptions(undefined, [P.ppfUpdate, P.ppfUpdateOwn]);
+  const car = values.modelId ? models.find((m) => String(m.value) === String(values.modelId))?.label : String(values.variant ?? '');
+  const withoutHeat = /without heat rejection/i.test(String(values.coverageDetails ?? ''));
+  const list = ppfListPrice(ppfTypeOfModel(car), String(values.coverage ?? ''), String(values.protectionPackage ?? ''), String(values.filmBrand ?? ''), withoutHeat);
+  const chosen = [values.modelId, values.coverage, values.protectionPackage, values.filmBrand, withoutHeat].map(String).join('|');
+  // A saved voucher keeps its price until one of these is changed.
+  const saved = useRef<string | null>(chosen);
+  useEffect(() => {
+    if (chosen === saved.current || list === null) return;
+    saved.current = null;
+    onChange(String(list));
+  }, [chosen, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <Input id={id} inputMode="decimal" readOnly={list !== null} className={list !== null ? 'bg-slate-100' : undefined} invalid={invalid} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} />
+      {list !== null && <p className="mt-1 text-xs text-slate-500">Fixed by the price list (PKR {list.toLocaleString('en-GB')}). Use Discount or Extra above price</p>}
+    </>
+  );
+}
+
 /** A voucher choice on the edit form: from its list, or typed. */
 function PpfChoice({ id, value, onChange, invalid, options }: CustomFieldProps & { options: readonly { value: string; label: string }[] }) {
   return <SelectOrType id={id} value={String(value ?? '')} onChange={onChange} options={options} invalid={invalid} placeholder="Choose…" />;
@@ -374,7 +414,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
     fields: [
       { label: 'Customer', value: (f) => f.customerName },
       { label: 'Email', value: (f) => f.customerEmail },
-      { label: 'CNIC', value: (f) => f.customerCnic },
+      { label: 'CNIC / NTN', value: (f) => f.customerCnic },
       { label: 'Referred by', value: (f) => f.referredBy },
       { label: 'Address', value: (f) => f.customerAddress },
       { label: 'Sales executive', value: (f) => f.salesExecutiveName },
@@ -385,6 +425,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
             ? `${formatMoney(f.commissionAmount)} to ${f.salesExecutiveName}: ${f.commissionEarnedOn ? `earned on ${formatDate(f.commissionEarnedOn)}` : 'pending until paid in full and the car is delivered'}`
             : null,
       },
+      { label: 'Car', value: (f) => [f.modelName, f.variant, f.color].filter(Boolean).join(' · ') || null },
       { label: 'PBO / CBO no.', value: (f) => f.pboNo },
       { label: 'Chassis', value: (f) => f.chassisNo },
       { label: 'Engine', value: (f) => f.engineNo },
@@ -394,6 +435,8 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Film brand', value: (f) => f.filmBrand },
       { label: 'Amount', value: (f) => formatMoney(f.amount) },
       { label: 'Discount', value: (f) => formatMoney(f.discount) },
+      { label: 'Add-ons', value: (f) => (f.addOns.length ? f.addOns.map((a) => `${a.name} ${formatMoney(a.amount)}`).join(', ') : null) },
+      { label: 'Extra above price', value: (f) => (Number(f.extraAmount) > 0 ? formatMoney(f.extraAmount) : null) },
       { label: 'Price', value: (f) => <span className="font-semibold">{formatMoney(f.totalAmount)}</span> },
       { label: 'Paid', value: (f) => formatMoney(f.receivedAmount ?? f.advancePaid) },
       { label: 'Un-paid', value: (f) => <span className="font-semibold">{formatMoney(f.balanceAmount ?? '0')}</span> },
@@ -424,12 +467,15 @@ export const ppfView: EntityViewConfig<PpfForm> = {
     fields: [
       // Required once the lead has a sales order (the server checks); may be blank before.
       { name: 'pboNo', label: 'PBO / CBO no.', type: 'text', hint: 'Required once the sales order is raised' },
+      { name: 'modelId', label: 'Model', type: 'custom', render: (p) => <PpfModel {...p} /> },
+      { name: 'variant', label: 'Variant', type: 'text' },
+      { name: 'color', label: 'Colour', type: 'text' },
       { name: 'chassisNo', label: 'Chassis', type: 'text', required: true },
       { name: 'engineNo', label: 'Engine', type: 'text', required: true },
       { name: 'extraFields', label: 'Other voucher fields', type: 'custom', span: 2, render: (p) => <ExtraFieldsInput {...p} /> },
       { name: 'customerName', label: 'Customer name', type: 'text', required: true },
       { name: 'customerEmail', label: 'Email', type: 'email', required: true },
-      { name: 'customerCnic', label: 'CNIC', type: 'text', required: true, hint: '13 digits, e.g. 35202-1234567-1' },
+      { name: 'customerCnic', label: 'CNIC / NTN', type: 'text', required: true, hint: 'CNIC: 13 digits. NTN: 7 or 8 digits' },
       { name: 'salespersonName', label: 'Sales executive (referred by)', type: 'text', hint: 'On a voucher made by the PPF team this prints as the Sales Executive', visible: (perm) => perm.can(P.ppfSlots) },
       { name: 'referredBy', label: 'Referred by', type: 'text', visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
       { name: 'referredAsExecutive', label: 'Show the "referred by" name as the Sales Executive', type: 'boolean', visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
@@ -441,8 +487,10 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'protectionPackage', label: 'Protection package', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
       { name: 'coverageDetails', label: 'Package note', type: 'text', hint: 'Printed with the package, e.g. without heat rejection film' },
       { name: 'filmBrand', label: 'Film brand', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
-      { name: 'amount', label: 'Price before discount (PKR)', type: 'money', required: true },
+      { name: 'amount', label: 'Price before discount (PKR)', type: 'custom', required: true, render: (p) => <PpfPrice {...p} /> },
       { name: 'discount', label: 'Discount (PKR)', type: 'money' },
+      { name: 'extraAmount', label: 'Extra above price (PKR)', type: 'money', hint: 'Sold higher than the price. Not together with a discount' },
+      { name: 'addOns', label: 'Add-ons', type: 'custom', span: 2, render: (p) => <PpfAddOnsInput id={p.id} value={(p.value as PpfAddOn[] | undefined) ?? []} onChange={p.onChange} /> },
       { name: 'advancePaid', label: 'Paid with the voucher (PKR)', type: 'money', hint: 'The first payment. Add later payments with the Add payment button' },
       { name: 'installationDate', label: 'Estimate date', type: 'date' },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
@@ -461,7 +509,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       referredAsExecutive: z.boolean().optional(),
       handoverOn: optionalDate(),
       handoverNote: optionalText(500),
-      customerCnic: z.string().trim().refine((v) => v.replace(/\D/g, '').length === 13, "Enter the customer's CNIC (13 digits)"),
+      customerCnic: z.string().trim().refine(isCnicOrNtn, 'Enter a CNIC (13 digits) or an NTN (7 or 8 digits)'),
       coverage: z.string().trim().min(1, 'Choose the coverage').max(80),
       finish: z.string().trim().min(1, 'Choose the finish').max(40),
       protectionPackage: z.string({ error: 'Choose the protection package' }).trim().min(1, 'Choose the protection package').max(200),
@@ -469,6 +517,15 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       coverageDetails: optionalText(500),
       amount: money('PPF amount'),
       discount: money('Discount'),
+      extraAmount: money('Extra amount'),
+      addOns: z.preprocess(
+        (v) => (Array.isArray(v) ? filledAddOns(v as PpfAddOn[]) : v),
+        z.array(z.object({ name: z.string().min(1, 'Name each add-on'), amount: z.string().min(1, 'Price each add-on') })).optional(),
+      ),
+      // The form holds a loaded id as text and a picked one as a number.
+      modelId: z.preprocess((v) => (v === undefined ? undefined : v === null || v === '' ? null : Number(v)), z.number().nullable().optional()),
+      variant: optionalText(160),
+      color: optionalText(40),
       advancePaid: money('Advance'),
       installationDate: optionalDate(),
       notes: optionalText(1000),

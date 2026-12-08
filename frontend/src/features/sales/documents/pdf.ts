@@ -1174,7 +1174,13 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   ]
     .filter((x, i, all) => !!x && all.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i)
     .join(' · ');
-  const discount = Number(f.pricing.discount) > 0 ? `   (${pkr(f.pricing.amount)} less discount ${pkr(f.pricing.discount)})` : '';
+  // How the total is made up, when it is not simply the price.
+  const parts = [
+    Number(f.pricing.discount) > 0 ? ` less discount ${pkr(f.pricing.discount)}` : '',
+    ...f.pricing.addOns.map((a) => ` + ${a.name} ${pkr(a.amount)}`),
+    Number(f.pricing.extra) > 0 ? ` + extra ${pkr(f.pricing.extra)}` : '',
+  ].join('');
+  const breakdown = parts ? `   (${pkr(f.pricing.amount)}${parts})` : '';
   const values: Record<PpfVoucherField, [string | null, boolean?]> = {
     pbo: [f.pboNo],
     customerName: [f.customer.name],
@@ -1189,7 +1195,7 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
     startDate: [f.startDate ? shortDate(f.startDate) : null],
     promiseDate: [f.installationDate ? shortDate(f.installationDate) : null],
     ppf: [film],
-    price: [`${pkr(f.pricing.total)}${discount}`, true],
+    price: [`${pkr(f.pricing.total)}${breakdown}`, true],
     paid: [pkr(f.pricing.advancePaid)],
     unpaid: [pkr(f.pricing.balance), true],
     notes: [f.notes],
@@ -1237,7 +1243,7 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
     ['Contact', f.customer.mobile],
     [label('vehicle'), values.vehicle[0]],
     [label('ppf'), film],
-    [label('price'), pkr(f.pricing.total), true],
+    [label('price'), `${pkr(f.pricing.total)}${breakdown}`, true],
   ] as [string, string | null, boolean?][]) {
     p.font(10, 'bold');
     doc.text((doc.splitTextToSize(text, labelW - 3) as string[])[0] ?? '', M, p.y);

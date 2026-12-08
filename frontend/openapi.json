@@ -4673,6 +4673,33 @@
             "type": "string",
             "example": "1250000.00"
           },
+          "extraAmount": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "amount": {
+                  "type": "string",
+                  "example": "1250000.00"
+                }
+              },
+              "required": [
+                "name",
+                "amount"
+              ]
+            },
+            "maxItems": 10,
+            "default": []
+          },
           "advancePaid": {
             "type": "string",
             "example": "1250000.00"
@@ -5636,6 +5663,12 @@
                       "discount": {
                         "type": "string"
                       },
+                      "extra": {
+                        "type": "string"
+                      },
+                      "addOns": {
+                        "type": "string"
+                      },
                       "price": {
                         "type": "string"
                       },
@@ -5662,6 +5695,8 @@
                       "dealershipName",
                       "amount",
                       "discount",
+                      "extra",
+                      "addOns",
                       "price",
                       "unpaid",
                       "commission",
@@ -5700,6 +5735,12 @@
                       "discount": {
                         "type": "string"
                       },
+                      "extra": {
+                        "type": "string"
+                      },
+                      "addOns": {
+                        "type": "string"
+                      },
                       "price": {
                         "type": "string"
                       },
@@ -5726,6 +5767,8 @@
                       "dealershipName",
                       "amount",
                       "discount",
+                      "extra",
+                      "addOns",
                       "price",
                       "unpaid",
                       "commission",
@@ -6130,6 +6173,27 @@
               "discount": {
                 "type": "string"
               },
+              "extra": {
+                "type": "string"
+              },
+              "addOns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "amount"
+                  ]
+                }
+              },
               "total": {
                 "type": "string"
               },
@@ -6143,6 +6207,8 @@
             "required": [
               "amount",
               "discount",
+              "extra",
+              "addOns",
               "total",
               "advancePaid",
               "balance"
@@ -13365,6 +13431,27 @@
             "type": "string",
             "nullable": true
           },
+          "extraAmount": {
+            "type": "string"
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "amount"
+              ]
+            }
+          },
           "commissionAmount": {
             "type": "string",
             "nullable": true
@@ -13490,6 +13577,8 @@
           "protectionPackage",
           "customerEmail",
           "customerAddress",
+          "extraAmount",
+          "addOns",
           "filmBrand",
           "finish",
           "warrantyYears",
@@ -13606,6 +13695,32 @@
             "type": "string",
             "example": "1250000.00"
           },
+          "extraAmount": {
+            "type": "string",
+            "example": "1250000.00"
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "amount": {
+                  "type": "string",
+                  "example": "1250000.00"
+                }
+              },
+              "required": [
+                "name",
+                "amount"
+              ]
+            },
+            "maxItems": 10
+          },
           "advancePaid": {
             "type": "string",
             "example": "1250000.00"
@@ -13626,6 +13741,22 @@
               "type": "string",
               "maxLength": 200
             }
+          },
+          "modelId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40
           }
         }
       },
@@ -32221,6 +32352,27 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "extraAmount": {
+                      "type": "string"
+                    },
+                    "addOns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "amount"
+                        ]
+                      }
+                    },
                     "commissionAmount": {
                       "type": "string",
                       "nullable": true
@@ -32346,6 +32498,8 @@
                     "protectionPackage",
                     "customerEmail",
                     "customerAddress",
+                    "extraAmount",
+                    "addOns",
                     "filmBrand",
                     "finish",
                     "warrantyYears",
@@ -35124,6 +35278,27 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "extraAmount": {
+                      "type": "string"
+                    },
+                    "addOns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "amount"
+                        ]
+                      }
+                    },
                     "commissionAmount": {
                       "type": "string",
                       "nullable": true
@@ -35249,6 +35424,8 @@
                     "protectionPackage",
                     "customerEmail",
                     "customerAddress",
+                    "extraAmount",
+                    "addOns",
                     "filmBrand",
                     "finish",
                     "warrantyYears",

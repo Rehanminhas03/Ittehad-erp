@@ -18,6 +18,7 @@ import { CUSTOMER_ADDRESS, CUSTOMER_CNIC, CUSTOMER_EMAIL, CUSTOMER_FILER_STATUS,
 import { mobileSearchTerm, normalizeCnic, normalizeIdentifier, normalizeMobile } from '../master/normalize';
 import { findVehicleByIdentifiers, vehicleVisibility } from '../master/repository';
 import { ACTIVE_LEAD_STATES, delivery, lead, LEAD_STATES, LEAD_TEMPERATURES, nextFollowUpAfter, ppfCommission, ppfForm, quotation, salesOrder, vehicleVariant } from './models';
+import { ppfListPrice } from './ppfPrices';
 import { SalesPerm as P } from './permissions';
 import { detectModel } from './variantCatalog';
 import { LEAD_NAME, ORDER_INVOICE_NO, ORDER_INVOICE_ON, ORDER_NO, ORDER_VEHICLE_STAGE } from './repository';
@@ -1059,15 +1060,34 @@ export const quotationEntity: EntityConfig = {
   },
 };
 
-/** PPF total = amount - discount; the advance cannot exceed it. */
+/** PPF total = amount - discount + anything charged above the price + add-ons; the advance cannot exceed it. */
 export function pricePpf(data: Record<string, unknown>, before?: Row) {
   const amount = String(data.amount ?? before?.amount ?? '0');
   const discount = String(data.discount ?? before?.discount ?? '0');
   const advancePaid = String(data.advancePaid ?? before?.advancePaid ?? '0');
+  const extra = String(data.extraAmount ?? before?.extraAmount ?? '0');
+  if (cmpMoney(extra, '0') < 0) throw validationError([{ in: 'body', path: 'extraAmount', message: 'The extra amount cannot be negative' }]);
+  if (cmpMoney(extra, '0') > 0 && cmpMoney(discount, '0') > 0) throw validationError([{ in: 'body', path: 'extraAmount', message: 'A voucher has either a discount or an extra amount, not both' }]);
   if (cmpMoney(discount, amount) > 0) throw validationError([{ in: 'body', path: 'discount', message: 'Discount cannot exceed the PPF amount' }]);
-  const totalAmount = subMoney(amount, discount);
+  const addOns = ((data.addOns ?? before?.addOns ?? []) as { name: string; amount: string }[]).map((a) => ({ name: a.name, amount: money2(a.amount)! }));
+  const totalAmount = addOns.reduce((sum, a) => addMoney(sum, a.amount), addMoney(subMoney(amount, discount), extra));
   if (cmpMoney(advancePaid, totalAmount) > 0) throw validationError([{ in: 'body', path: 'advancePaid', message: 'Advance cannot exceed the total' }]);
-  return { ...data, totalAmount };
+  return { ...data, ...(data.addOns === undefined ? {} : { addOns }), totalAmount };
+}
+
+/** A listed package is sold at the list price: only the discount or the extra amount changes what is paid. */
+export async function assertPpfListPrice(ctx: EntityCtx, f: Record<string, unknown>) {
+  let modelId = (f.modelId as number | null | undefined) ?? null;
+  if (modelId == null && f.leadId) {
+    const l = await ctx.tx.lead.findUnique({ where: { id: f.leadId as number }, select: { interestedModelId: true, salesOrderId: true } });
+    const o = l?.salesOrderId ? await ctx.tx.salesOrder.findUnique({ where: { id: l.salesOrderId }, select: { modelId: true } }) : null;
+    modelId = Number(o?.modelId ?? l?.interestedModelId ?? 0) || null;
+  }
+  const model = modelId ? await ctx.tx.vehicleModel.findUnique({ where: { id: modelId }, select: { name: true } }) : null;
+  const price = ppfListPrice(model?.name ?? (f.variant as string | null), String(f.coverage), f.protectionPackage as string | null, f.filmBrand as string | null, f.coverageDetails as string | null);
+  if (price !== null && cmpMoney(String(f.amount), String(price)) !== 0) {
+    throw validationError([{ in: 'body', path: 'amount', message: `The price of this package is fixed at PKR ${price.toLocaleString('en-US')}. Use Discount or Extra above price` }]);
+  }
 }
 
 /** Which of these users are the PPF team's own login: it runs the bay and does no selling. */
@@ -1184,7 +1204,15 @@ export const ppfFormEntity: EntityConfig = {
         throw validationError(blank.map((k) => ({ in: 'body' as const, path: k, message: `Enter the ${names[k]}` })));
       }
       if (patch.extraFields !== undefined) patch.extraFields = Object.fromEntries(Object.entries((patch.extraFields as Record<string, string>) ?? {}).filter(([k, v]) => k.trim() && String(v).trim()));
-      if (patch.amount === undefined && patch.discount === undefined && patch.advancePaid === undefined) return patch;
+      if (patch.modelId) await assertActiveModel(ctx, patch.modelId as number);
+      // Checked only when the price or the package changes: an older voucher keeps its price while the rest is edited.
+      const noHeat = (v: unknown) => /without heat rejection/i.test(String(v ?? ''));
+      const repriced =
+        (patch.amount !== undefined && cmpMoney(String(patch.amount), String(row.amount)) !== 0) ||
+        (['coverage', 'protectionPackage', 'filmBrand'] as const).some((k) => patch[k] !== undefined && String(patch[k] ?? '').toLowerCase() !== String(row[k] ?? '').toLowerCase()) ||
+        (patch.coverageDetails !== undefined && noHeat(patch.coverageDetails) !== noHeat(row.coverageDetails));
+      if (repriced) await assertPpfListPrice(ctx, { ...row, ...patch });
+      if (patch.amount === undefined && patch.discount === undefined && patch.advancePaid === undefined && patch.extraAmount === undefined && patch.addOns === undefined) return patch;
       const priced = pricePpf(patch, row) as Record<string, unknown> & { totalAmount: string };
       // The price cannot drop below what has already been received.
       const later = (await ppfLaterPayments(ctx, [Number(row.id)])).get(Number(row.id)) ?? '0';
@@ -1197,11 +1225,28 @@ export const ppfFormEntity: EntityConfig = {
       const executives = await ppfSalesExecutives(ctx, rows);
       const later = await ppfLaterPayments(ctx, rows.map((r) => Number(r.id)));
       const earned = await ppfCommissionDates(ctx, rows);
-      return (await withNames(ctx.tx, rows, { ...docTrailNames, modelName: { key: 'modelId', source: MODEL_NAME } })).map((r, i) => ({
+      const leadIds = rows.flatMap((r) => (r.leadId ? [Number(r.leadId)] : []));
+      const leads = leadIds.length ? await ctx.tx.lead.findMany({ where: { id: { in: leadIds } }, select: { id: true, interestedModelId: true, variant: true, preferredColor: true, salesOrderId: true } }) : [];
+      // The ordered car wins over the one first asked about, as on the printed voucher.
+      const orderIds = leads.flatMap((l) => (l.salesOrderId ? [Number(l.salesOrderId)] : []));
+      const orders = orderIds.length ? await ctx.tx.salesOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, modelId: true } }) : [];
+      const orderModel = new Map(orders.map((o) => [Number(o.id), o.modelId]));
+      const leadOf = new Map(leads.map((l) => [Number(l.id), l]));
+      const carried = rows.map((r) => {
+        const l = r.leadId ? leadOf.get(Number(r.leadId)) : undefined;
+        const carModel = (l?.salesOrderId ? orderModel.get(Number(l.salesOrderId)) : null) ?? l?.interestedModelId;
+        return {
+          ...r,
+          modelId: (r.modelId as number | null) ?? (carModel == null ? null : Number(carModel)),
+          variant: (r.variant as string | null) || l?.variant || null,
+          color: (r.color as string | null) || l?.preferredColor || null,
+        };
+      });
+      return (await withNames(ctx.tx, carried, { ...docTrailNames, modelName: { key: 'modelId', source: MODEL_NAME } })).map((r, i) => ({
         ...r,
         customerName: (rows[i]!.customerName as string | null) || r.customerName,
         salesExecutiveName: executives[i]!.name || null,
-        commissionAmount: executives[i]!.name ? ppfCommission(String(rows[i]!.discount ?? '0'), String(rows[i]!.totalAmount ?? '0')) : null,
+        commissionAmount: executives[i]!.name ? ppfCommission(String(rows[i]!.discount ?? '0'), String(rows[i]!.totalAmount ?? '0'), String(rows[i]!.extraAmount ?? '0'), rows[i]!.addOns) : null,
         commissionEarnedOn: earned[i]!.earnedOn,
         receivedAmount: addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0'),
         balanceAmount: subMoney(String(rows[i]!.totalAmount ?? '0'), addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0')),
