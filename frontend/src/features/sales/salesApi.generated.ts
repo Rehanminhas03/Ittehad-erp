@@ -1084,6 +1084,8 @@ const injectedRtkApi = api
           params: {
             dealershipId: queryArg.dealershipId,
             q: queryArg.q,
+            from: queryArg["from"],
+            to: queryArg.to,
           },
         }),
         providesTags: ["AccessoryVoucher"],
@@ -2081,6 +2083,7 @@ export type CreateLeadPpfFormApiResponse = /** status 201 Success */ {
   referredAsExecutive?: boolean;
   salesExecutiveName?: string | null;
   commissionAmount?: string | null;
+  commissionEarnedOn?: string | null;
   receivedAmount?: string;
   balanceAmount?: string;
   handoverOn?: string | null;
@@ -2607,6 +2610,7 @@ export type CreateStandalonePpfFormApiResponse = /** status 201 Success */ {
   referredAsExecutive?: boolean;
   salesExecutiveName?: string | null;
   commissionAmount?: string | null;
+  commissionEarnedOn?: string | null;
   receivedAmount?: string;
   balanceAmount?: string;
   handoverOn?: string | null;
@@ -3941,6 +3945,8 @@ export type ListAccessoryVouchersApiResponse =
 export type ListAccessoryVouchersApiArg = {
   dealershipId: number;
   q?: string;
+  from?: string;
+  to?: string;
 };
 export type CreateAccessoryVoucherApiResponse =
   /** status 201 Success */ AccessoryVoucher;
@@ -4640,11 +4646,14 @@ export type PpfCommission = {
   all: boolean;
   count: number;
   total: string;
+  pendingCount: number;
+  pendingTotal: string;
   staff: string[];
   people: {
     name: string | null;
     sales: string;
     commission: string;
+    pendingCommission: string;
     vouchers: {
       id: number;
       formNo: string;
@@ -4656,6 +4665,22 @@ export type PpfCommission = {
       price: string;
       unpaid: string;
       commission: string;
+      deliveredOn: string | null;
+      earnedOn: string | null;
+    }[];
+    pending: {
+      id: number;
+      formNo: string;
+      soldOn: string;
+      customer: string | null;
+      dealershipName: string;
+      amount: string;
+      discount: string;
+      price: string;
+      unpaid: string;
+      commission: string;
+      deliveredOn: string | null;
+      earnedOn: string | null;
     }[];
   }[];
 };
@@ -5270,13 +5295,14 @@ export type Cancellation = {
   color: string | null;
   totalAmount: string;
   received: string;
-  cancelledBy: "customer" | "dealership" | "head_office";
-  reason: string;
-  docDate: string;
-  remarks: string;
+  recorded: boolean;
+  cancelledBy: ("customer" | "dealership" | "head_office" | null) | null;
+  reason: string | null;
+  docDate: string | null;
+  remarks: string | null;
   salespersonName: string | null;
   cancelledByName: string | null;
-  cancelledAt: string;
+  cancelledAt: string | null;
   refundAmount: string;
   refundStatus: "none" | "pending" | "cheque_received" | "given";
   chequeNo: string | null;
@@ -6328,6 +6354,7 @@ export type PpfForm = {
   referredAsExecutive?: boolean;
   salesExecutiveName?: string | null;
   commissionAmount?: string | null;
+  commissionEarnedOn?: string | null;
   receivedAmount?: string;
   balanceAmount?: string;
   handoverOn?: string | null;

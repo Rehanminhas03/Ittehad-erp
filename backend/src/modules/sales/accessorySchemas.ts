@@ -123,7 +123,9 @@ export const AccessoryPaymentCreate = z
   })
   .openapi('AccessoryPaymentCreate');
 export const AccessoryPaymentParams = z.object({ id: IdQuery, paymentId: IdQuery });
-export const AccessoryVoucherListQuery = z.object({ dealershipId: IdQuery, q: z.string().trim().max(60).optional() });
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date, e.g. 2026-12-31');
+/** from / to: the voucher dates wanted (both days included). */
+export const AccessoryVoucherListQuery = z.object({ dealershipId: IdQuery, q: z.string().trim().max(60).optional(), from: day.optional(), to: day.optional() });
 export const AccessoryVouchersSchema = z.object({ items: z.array(AccessoryVoucherSchema) }).openapi('AccessoryVouchers');
 
 /** Finding a customer (from the leads and the sales orders) to fill a voucher with. */

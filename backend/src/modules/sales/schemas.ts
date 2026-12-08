@@ -420,6 +420,8 @@ export const PpfFormSchema = z.object({
   salesExecutiveName: z.string().nullable().optional(),
   /** The Sales Executive's commission on this voucher (null: no name on it). Never printed. */
   commissionAmount: z.string().nullable().optional(),
+  /** The day it was earned (paid in full and the car delivered); null: still pending. */
+  commissionEarnedOn: z.string().nullable().optional(),
   /** Everything received (with the voucher and later), and what is still due. */
   receivedAmount: z.string().optional(),
   balanceAmount: z.string().optional(),
@@ -1923,13 +1925,15 @@ export const CancellationSchema = z
     color: z.string().nullable(),
     totalAmount: z.string(),
     received: z.string(),
-    cancelledBy: z.enum(CANCELLED_BY),
-    reason: z.string(),
-    docDate: z.string(),
-    remarks: z.string(),
+    /** False: cancelled before cancellations were recorded; who, when and why are not known (null). */
+    recorded: z.boolean(),
+    cancelledBy: z.enum(CANCELLED_BY).nullable(),
+    reason: z.string().nullable(),
+    docDate: z.string().nullable(),
+    remarks: z.string().nullable(),
     salespersonName: z.string().nullable(),
     cancelledByName: z.string().nullable(),
-    cancelledAt: Timestamp,
+    cancelledAt: Timestamp.nullable(),
     refundAmount: z.string(),
     refundStatus: z.enum(REFUND_STATES),
     chequeNo: z.string().nullable(),
@@ -1997,33 +2001,40 @@ export const CommissionRateBody = z.object({ modelId: Id, amount: Money.refine((
 export const CommissionReceiveMonthResult = z.object({ cars: z.number(), total: z.string() }).openapi('CommissionReceiveMonthResult');
 
 export const PpfCommissionQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'A month, e.g. 2026-12').optional() });
+const ppfCommissionVoucher = z.object({
+  id: Id,
+  formNo: z.string(),
+  soldOn: Timestamp,
+  customer: z.string().nullable(),
+  dealershipName: z.string(),
+  amount: z.string(),
+  discount: z.string(),
+  price: z.string(),
+  unpaid: z.string(),
+  commission: z.string(),
+  deliveredOn: z.string().nullable(),
+  earnedOn: z.string().nullable(),
+});
 export const PpfCommissionSchema = z
   .object({
     month: z.string(),
     /** Everyone's (the PPF team, the commission right); otherwise only the caller's own. */
     all: z.boolean(),
+    /** Earned in the month. */
     count: z.number().int(),
     total: z.string(),
+    /** Not earned yet, from any month: waiting for the full payment or the delivery. */
+    pendingCount: z.number().int(),
+    pendingTotal: z.string(),
     staff: z.array(z.string()),
     people: z.array(
       z.object({
         name: z.string().nullable(),
         sales: z.string(),
         commission: z.string(),
-        vouchers: z.array(
-          z.object({
-            id: Id,
-            formNo: z.string(),
-            soldOn: Timestamp,
-            customer: z.string().nullable(),
-            dealershipName: z.string(),
-            amount: z.string(),
-            discount: z.string(),
-            price: z.string(),
-            unpaid: z.string(),
-            commission: z.string(),
-          }),
-        ),
+        pendingCommission: z.string(),
+        vouchers: z.array(ppfCommissionVoucher),
+        pending: z.array(ppfCommissionVoucher),
       }),
     ),
   })

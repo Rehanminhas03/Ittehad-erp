@@ -64,9 +64,10 @@ async function present(ctx: EntityCtx, rows: Row[]) {
       color: ord?.color ?? null,
       totalAmount: money(ord?.totalAmount),
       received: received.get(Number(r.salesOrderId)) ?? '0.00',
-      cancelledBy: r.cancelledBy as 'customer',
+      recorded: !('blank' in r),
+      cancelledBy: r.cancelledBy as 'customer' | null,
       reason: r.reason,
-      docDate: ymd(r.docDate)!,
+      docDate: ymd(r.docDate),
       remarks: r.remarks,
       salespersonName: name(r.salespersonId) ?? name(ord?.salespersonId),
       cancelledByName: name(r.createdById),
@@ -98,10 +99,13 @@ export async function cancelOrder(ctx: EntityCtx, orderId: number, input: z.outp
   if (cmpMoney(refund, '0') < 0 || cmpMoney(refund, received) > 0) {
     throw validationError([{ in: 'body', path: 'refundAmount', message: `The refund cannot be more than what was received (${received})` }]);
   }
-  // The workflow moves the order to cancelled, frees its car and returns its lead.
-  CANCELLING.add(ctx);
-  await dropPendingCommission(ctx, orderId);
-  await orders.transition(ctx, orderId, 'cancel', `${input.reason}: ${input.remarks}`);
+  // The workflow moves the order to cancelled, frees its car and returns its lead. An order cancelled before cancellations
+  // were recorded is already there: only its details are written.
+  if (o.status !== 'cancelled') {
+    CANCELLING.add(ctx);
+    await dropPendingCommission(ctx, orderId);
+    await orders.transition(ctx, orderId, 'cancel', `${input.reason}: ${input.remarks}`);
+  }
   const row = await ctx.tx.orderCancellation.create({
     data: {
       dealershipId: o.dealershipId as number,
@@ -168,18 +172,53 @@ export async function listCancellations(ctx: EntityCtx, q: z.output<typeof Cance
     const p = `%${escapeLike(q.q.trim())}%`;
     conds.push(or(ilike(salesOrder.orderNo, p), ilike(salesOrder.pboNo, p), ilike(customer.fullName, p), ilike(customer.mobile, p))!);
   }
-  const ids = await query<{ id: number }>(
+  const found = await query<{ id: number; dealershipId: number }>(
     ctx.tx,
-    sql`select ${salesOrder.id} as "id" from ${salesOrder} inner join ${customer} on ${customer.id} = ${salesOrder.customerId} where ${and(...conds)!}`,
+    sql`select ${salesOrder.id} as "id", ${salesOrder.dealershipId} as "dealershipId" from ${salesOrder} inner join ${customer} on ${customer.id} = ${salesOrder.customerId} where ${and(...conds)!}`,
   );
+  const ids = found.map((r) => Number(r.id));
   const where = {
-    salesOrderId: { in: ids.map((r) => r.id) },
+    salesOrderId: { in: ids },
     ...(q.status ? { refundStatus: q.status } : {}),
     ...(q.from || q.to ? { docDate: { ...(q.from ? { gte: new Date(`${q.from}T00:00:00Z`) } : {}), ...(q.to ? { lte: new Date(`${q.to}T00:00:00Z`) } : {}) } } : {}),
   };
-  const [total, rows] = await Promise.all([
+  const skip = (q.page - 1) * q.pageSize;
+  const [recorded, rows] = await Promise.all([
     ctx.tx.orderCancellation.count({ where }),
-    ctx.tx.orderCancellation.findMany({ where, orderBy: [{ docDate: 'desc' }, { id: 'desc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
+    ctx.tx.orderCancellation.findMany({ where, orderBy: [{ docDate: 'desc' }, { id: 'desc' }], skip, take: q.pageSize }),
   ]);
-  return { items: await present(ctx, rows), total, page: q.page, pageSize: q.pageSize };
+  // Orders cancelled with nothing recorded (older ones) follow; they have no date or refund to filter by.
+  let bare: { id: number; dealershipId: number }[] = [];
+  if (!q.status && !q.from && !q.to) {
+    const has = new Set((await ctx.tx.orderCancellation.findMany({ where: { salesOrderId: { in: ids } }, select: { salesOrderId: true } })).map((r) => Number(r.salesOrderId)));
+    bare = found.filter((r) => !has.has(Number(r.id))).sort((a, b) => Number(b.id) - Number(a.id));
+  }
+  const from = Math.max(0, skip - recorded);
+  const blanks = bare.slice(from, from + q.pageSize - rows.length).map(
+    (r) =>
+      ({
+        id: Number(r.id),
+        blank: true,
+        salesOrderId: r.id,
+        dealershipId: r.dealershipId,
+        cancelledBy: null,
+        reason: null,
+        docDate: null,
+        remarks: null,
+        salespersonId: null,
+        createdById: null,
+        createdAt: null,
+        refundAmount: null,
+        refundStatus: 'none',
+        chequeNo: null,
+        chequeBank: null,
+        chequeReceivedOn: null,
+        chequeReceivedById: null,
+        givenOn: null,
+        givenById: null,
+        givenTo: null,
+        givenNote: null,
+      }) as unknown as Row,
+  );
+  return { items: await present(ctx, [...rows, ...blanks]), total: recorded + bare.length, page: q.page, pageSize: q.pageSize };
 }

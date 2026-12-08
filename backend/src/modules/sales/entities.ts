@@ -1113,6 +1113,31 @@ export async function ppfSalesStaff(ctx: EntityCtx) {
   return [...new Set(users.map((u) => u.fullName.trim().replace(/\s+/g, ' ')))].sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * When each voucher's commission is earned: the day it is both paid in full and its car is back with the customer after
+ * PPF (the later of the two); null while either is missing.
+ */
+export async function ppfCommissionDates(ctx: EntityCtx, vouchers: Row[]) {
+  const ids = vouchers.map((v) => Number(v.id));
+  const payments = ids.length ? await ctx.tx.ppfPayment.findMany({ where: { ppfFormId: { in: ids } }, select: { ppfFormId: true, amount: true, receivedOn: true }, orderBy: [{ receivedOn: 'asc' }, { id: 'asc' }] }) : [];
+  const deliveries = ids.length ? await ctx.tx.ppfDelivery.findMany({ where: { ppfFormId: { in: ids } }, select: { ppfFormId: true, deliveredOn: true } }) : [];
+  const delivered = new Map(deliveries.map((d) => [Number(d.ppfFormId), String(d.deliveredOn).slice(0, 10)]));
+  return vouchers.map((v) => {
+    const id = Number(v.id);
+    const total = String(v.totalAmount ?? '0');
+    let received = String(v.advancePaid ?? '0');
+    // Paid with the voucher: the day it was made; otherwise the day of the payment that completed it.
+    let paidOn = cmpMoney(received, total) >= 0 ? new Date(v.createdAt as string | Date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }) : null;
+    for (const p of payments) {
+      if (paidOn || Number(p.ppfFormId) !== id) continue;
+      received = addMoney(received, String(p.amount));
+      if (cmpMoney(received, total) >= 0) paidOn = String(p.receivedOn).slice(0, 10);
+    }
+    const deliveredOn = delivered.get(id) ?? null;
+    return { paidOn, deliveredOn, earnedOn: paidOn && deliveredOn ? (paidOn > deliveredOn ? paidOn : deliveredOn) : null };
+  });
+}
+
 /** What was received on each voucher after what was paid with it. */
 export async function ppfLaterPayments(ctx: EntityCtx, formIds: number[]) {
   const rows = formIds.length ? await ctx.tx.ppfPayment.findMany({ where: { ppfFormId: { in: formIds } }, select: { ppfFormId: true, amount: true } }) : [];
@@ -1171,11 +1196,13 @@ export const ppfFormEntity: EntityConfig = {
     decorate: async (ctx, rows) => {
       const executives = await ppfSalesExecutives(ctx, rows);
       const later = await ppfLaterPayments(ctx, rows.map((r) => Number(r.id)));
+      const earned = await ppfCommissionDates(ctx, rows);
       return (await withNames(ctx.tx, rows, { ...docTrailNames, modelName: { key: 'modelId', source: MODEL_NAME } })).map((r, i) => ({
         ...r,
         customerName: (rows[i]!.customerName as string | null) || r.customerName,
         salesExecutiveName: executives[i]!.name || null,
         commissionAmount: executives[i]!.name ? ppfCommission(String(rows[i]!.discount ?? '0'), String(rows[i]!.totalAmount ?? '0')) : null,
+        commissionEarnedOn: earned[i]!.earnedOn,
         receivedAmount: addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0'),
         balanceAmount: subMoney(String(rows[i]!.totalAmount ?? '0'), addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0')),
       }));

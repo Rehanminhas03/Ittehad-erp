@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, Section, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
+import { karachiToday } from '@/shared/components';
 import { formatCnic, maskCnic } from '@/features/crm';
 import type { BuiltPdf } from '../documents/pdf';
 import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch';
@@ -619,16 +620,42 @@ function PriceList({ dealershipId }: { dealershipId: number }) {
   );
 }
 
+const PERIODS = [
+  { value: 'month', label: 'This month' },
+  { value: 'last_month', label: 'Last month' },
+  { value: '30', label: 'Last 30 days' },
+  { value: 'all', label: 'All time' },
+  { value: 'custom', label: 'Choose dates' },
+] as const;
+/** The first and last voucher date of a period, by Pakistan's calendar. */
+function periodDates(period: string, custom: { from: string; to: string }): { from?: string; to?: string } {
+  const today = karachiToday();
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)) - 1;
+  const day = (year: number, month: number, date: number) => new Date(Date.UTC(year, month, date)).toISOString().slice(0, 10);
+  if (period === 'month') return { from: day(y, m, 1), to: day(y, m + 1, 0) };
+  if (period === 'last_month') return { from: day(y, m - 1, 1), to: day(y, m, 0) };
+  if (period === '30') return { from: day(y, m, Number(today.slice(8, 10)) - 29), to: today };
+  if (period === 'custom') return { from: custom.from || undefined, to: custom.to || undefined };
+  return {};
+}
+
 /** Jetour accessories vouchers: issue, correct and print them; the Managers keep the price list. */
 export default function AccessoriesPage() {
   const perm = usePermission();
   const jetour = CODES.flatMap((c) => perm.dealershipsFor(c)).find((d) => d.brand === 'Jetour');
   const [tab, setTab] = useState<'vouchers' | 'prices'>('vouchers');
   const [q, setQ] = useState('');
+  const [period, setPeriod] = useState('month');
+  const [custom, setCustom] = useState({ from: '', to: '' });
   const [form, setForm] = useState<{ voucher: AccessoryVoucher | null } | null>(null);
   const [shown, setShown] = useState<AccessoryVoucher | null>(null);
   const [paying, setPaying] = useState<number | null>(null);
-  const { data, isLoading, isError, refetch } = useListAccessoryVouchersQuery({ dealershipId: jetour?.id ?? 0, q: q.trim() || undefined }, { skip: !jetour });
+  const { data, isLoading, isError, refetch } = useListAccessoryVouchersQuery(
+    // A search looks at every voucher, whatever the period.
+    { dealershipId: jetour?.id ?? 0, q: q.trim() || undefined, ...(q.trim() ? {} : periodDates(period, custom)) },
+    { skip: !jetour },
+  );
 
   if (!jetour) return <EmptyState title="Accessories vouchers are for Jetour" description="Your login has no Jetour access for them." />;
   const canCreate = perm.dealershipsFor('sales.accessories.create').some((d) => d.id === jetour.id);
@@ -649,8 +676,30 @@ export default function AccessoriesPage() {
         <PriceList dealershipId={jetour.id} />
       ) : (
         <Section compact>
-          <div style={{ maxWidth: 420 }}>
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer, phone, CNIC, chassis, PBO or voucher no." />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 420, maxWidth: '100%' }}>
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer, phone, CNIC, chassis, PBO or voucher no." />
+            </div>
+            <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto" aria-label="Period" disabled={!!q.trim()}>
+              {PERIODS.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+            {period === 'custom' && !q.trim() && (
+              <>
+                <label className="flex items-center gap-1.5 text-sm text-slate-600">
+                  From
+                  <Input type="date" className="w-auto" value={custom.from} max={custom.to || undefined} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
+                </label>
+                <label className="flex items-center gap-1.5 text-sm text-slate-600">
+                  To
+                  <Input type="date" className="w-auto" value={custom.to} min={custom.from || undefined} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
+                </label>
+              </>
+            )}
+            {!!q.trim() && <span className="text-xs text-slate-500">Searching all time</span>}
           </div>
           {!!data?.items.length && <Summary vouchers={data.items} />}
           {isLoading ? (
@@ -658,7 +707,9 @@ export default function AccessoriesPage() {
           ) : isError ? (
             <ErrorState message="Could not load the vouchers." onRetry={() => void refetch()} />
           ) : !data?.items.length ? (
-            <p className="py-6 text-center text-sm text-slate-500">No accessories voucher yet.</p>
+            <p className="py-6 text-center text-sm text-slate-500">
+              {q.trim() ? 'No voucher matches.' : period === 'all' ? 'No accessories voucher yet.' : 'No accessories voucher in this period.'}
+            </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table className="mt-3 min-w-full text-sm">

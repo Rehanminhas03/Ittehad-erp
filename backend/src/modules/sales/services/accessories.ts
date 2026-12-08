@@ -168,10 +168,11 @@ export async function listAccessoryVouchers(ctx: EntityCtx, q: z.output<typeof A
     where: {
       dealershipId: q.dealershipId,
       ...(all ? {} : { ownerId: ctx.access.userId }),
+      ...(q.from || q.to ? { voucherDate: { ...(q.from ? { gte: new Date(`${q.from}T00:00:00Z`) } : {}), ...(q.to ? { lte: new Date(`${q.to}T00:00:00Z`) } : {}) } } : {}),
       ...(like ? { OR: [{ customerName: like }, { customerMobile: like }, { voucherNo: like }, { pboNo: like }, { chassisNo: like }, { customerCnic: like }, { customerNtn: like }] } : {}),
     },
     orderBy: [{ id: 'desc' }],
-    take: 200,
+    take: 1000,
   });
   return { items: await present(ctx, rows) };
 }

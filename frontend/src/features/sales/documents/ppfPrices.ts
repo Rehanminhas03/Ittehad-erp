@@ -1,6 +1,6 @@
 /**
- * The PPF & protection price list (Ittehad Automotive, powered by Auto Extreme): the complete packages by vehicle type,
- * and the add-on services sold on their own. Prices are in rupees; the "save" figures on the printed list are not used.
+ * The PPF & protection price list (Ittehad Automotive, powered by Auto Extreme): the complete packages by vehicle type.
+ * Prices are in rupees; the "save" figures on the printed list are not used.
  */
 export const PPF_VEHICLE_TYPES = [
   { value: 'sedan', label: 'Sedan' },
@@ -54,37 +54,27 @@ export const PPF_FILMS: Record<'nenotek_prime' | 'proskin_platinum', Film[]> = {
   ],
 };
 
-export const PPF_ADDONS = [
-  { value: 'rain_coat', label: 'Rain Coat (front windscreen)', price: { sedan: 2600, sedan_large: 2600, crossover: 3100, suv: 3100, suv_large: 3500 } },
-  { value: 'trim_treat', label: 'Trim Treat (all exterior plastic)', price: { sedan: 12500, sedan_large: 12500, crossover: 15000, suv: 20000, suv_large: 25000 } },
-  { value: 'nano_cool', label: 'Nano Cool, without roof', price: { sedan: 24900, sedan_large: 27900, crossover: 32900, suv: 41900, suv_large: 45900 } },
-  { value: 'nano_cool_roof', label: 'Nano Cool, with roof', price: { sedan: 28900, sedan_large: 31900, crossover: 36900, suv: 45900, suv_large: 49900 } },
-] as const;
-export type PpfAddon = (typeof PPF_ADDONS)[number]['value'];
+/** What a full-body package comes with. Nano Cool is the heat rejection film. */
+export const PPF_INCLUDED = ['PPF Coating', 'Trim Treat', 'Rain Coat'] as const;
+
+/** Taken off the package price when the customer does not want the heat rejection film. */
+export const PPF_WITHOUT_HEAT: Record<PpfVehicleType, number> = { sedan: 25000, sedan_large: 25000, crossover: 25000, suv: 35000, suv_large: 40000 };
+
+/** Written on the voucher when the heat rejection film is left out. */
+export const WITHOUT_HEAT_TEXT = 'without heat rejection film (Nano Cool)';
 
 /** The salesperson's commission on one PPF (the server's ppfCommission): by the discount given. */
 export const ppfCommission = (discount: number, total: number) => (total <= 0 ? 0 : discount <= 0 ? 8000 : discount <= 30000 ? 6000 : 4000);
 
 export const filmOf = (pkg: string, brand: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg].find((f) => f.name === brand) : undefined);
 
-/** The add-ons that can be added on top: those the chosen full-body package does not already include. */
-export function addonsFor(coverage: string, pkg: string, brand: string) {
-  const f = coverage === 'full_body' ? filmOf(pkg, brand) : undefined;
-  if (!f) return [...PPF_ADDONS];
-  return f.nanoCool ? [] : PPF_ADDONS.filter((a) => a.value.startsWith('nano_cool'));
-}
-
 /**
- * The list price of what is chosen, or null when the list has none (typed by hand): a full-body package with its film
- * and the add-ons ticked, or, with a custom package, the add-ons alone.
+ * The list price of a full-body package with its film, less the heat rejection film when it is left out of a package that
+ * has it. Null when the list has no price (it is typed by hand).
  */
-export function ppfListPrice(type: string, coverage: string, pkg: string, brand: string, addons: readonly string[]) {
-  if (!PPF_VEHICLE_TYPES.some((t) => t.value === type)) return null;
-  const t = type as PpfVehicleType;
-  const extras = addonsFor(coverage, pkg, brand)
-    .filter((a) => addons.includes(a.value))
-    .reduce((n, a) => n + a.price[t], 0);
+export function ppfListPrice(type: string, coverage: string, pkg: string, brand: string, withoutHeat = false) {
   const f = coverage === 'full_body' ? filmOf(pkg, brand) : undefined;
-  if (f) return f.price[t] + extras;
-  return pkg === 'custom' && extras ? extras : null;
+  if (!f || !PPF_VEHICLE_TYPES.some((t) => t.value === type)) return null;
+  const t = type as PpfVehicleType;
+  return f.price[t] - (withoutHeat && f.nanoCool ? PPF_WITHOUT_HEAT[t] : 0);
 }

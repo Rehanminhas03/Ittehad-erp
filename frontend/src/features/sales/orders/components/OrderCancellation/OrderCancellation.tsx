@@ -36,7 +36,7 @@ export const REFUND_LABELS: Record<string, { label: string; tone: 'gray' | 'ambe
   cheque_received: { label: 'Cheque received, not given to the customer', tone: 'blue' },
   given: { label: 'Refund cheque given to the customer', tone: 'green' },
 };
-export const cancelledByLabel = (v: string) => CANCELLED_BY.find((c) => c.value === v)?.label ?? v;
+export const cancelledByLabel = (v: string | null) => CANCELLED_BY.find((c) => c.value === v)?.label ?? v ?? '';
 
 const Row = ({ label, value }: { label: string; value: string | null | undefined }) => (
   <div style={{ display: 'flex', gap: 12, padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
@@ -56,7 +56,23 @@ export function OrderCancellation({ order }: { order: SalesOrder }) {
   const canCancel = ['draft', 'submitted', 'approved'].includes(order.status) && perm.canIn(P.ordersCancel, order.dealershipId, order.branchId);
   const { data } = useGetOrderCancellationQuery({ id: order.id }, { skip: !cancelled });
   const [asking, setAsking] = useState(false);
-  if (cancelled) return data ? <Cancelled c={data} order={order} canAct={perm.canIn(P.ordersCancel, order.dealershipId, order.branchId)} /> : null;
+  const canAct = perm.canIn(P.ordersCancel, order.dealershipId, order.branchId);
+  if (cancelled) {
+    if (data) return <Cancelled c={data} order={order} canAct={canAct} />;
+    // Cancelled before cancellations were recorded: who and why can still be written.
+    if (data !== null || !canAct) return null;
+    return (
+      <Section compact title="Order cancelled">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="max-w-xl text-slate-600">This order is cancelled, but who cancelled it and why were not recorded.</p>
+          <Button variant="secondary" onClick={() => setAsking(true)}>
+            Add cancellation details
+          </Button>
+        </div>
+        {asking && <CancelDialog order={order} onClose={() => setAsking(false)} />}
+      </Section>
+    );
+  }
   if (!canCancel) return null;
   return (
     <Section compact title="Cancel order">
@@ -72,6 +88,7 @@ export function OrderCancellation({ order }: { order: SalesOrder }) {
 }
 
 function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => void }) {
+  const recording = order.status === 'cancelled';
   const toast = useToast();
   const [cancel, { isLoading }] = useCancelOrderMutation();
   const people = useOrderSalespersonOptions();
@@ -97,7 +114,7 @@ function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => vo
           refundAmount: refund.toFixed(2),
         },
       }).unwrap();
-      toast.success('Order cancelled');
+      toast.success(recording ? 'Cancellation details saved' : 'Order cancelled');
       onClose();
     } catch (e) {
       const issues = (e as { data?: { error?: { details?: { path: string; message: string }[] } } }).data?.error?.details;
@@ -111,14 +128,14 @@ function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => vo
       open
       onClose={onClose}
       size="lg"
-      title={`Cancel order ${order.orderNo}`}
+      title={recording ? `Cancellation of order ${order.orderNo}` : `Cancel order ${order.orderNo}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Keep the order
+            {recording ? 'Close' : 'Keep the order'}
           </Button>
           <Button loading={isLoading} disabled={!ready} onClick={() => void submit()}>
-            Cancel the order
+            {recording ? 'Save details' : 'Cancel the order'}
           </Button>
         </>
       }
@@ -188,7 +205,7 @@ function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => vo
             <Input id="co-refund" inputMode="decimal" value={v.refund} onChange={set('refund')} disabled={received <= 0} />
           </Field>
         </div>
-        <p className="text-xs text-slate-500">The car (if one was allocated) goes back to open stock, and the lead goes back to the salesperson. This cannot be undone.</p>
+        {!recording && <p className="text-xs text-slate-500">The car (if one was allocated) goes back to open stock, and the lead goes back to the salesperson. This cannot be undone.</p>}
       </div>
     </Dialog>
   );

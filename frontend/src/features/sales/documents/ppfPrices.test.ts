@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addonsFor, ppfCommission, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
+import { ppfCommission, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
 
 describe('PPF price list', () => {
   it('pays less commission the bigger the discount', () => {
@@ -11,19 +11,20 @@ describe('PPF price list', () => {
     expect(types).toEqual(['crossover', 'crossover', 'suv', 'suv', 'sedan', 'sedan_large', 'crossover', 'suv', 'suv_large', '']);
   });
   it('prices a full-body package by vehicle type and film', () => {
-    expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Platinum', [])).toBe(360000);
-    expect(ppfListPrice('sedan', 'full_body', 'proskin_platinum', 'Hyper', [])).toBe(220000);
-    expect(ppfListPrice('suv_large', 'full_body', 'proskin_platinum', 'Matte', [])).toBe(390000);
+    expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Platinum')).toBe(360000);
+    expect(ppfListPrice('sedan', 'full_body', 'proskin_platinum', 'Hyper')).toBe(220000);
+    expect(ppfListPrice('suv_large', 'full_body', 'proskin_platinum', 'Matte')).toBe(390000);
   });
-  it('adds only what the package does not include', () => {
-    expect(ppfListPrice('crossover', 'full_body', 'nenotek_prime', 'Gold', ['nano_cool'])).toBe(347900);
-    // Platinum already has Nano Cool: a leftover tick adds nothing.
-    expect(addonsFor('full_body', 'nenotek_prime', 'Platinum')).toEqual([]);
-    expect(ppfListPrice('crossover', 'full_body', 'nenotek_prime', 'Platinum', ['nano_cool'])).toBe(345000);
+  it('takes off the heat rejection film by vehicle type', () => {
+    const types = ['sedan', 'sedan_large', 'crossover', 'suv', 'suv_large'];
+    const off = types.map((t) => ppfListPrice(t, 'full_body', 'nenotek_prime', 'Platinum')! - ppfListPrice(t, 'full_body', 'nenotek_prime', 'Platinum', true)!);
+    expect(off).toEqual([25000, 25000, 25000, 35000, 40000]);
+    // Gold never had it, so there is nothing to take off.
+    expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Gold', true)).toBe(330000);
   });
-  it('prices add-ons on their own, and leaves the rest to be typed', () => {
-    expect(ppfListPrice('sedan', 'custom', 'custom', '', ['rain_coat', 'trim_treat'])).toBe(15100);
-    expect(ppfListPrice('sedan', 'front_package', 'nenotek_prime', 'Gold', [])).toBeNull();
-    expect(ppfListPrice('', 'full_body', 'nenotek_prime', 'Gold', [])).toBeNull();
+  it('leaves the rest to be typed', () => {
+    expect(ppfListPrice('sedan', 'full_body', 'XPEL', '')).toBeNull();
+    expect(ppfListPrice('sedan', 'front_package', 'nenotek_prime', 'Gold')).toBeNull();
+    expect(ppfListPrice('', 'full_body', 'nenotek_prime', 'Gold')).toBeNull();
   });
 });

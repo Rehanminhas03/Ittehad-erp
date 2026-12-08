@@ -5576,6 +5576,12 @@
           "total": {
             "type": "string"
           },
+          "pendingCount": {
+            "type": "integer"
+          },
+          "pendingTotal": {
+            "type": "string"
+          },
           "staff": {
             "type": "array",
             "items": {
@@ -5595,6 +5601,9 @@
                   "type": "string"
                 },
                 "commission": {
+                  "type": "string"
+                },
+                "pendingCommission": {
                   "type": "string"
                 },
                 "vouchers": {
@@ -5635,6 +5644,14 @@
                       },
                       "commission": {
                         "type": "string"
+                      },
+                      "deliveredOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "earnedOn": {
+                        "type": "string",
+                        "nullable": true
                       }
                     },
                     "required": [
@@ -5647,7 +5664,73 @@
                       "discount",
                       "price",
                       "unpaid",
-                      "commission"
+                      "commission",
+                      "deliveredOn",
+                      "earnedOn"
+                    ]
+                  }
+                },
+                "pending": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "formNo": {
+                        "type": "string"
+                      },
+                      "soldOn": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "customer": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "dealershipName": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      },
+                      "discount": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "unpaid": {
+                        "type": "string"
+                      },
+                      "commission": {
+                        "type": "string"
+                      },
+                      "deliveredOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "earnedOn": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "formNo",
+                      "soldOn",
+                      "customer",
+                      "dealershipName",
+                      "amount",
+                      "discount",
+                      "price",
+                      "unpaid",
+                      "commission",
+                      "deliveredOn",
+                      "earnedOn"
                     ]
                   }
                 }
@@ -5656,7 +5739,9 @@
                 "name",
                 "sales",
                 "commission",
-                "vouchers"
+                "pendingCommission",
+                "vouchers",
+                "pending"
               ]
             }
           }
@@ -5666,6 +5751,8 @@
           "all",
           "count",
           "total",
+          "pendingCount",
+          "pendingTotal",
           "staff",
           "people"
         ]
@@ -8475,22 +8562,30 @@
           "received": {
             "type": "string"
           },
+          "recorded": {
+            "type": "boolean"
+          },
           "cancelledBy": {
             "type": "string",
+            "nullable": true,
             "enum": [
               "customer",
               "dealership",
-              "head_office"
+              "head_office",
+              null
             ]
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "docDate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "remarks": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "salespersonName": {
             "type": "string",
@@ -8502,6 +8597,7 @@
           },
           "cancelledAt": {
             "type": "string",
+            "nullable": true,
             "format": "date-time"
           },
           "refundAmount": {
@@ -8563,6 +8659,7 @@
           "color",
           "totalAmount",
           "received",
+          "recorded",
           "cancelledBy",
           "reason",
           "docDate",
@@ -13269,6 +13366,10 @@
             "nullable": true
           },
           "commissionAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "commissionEarnedOn": {
             "type": "string",
             "nullable": true
           },
@@ -32124,6 +32225,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "commissionEarnedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "receivedAmount": {
                       "type": "string"
                     },
@@ -35020,6 +35125,10 @@
                       "nullable": true
                     },
                     "commissionAmount": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "commissionEarnedOn": {
                       "type": "string",
                       "nullable": true
                     },
@@ -44749,6 +44858,24 @@
             },
             "required": false,
             "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "to",
             "in": "query"
           }
         ],

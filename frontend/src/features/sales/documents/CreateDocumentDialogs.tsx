@@ -26,8 +26,9 @@ import type { VariantCode } from '../salesApi';
 import { VariantPicker } from '../leads/components/VariantPicker';
 import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch';
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
+import { PPF_COMMISSION_CLAUSE } from '../commission/clause';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
-import { addonsFor, filmOf, PPF_ADDONS, PPF_FILMS, PPF_VEHICLE_TYPES, ppfCommission, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
+import { filmOf, PPF_FILMS, PPF_INCLUDED, PPF_VEHICLE_TYPES, PPF_WITHOUT_HEAT, ppfCommission, ppfListPrice, ppfTypeOfModel, type PpfVehicleType, WITHOUT_HEAT_TEXT } from './ppfPrices';
 
 /** Jetour's usual tentative delivery period (its quotations print a sentence, not a number of days). */
 const P_QUOTATIONS_CREATE = 'sales.quotations.create';
@@ -398,9 +399,9 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const ppfTeam = access.can(P.ppfSlots) && !access.can(P.leadsViewAll) && !access.can(P.leadsViewOwn);
   const { user } = useAuth();
   const [referredAsExecutive, setReferredAsExecutive] = useState(false);
-  // The price list: the vehicle type and the add-ons ticked.
+  // The price list: the vehicle type, and whether the heat rejection film is left out.
   const [vehicleType, setVehicleType] = useState('');
-  const [addons, setAddons] = useState<string[]>([]);
+  const [withoutHeat, setWithoutHeat] = useState(false);
   // A car that is not on the model list: its name is typed.
   const [typingModel, setTypingModel] = useState(false);
   const [typedModel, setTypedModel] = useState('');
@@ -465,10 +466,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const modelName = lead ? lead.modelName : typingModel ? typedModel : models.find((m) => String(m.value) === standalone.modelId)?.label;
   useEffect(() => setVehicleType(ppfTypeOfModel(modelName)), [modelName]);
   // The price follows the list as soon as the type, package and film are chosen; it can still be typed over.
-  const addonKey = addons.join();
-  // A package typed by hand has no list price of its own (the add-ons still do).
   const listed = PPF_PACKAGES.some((p) => p.value === v.protectionPackage);
-  const listPrice = ppfListPrice(vehicleType, v.coverage, listed || !v.protectionPackage ? v.protectionPackage : 'custom', v.filmBrand, addons);
+  const listPrice = ppfListPrice(vehicleType, v.coverage, v.protectionPackage, v.filmBrand, withoutHeat);
   useEffect(() => {
     if (listPrice !== null) {
       priced.current = true;
@@ -477,10 +476,13 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
       priced.current = false;
       setV((s) => ({ ...s, amount: '' }));
     }
-  }, [vehicleType, v.coverage, v.protectionPackage, v.filmBrand, addonKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const offered = addonsFor(v.coverage, v.protectionPackage, v.filmBrand);
-  const addonText = offered.filter((a) => addons.includes(a.value)).map((a) => a.label.replace(/ \(.*\)$/, '')).join(', ');
+  }, [vehicleType, v.coverage, v.protectionPackage, v.filmBrand, withoutHeat]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A newly chosen package comes with everything in it.
+  useEffect(() => setWithoutHeat(false), [v.protectionPackage, v.filmBrand]);
   const chosenFilm = filmOf(v.protectionPackage, v.filmBrand);
+  const included = v.coverage === 'full_body' ? chosenFilm : undefined;
+  const heatLeftOut = !!included?.nanoCool && withoutHeat;
+  const heatPrice = vehicleType ? PPF_WITHOUT_HEAT[vehicleType as PpfVehicleType] : 0;
   const price = Number(v.amount.replace(/,/g, '')) || 0;
   const afterDiscount = Math.max(0, price - (Number(v.discount) || 0));
   const rupees = (n: number) => `PKR ${n.toLocaleString('en-GB')}`;
@@ -524,8 +526,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             coverage: v.coverage as 'full_body',
             protectionPackage: v.protectionPackage as 'nenotek_prime',
             filmBrand: blank(v.filmBrand),
-            // The add-ons sold, printed with the package.
-            coverageDetails: addonText || null,
+            // Printed with the package.
+            coverageDetails: heatLeftOut ? WITHOUT_HEAT_TEXT : null,
             warrantyYears: v.coverage === 'full_body' ? (chosenFilm?.years ?? null) : null,
             finish: v.finish as 'gloss',
             amount: v.amount.trim(),
@@ -705,25 +707,28 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             typePlaceholder="Type the film brand"
           />
         </Field>
-        {offered.length > 0 && (
+        {included && (
           <fieldset className="sm:col-span-2">
-            <legend className="mb-1 text-sm font-medium text-slate-700">Add-on services (optional)</legend>
+            <legend className="mb-1 text-sm font-medium text-slate-700">Included in this package</legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {offered.map((o) => (
-                <Checkbox
-                  key={o.value}
-                  label={vehicleType ? `${o.label}: ${rupees(PPF_ADDONS.find((x) => x.value === o.value)!.price[vehicleType as 'sedan'])}` : o.label}
-                  checked={addons.includes(o.value)}
-                  onChange={(e) =>
-                    // Nano Cool is with or without the roof, not both.
-                    setAddons((list) => (e.target.checked ? [...list.filter((x) => !(o.value.startsWith('nano_cool') && x.startsWith('nano_cool'))), o.value] : list.filter((x) => x !== o.value)))
-                  }
-                />
+              {PPF_INCLUDED.map((name) => (
+                <Checkbox key={name} label={name} checked disabled readOnly />
               ))}
+              {included.nanoCool ? (
+                <Checkbox label="Nano Cool (heat rejection film)" checked={!withoutHeat} onChange={(e) => setWithoutHeat(!e.target.checked)} />
+              ) : (
+                <Checkbox label="Nano Cool (heat rejection film): not in Gold" checked={false} disabled readOnly />
+              )}
             </div>
+            {included.nanoCool && (
+              <p className="mt-1 text-xs text-slate-500">
+                {heatLeftOut ? 'Without the heat rejection film' : 'Untick it if the customer does not want it'}
+                {heatPrice ? `: ${rupees(heatPrice)} ${heatLeftOut ? 'taken off the price' : 'comes off the price'}` : ''}
+              </p>
+            )}
           </fieldset>
         )}
-        <Field label="Price (PKR)" htmlFor="ppf-amount" required error={errors.amount} hint={listPrice !== null ? 'From the price list (before discount)' : 'Before discount'}>
+        <Field label="Price (PKR)" htmlFor="ppf-amount" required error={errors.amount} hint={listPrice === null ? 'Before discount' : heatLeftOut ? `Price list less ${rupees(heatPrice)} for no heat rejection film (before discount)` : 'From the price list (before discount)'}>
           <Input id="ppf-amount" inputMode="decimal" value={v.amount} onChange={set('amount')} invalid={!!errors.amount} placeholder="e.g. 350000" />
         </Field>
         <Field label="Discount (PKR)" htmlFor="ppf-discount" error={errors.discount}>
@@ -743,6 +748,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             <span className="text-slate-600">
               Sales commission <b>{rupees(ppfCommission(price - afterDiscount, afterDiscount))}</b>
             </span>
+            <span className="w-full text-xs text-amber-800">{PPF_COMMISSION_CLAUSE}</span>
           </div>
         )}
         <Field label="Paid (PKR)" htmlFor="ppf-advance" error={errors.advancePaid} hint="What the customer pays now; add the rest later with Add payment">

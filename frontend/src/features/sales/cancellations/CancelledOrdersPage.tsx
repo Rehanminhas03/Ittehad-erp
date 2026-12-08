@@ -4,12 +4,14 @@ import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Pagination, S
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate, formatMoney } from '@/shared/lib';
 import { type Col, ReportDialog, type Row } from '../exports/BookingsReport';
-import { CANCELLED_BY, cancelledByLabel, REFUND_LABELS } from '../orders/components/OrderCancellation/OrderCancellation';
+import { cancelledByLabel, REFUND_LABELS } from '../orders/components/OrderCancellation/OrderCancellation';
 import { P } from '../permissions';
 import { type Cancellation, useLazyListCancellationsQuery, useListCancellationsQuery } from '../salesApi';
 
 const PAGE = 25;
 const text = (v: unknown) => (v == null ? '' : String(v));
+/** A reason typed all in capitals reads as a sentence on screen (it takes far less room). */
+const readable = (s: string) => (s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s);
 
 /** The cancelled orders report: who cancelled each order and why, with the refund. */
 const COLUMNS: Col[] = [
@@ -28,7 +30,7 @@ const COLUMNS: Col[] = [
   { header: 'Order amount', value: (r) => Number(r.totalAmount ?? 0), w: 15, num: true },
   { header: 'Received', value: (r) => Number(r.received ?? 0), w: 15, num: true },
   { header: 'Refund', value: (r) => Number(r.refundAmount ?? 0), w: 15, num: true },
-  { header: 'Refund status', value: (r) => REFUND_LABELS[text(r.refundStatus)]?.label ?? '', w: 24 },
+  { header: 'Refund status', value: (r) => (r.recorded === false ? 'Not recorded' : (REFUND_LABELS[text(r.refundStatus)]?.label ?? '')), w: 24 },
   { header: 'Cheque no.', value: (r) => text(r.chequeNo), w: 16 },
   { header: 'Cheque received', value: (r) => (r.chequeReceivedOn ? formatDate(text(r.chequeReceivedOn)) : ''), w: 14 },
   { header: 'Given to customer', value: (r) => (r.givenOn ? formatDate(text(r.givenOn)) : ''), w: 14 },
@@ -114,11 +116,11 @@ export default function CancelledOrdersPage() {
           <EmptyState title="No cancelled orders" description="An order is cancelled from its own page (Cancel order)." />
         ) : (
           <div style={{ overflowX: 'auto', marginTop: 8 }}>
-            <table className="min-w-full text-sm">
+            <table className="min-w-full text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                   {['PBO / Order', 'Customer', 'Car', 'Cancelled', 'By', 'Reason', 'Salesperson', 'Received', 'Refund', 'Refund status'].map((h) => (
-                    <th key={h} className="py-1.5 pr-3 font-medium whitespace-nowrap">
+                    <th key={h} className="py-1 pr-2 font-medium whitespace-nowrap">
                       {h}
                     </th>
                   ))}
@@ -128,29 +130,33 @@ export default function CancelledOrdersPage() {
                 {(data?.items ?? []).map((c: Cancellation) => {
                   const info = REFUND_LABELS[c.refundStatus] ?? REFUND_LABELS.none!;
                   return (
-                    <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/sales/orders/${c.orderId}`)}>
-                      <td className="py-1.5 pr-3">
+                    <tr key={c.orderId} className="cursor-pointer align-top leading-snug hover:bg-slate-50" onClick={() => navigate(`/sales/orders/${c.orderId}`)}>
+                      <td className="py-1 pr-2">
                         <span className="block font-medium text-slate-900">{c.pboNo ?? '—'}</span>
                         <span className="font-mono text-xs text-slate-500">{c.orderNo}</span>
                       </td>
-                      <td className="py-1.5 pr-3">
+                      <td className="py-1 pr-2">
                         <span className="block font-medium text-slate-900">{c.customerName ?? '—'}</span>
                         <span className="text-xs text-slate-500">{c.customerMobile ?? ''}</span>
                       </td>
-                      <td className="py-1.5 pr-3">{[c.model, c.variant].filter(Boolean).join(' ')}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap">
-                        {formatDate(c.docDate)}
+                      <td className="py-1 pr-2" style={{ minWidth: 140 }}>
+                        <span className="line-clamp-2">{[c.model, c.variant].filter(Boolean).join(' ')}</span>
+                      </td>
+                      <td className="py-1 pr-2 whitespace-nowrap">
+                        {c.docDate ? formatDate(c.docDate) : '—'}
                         <span className="block text-xs text-slate-500">{c.cancelledByName ? `recorded by ${c.cancelledByName}` : ''}</span>
                       </td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap">
-                        <Badge tone="gray">{CANCELLED_BY.find((x) => x.value === c.cancelledBy)?.label ?? c.cancelledBy}</Badge>
+                      <td className="py-1 pr-2 whitespace-nowrap">
+                        {c.cancelledBy ? <Badge tone="gray">{cancelledByLabel(c.cancelledBy)}</Badge> : '—'}
                       </td>
-                      <td className="py-1.5 pr-3">{c.reason}</td>
-                      <td className="py-1.5 pr-3">{c.salespersonName ?? '—'}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums">{formatMoney(c.received)}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap font-medium tabular-nums">{formatMoney(c.refundAmount)}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap">
-                        <Badge tone={info.tone}>{info.label}</Badge>
+                      <td className="py-1 pr-2" style={{ minWidth: 190, maxWidth: 260 }} title={c.reason ?? undefined}>
+                        <span className="line-clamp-2">{c.reason ? readable(c.reason) : '—'}</span>
+                      </td>
+                      <td className="py-1 pr-2">{c.salespersonName ?? '—'}</td>
+                      <td className="py-1 pr-2 whitespace-nowrap tabular-nums">{formatMoney(c.received)}</td>
+                      <td className="py-1 pr-2 whitespace-nowrap font-medium tabular-nums">{c.recorded ? formatMoney(c.refundAmount) : '—'}</td>
+                      <td className="py-1 pr-2 whitespace-nowrap">
+                        <Badge tone={c.recorded ? info.tone : 'gray'}>{c.recorded ? info.label : 'Not recorded'}</Badge>
                         {c.chequeNo && <span className="block text-xs text-slate-500">Cheque {c.chequeNo}</span>}
                       </td>
                     </tr>

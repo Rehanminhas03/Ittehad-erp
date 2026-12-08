@@ -348,7 +348,16 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { key: 'advancePaid', header: 'Paid', className: 'text-right tabular-nums', render: (f) => muted(formatMoney(f.receivedAmount ?? f.advancePaid)) },
       { key: 'ownerName', header: 'Sales executive', render: (f) => muted(f.salesExecutiveName) },
       { key: 'referredBy', header: 'Referred by', render: (f) => muted(f.referredBy) },
-      { key: 'commissionAmount', header: 'Commission', className: 'text-right tabular-nums', render: (f) => (f.commissionAmount ? formatMoney(f.commissionAmount) : '—') },
+      { key: 'commissionAmount', header: 'Commission', className: 'text-right tabular-nums', render: (f) =>
+        f.commissionAmount ? (
+          <span>
+            {formatMoney(f.commissionAmount)}
+            <span className={`block text-xs ${f.commissionEarnedOn ? 'text-emerald-700' : 'text-amber-700'}`}>{f.commissionEarnedOn ? 'Earned' : 'Pending'}</span>
+          </span>
+        ) : (
+          '—'
+        ),
+      },
       { key: 'createdByName', header: 'Created / changed by', render: trail },
       { key: 'createdAt', header: 'Sold on (date and time)', sortKey: 'createdAt', render: (f) => formatDateTime(f.createdAt) },
       { key: 'bayStatus', header: 'PPF status', render: (f) => bayStatusBadge(f.bayStatus) },
@@ -369,7 +378,13 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Referred by', value: (f) => f.referredBy },
       { label: 'Address', value: (f) => f.customerAddress },
       { label: 'Sales executive', value: (f) => f.salesExecutiveName },
-      { label: 'Sales commission', value: (f) => (f.commissionAmount ? `${formatMoney(f.commissionAmount)} to ${f.salesExecutiveName}` : null) },
+      {
+        label: 'Sales commission',
+        value: (f) =>
+          f.commissionAmount
+            ? `${formatMoney(f.commissionAmount)} to ${f.salesExecutiveName}: ${f.commissionEarnedOn ? `earned on ${formatDate(f.commissionEarnedOn)}` : 'pending until paid in full and the car is delivered'}`
+            : null,
+      },
       { label: 'PBO / CBO no.', value: (f) => f.pboNo },
       { label: 'Chassis', value: (f) => f.chassisNo },
       { label: 'Engine', value: (f) => f.engineNo },
@@ -424,7 +439,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'coverage', label: 'Coverage', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_COVERAGES} /> },
       { name: 'finish', label: 'Finish', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_FINISHES} /> },
       { name: 'protectionPackage', label: 'Protection package', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
-      { name: 'coverageDetails', label: 'Add-on services', type: 'text', hint: 'Printed with the package' },
+      { name: 'coverageDetails', label: 'Package note', type: 'text', hint: 'Printed with the package, e.g. without heat rejection film' },
       { name: 'filmBrand', label: 'Film brand', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
       { name: 'amount', label: 'Price before discount (PKR)', type: 'money', required: true },
       { name: 'discount', label: 'Discount (PKR)', type: 'money' },
