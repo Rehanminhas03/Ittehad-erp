@@ -65,10 +65,14 @@ export async function setInvoiceDelivered(ctx: EntityCtx, orderId: number, input
     ].filter((x) => !!x);
     if (bad.length) throw validationError(bad);
   }
+  const day = input.deliveredOn || pakistanToday();
+  if (input.delivered && day > pakistanToday()) throw validationError([{ in: 'body', path: 'deliveredOn', message: 'The day cannot be in the future' }]);
+  // Today: the moment it happens. A day gone by: midday of that day (Pakistan time).
+  const handedAt = day === pakistanToday() ? new Date() : new Date(`${day}T12:00:00+05:00`);
   await ctx.tx.salesOrder.update({
     where: { id: orderId },
     data: {
-      invoiceDeliveredAt: input.delivered ? new Date() : null,
+      invoiceDeliveredAt: input.delivered ? handedAt : null,
       invoiceDeliveredById: input.delivered ? ctx.access.userId : null,
       invoiceTakenByName: other ? name : null,
       invoiceTakenByContact: other ? contact : null,

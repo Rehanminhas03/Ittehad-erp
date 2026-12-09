@@ -33,6 +33,8 @@ export function OrderInvoice({ order }: { order: SalesOrder }) {
   const [takenBy, setTakenBy] = useState<'customer' | 'other'>('customer');
   const [receiver, setReceiver] = useState({ name: '', contact: '', cnic: '' });
   const [handError, setHandError] = useState<string | null>(null);
+  const [handedOn, setHandedOn] = useState('');
+  const todayPk = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
   const applies = !!order.vehicleId && ['approved', 'delivered'].includes(order.status);
   if (!applies && !order.invoiceNo) return null;
   const canRecord = applies && perm.canIn(P.ordersInvoice, order.dealershipId, order.branchId);
@@ -114,6 +116,7 @@ export function OrderInvoice({ order }: { order: SalesOrder }) {
                   onClick={() => {
                     setTakenBy('customer');
                     setReceiver({ name: '', contact: '', cnic: '' });
+                    setHandedOn(todayPk);
                     setHandError(null);
                     setHandOpen(true);
                   }}
@@ -149,6 +152,7 @@ export function OrderInvoice({ order }: { order: SalesOrder }) {
                       id: order.id,
                       invoiceDeliveredRequest: {
                         delivered: true,
+                        deliveredOn: handedOn || null,
                         takenBy,
                         receiverName: takenBy === 'other' ? receiver.name.trim() : null,
                         receiverContact: takenBy === 'other' ? receiver.contact.trim() : null,
@@ -169,8 +173,11 @@ export function OrderInvoice({ order }: { order: SalesOrder }) {
         >
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
-              Invoice <b className="font-mono">{order.invoiceNo}</b> · {order.customerName}. The date and time are recorded now.
+              Invoice <b className="font-mono">{order.invoiceNo}</b> · {order.customerName}.
             </p>
+            <Field label="Handed over on" htmlFor="ho-on" hint="Empty: today. Choose an earlier day if it was handed over before.">
+              <Input id="ho-on" type="date" max={todayPk} value={handedOn} onChange={(e) => setHandedOn(e.target.value)} />
+            </Field>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Who is taking the invoice">
               {(
                 [

@@ -21,7 +21,8 @@ const NAMES_SINCE = new Date('2026-12-08T12:30:00Z');
 
 export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCommissionQuery>) {
   const month = q.month ?? pakistanToday().slice(0, 7);
-  const grants = [...ctx.access.grantsFor(P.ppfSlots), ...ctx.access.grantsFor(P.commissionView)];
+  // The PPF team, the commission right and the sales manager (the team report right) see every salesperson of their dealership.
+  const grants = [...ctx.access.grantsFor(P.ppfSlots), ...ctx.access.grantsFor(P.commissionView), ...ctx.access.grantsFor(P.reportsView)];
   const all = grants.length > 0;
   const everywhere = grants.some((g) => g.dealershipId === null);
   const dealerships = all && !everywhere ? [...new Set(grants.map((g) => g.dealershipId!))] : null;

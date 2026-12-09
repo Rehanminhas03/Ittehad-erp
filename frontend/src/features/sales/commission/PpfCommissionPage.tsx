@@ -92,6 +92,38 @@ export default function PpfCommissionPage() {
           </>
         )}
       </div>
+      {data && !isFetching && data.all && data.people.some((p) => p.name) && (
+        <Section title={`Every salesperson, ${monthName(data.month)}`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-slate-500">
+                  <th className="py-1 pr-3 font-medium">Salesperson</th>
+                  <th className="py-1 pr-3 text-right font-medium">PPF earned</th>
+                  <th className="py-1 pr-3 text-right font-medium">Sold for</th>
+                  <th className="py-1 pr-3 text-right font-medium">Commission earned</th>
+                  <th className="py-1 pr-3 text-right font-medium">PPF pending</th>
+                  <th className="py-1 text-right font-medium">Commission pending</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.people
+                  .filter((p) => p.name)
+                  .map((p) => (
+                    <tr key={p.name}>
+                      <td className="py-1.5 pr-3 font-medium text-slate-900">{p.name}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{p.vouchers.length}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{formatMoney(p.sales)}</td>
+                      <td className="py-1.5 pr-3 text-right font-semibold text-emerald-700 tabular-nums">{formatMoney(p.commission)}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{p.pending.length}</td>
+                      <td className="py-1.5 text-right text-amber-700 tabular-nums">{formatMoney(p.pendingCommission)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
       {isLoading || isFetching ? (
         <Spinner className="mx-auto my-12 size-5 text-slate-400" />
       ) : isError || !data ? (

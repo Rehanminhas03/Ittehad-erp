@@ -373,7 +373,7 @@ export function SalesDashboard() {
       {/* What is waiting for you (approvals, cars to hand over…), with a pop-up when something is new. */}
       <ActionNeeded />
       {/* The free PPF bay days, with a button to book one. Not on the salespeople's dashboard (they use PPF slots in the sidebar). */}
-      {layout !== 'delivery' && layout !== 'sales' && perm.can(P.ppfCreate) && <PpfBayPanel />}
+      {layout !== 'delivery' && layout !== 'sales' && layout !== 'manager' && perm.can(P.ppfCreate) && <PpfBayPanel />}
       {!phone && carPanels}
 
       {/* Walk-ins and calls come first; the social media leads are shown under them. */}

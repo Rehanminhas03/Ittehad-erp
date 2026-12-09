@@ -5430,6 +5430,7 @@ export type VehicleInvoiceRequest = {
 };
 export type InvoiceDeliveredRequest = {
   delivered: boolean;
+  deliveredOn?: string | null;
   takenBy?: "customer" | "other";
   receiverName?: string | null;
   receiverContact?: string | null;

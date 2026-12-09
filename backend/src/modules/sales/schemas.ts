@@ -1744,6 +1744,8 @@ export const VehicleInvoiceBody = z
 export const InvoiceDeliveredBody = z
   .object({
     delivered: z.boolean(),
+    /** The day it was handed over (empty: today). It may be a day or more ago, never a future day. */
+    deliveredOn: isoDate.nullish(),
     /** Who takes the invoice: the customer himself (default), or someone else (their name, contact and CNIC are then required). */
     takenBy: z.enum(['customer', 'other']).default('customer'),
     receiverName: optionalText(120),

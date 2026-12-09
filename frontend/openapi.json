@@ -9165,6 +9165,11 @@
           "delivered": {
             "type": "boolean"
           },
+          "deliveredOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
           "takenBy": {
             "type": "string",
             "enum": [
