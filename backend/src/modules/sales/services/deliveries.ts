@@ -162,6 +162,16 @@ export async function orderDeliveries(ctx: EntityCtx, orderId: number) {
  * What the delivery note prints (the dealership's own form: who takes delivery, against which PBO,
  * the vehicle, and the sign-offs on the back). Blank where not known, to be written by hand.
  */
+/** The CNIC typed on one of the order's saved delivery documents (acceptance note, New Vehicle Delivery...): the others take it from there. */
+async function typedOrderCnic(ctx: EntityCtx, orderId: number) {
+  const docs = await ctx.tx.deliveryDocument.findMany({ where: { salesOrderId: orderId }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], select: { data: true }, take: 20 });
+  for (const d of docs) {
+    const typed = String((d.data as Record<string, unknown> | null)?.ownerCnic ?? '').trim();
+    if (typed) return typed.replace(/\D/g, '').length === 13 ? typed.replace(/\D/g, '') : typed;
+  }
+  return null;
+}
+
 /** The Vehicle Delivery Acceptance Note of an order: filled from the order, its car and the customer; the receiver is typed in when printed. */
 export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
   const o = await orders.findVisible(ctx, orderId);
@@ -187,7 +197,7 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     owner: corp?.customerType === 'corporate' && corp.companyName ? corp.companyName : (buyer?.fullName ?? null),
     ownerContact: buyer?.mobile ?? null,
     // A voucher may carry an NTN instead: only a CNIC goes here.
-    ownerCnic: buyer?.cnic || (ppf?.customerCnic?.replace(/\D/g, '').length === 13 ? ppf.customerCnic : null),
+    ownerCnic: buyer?.cnic || (ppf?.customerCnic?.replace(/\D/g, '').length === 13 ? ppf.customerCnic : null) || (await typedOrderCnic(ctx, orderId)),
     address: buyer?.address || ppf?.customerAddress || null,
     ownerEmail: buyer?.email || corp?.email || ppf?.customerEmail || null,
     city: buyer?.city || corp?.city || null,
@@ -221,6 +231,7 @@ export async function deliveryNote(ctx: EntityCtx, deliveryId: number) {
     // The PBO number as written on the customer's PPF voucher, when there is one.
     o?.leadId ? ctx.tx.ppfForm.findFirst({ where: { leadId: o.leadId, pboNo: { not: null } }, select: { pboNo: true }, orderBy: { id: 'desc' } }) : null,
   ]);
+  const typedCnic = buyer?.cnic ? null : await typedOrderCnic(ctx, d.salesOrderId as number);
   // A corporate customer: the person takes delivery on behalf of the company.
   const corp = o?.leadId ? await ctx.tx.lead.findFirst({ where: { id: o.leadId }, select: { customerType: true, companyName: true } }) : null;
   return {
@@ -229,7 +240,7 @@ export async function deliveryNote(ctx: EntityCtx, deliveryId: number) {
     scheduledDate: d.scheduledDate as string,
     deliveredAt: d.deliveredAt ? (d.deliveredAt as Date).toISOString() : null,
     dealership: { name: dealer?.name ?? '', code: dealer?.code ?? '', brand: dealer?.brand ?? '' },
-    customer: { name: buyer?.fullName ?? null, cnic: buyer?.cnic ? formatCnic(buyer.cnic) : null },
+    customer: { name: buyer?.fullName ?? null, cnic: buyer?.cnic ? formatCnic(buyer.cnic) : typedCnic && /^\d{13}$/.test(typedCnic) ? formatCnic(typedCnic) : typedCnic },
     onBehalfOf: corp?.customerType === 'corporate' ? (corp.companyName ?? null) : null,
     pboNo: o?.pboNo ?? ppf?.pboNo ?? o?.orderNo ?? null,
     orderNo: o?.orderNo ?? null,

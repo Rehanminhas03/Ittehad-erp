@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, Field, Input, Section, Select, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
+import { maskCnic } from '@/features/crm';
 import { apiErrorMessage, formatDateTime } from '@/shared/lib';
 import { type AcceptanceForm, acceptanceFormFrom, blankAcceptanceForm, buildAcceptanceNotePdf, buildAllDocumentsPdf, buildDeliveryNoteSheetPdf, buildGatePassPdf, buildSsiPdf, buildUndertakingsPdf } from '../../../documents/acceptanceNote';
 import { buildNvdPdf, NVD_FIELDS, NVD_HEADINGS, NVD_LOCKED, NVD_SELECTS } from '../../../documents/nvd';
@@ -142,7 +143,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ...NVD_FIELDS,
       ['owner', 'Customer name'],
       ['contact', 'Mobile no.'],
-      ['ownerCnic', 'CNIC / ID'],
+      ['ownerCnic', 'Customer CNIC / ID'],
       ['nvdDealer', 'Dealership'],
       ['model', 'Model'],
       ['variant', 'Variant'],
@@ -188,7 +189,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['dealerName', 'Selling Dealer Name (SSI)'],
       ['servicingDealer', 'Servicing Dealer Name (SSI)', 'Optional: written by hand if empty'],
       ['salesperson', 'Sales Person Name (SSI)', 'The salesperson of the order'],
-      ['ownerCnic', 'CNIC / ID (New Vehicle Delivery)'],
+      ['ownerCnic', 'Customer CNIC / ID (New Vehicle Delivery)'],
       ['nvdDealer', 'Dealership (New Vehicle Delivery)'],
       ...NVD_FIELDS,
     ],
@@ -225,7 +226,7 @@ const SELECTS: Partial<Record<Key, [value: string, text: string][]>> = {
 const NVD_LONG: Key[] = ['nvdWarranty', 'nvdBatteryWarranty', 'nvdServiceContact', 'nvdItem1', 'nvdAction1', 'nvdItem2', 'nvdAction2'];
 
 /** Whoever types: phone numbers keep digits only. */
-const clean = (k: Key, v: string) => (k === 'receiverContact' || k === 'contact' ? v.replace(/[^\d+\s-]/g, '') : v);
+const clean = (k: Key, v: string) => (k === 'receiverContact' || k === 'contact' ? v.replace(/[^\d+\s-]/g, '') : (k === 'ownerCnic' || k === 'receiverCnic') && /^[\d-]*$/.test(v) ? maskCnic(v) : v);
 
 /**
  * A delivery document: opens with everything the order knows (locked), the receiver's details can be typed (or the customer
@@ -410,7 +411,8 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
                           onChange={(e) => {
                             // Typing a different receiver means it is no longer the customer.
                             if (isOwner && RECEIVER.includes(k)) setIsOwner(false);
-                            setForm((s) => (s ? { ...s, [k]: clean(k, e.target.value) } : s));
+                            // The customer's CNIC typed here is also the receiver's while the customer is the one receiving.
+                            setForm((s) => (s ? { ...s, [k]: clean(k, e.target.value), ...(k === 'ownerCnic' && isOwner ? { receiverCnic: clean(k, e.target.value) } : {}) } : s));
                           }}
                         />
                       )}
