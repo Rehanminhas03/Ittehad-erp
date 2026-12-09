@@ -606,8 +606,10 @@ export const salesOrderEntity: EntityConfig = {
       };
     },
     beforeUpdate: async (ctx, row, patch) => {
-      if (row.status === 'delivered' || row.status === 'cancelled') throw conflict(`The order is ${row.status as string} and can no longer be edited`);
+      const closed = row.status === 'delivered' || row.status === 'cancelled';
       const target = { dealershipId: row.dealershipId as number, branchId: (row.branchId as number | null) ?? null };
+      // A delivered or cancelled order keeps its price and car; only the customer's details can still be corrected (by the Admin or a Manager).
+      if (closed && !ctx.access.canIn(P.ordersUpdate, target)) throw conflict(`The order is ${row.status as string} and can no longer be edited`);
       // The customer's and the company's details are not the order's own columns: saved where they belong.
       await saveOrderParties(ctx, row, patch, target);
       // The filer status lives on the customer: the Admin's or the Manager's to enter or change.
@@ -619,6 +621,14 @@ export const salesOrderEntity: EntityConfig = {
           await ctx.tx.customer.update({ where: { id: row.customerId as number }, data: { filerStatus: filer, updatedById: ctx.access.userId }, select: { id: true } });
           await ctx.audit({ entityType: 'master.customer', entityId: row.customerId as number, action: 'update', dealershipId: target.dealershipId, changes: { filerStatus: { from: c?.filerStatus ?? null, to: filer } } });
         }
+      }
+      if (closed) {
+        const same = (a: unknown, b: unknown) => {
+          const n = (v: unknown) => (v == null || v === '' ? null : v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
+          return n(a) === n(b);
+        };
+        if (Object.entries(patch).some(([k, v]) => !same(v, row[k]))) throw conflict(`The order is ${row.status as string}: only the customer's details can be changed`);
+        return {};
       }
       if (patch.salespersonId !== undefined && patch.salespersonId !== row.salespersonId) {
         assertCanAssign(ctx, patch.salespersonId, P.ordersUpdate, target);

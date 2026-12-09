@@ -62,6 +62,8 @@ interface ServiceInput {
   parts: { partNo: string; quantity: string; discountPercent?: string | null }[];
   /** The work and checks the advisor kept ticked: tasks on the job card for the workshop (no charge). */
   checks?: string[];
+  /** The advisor's own notes for this service: they go on the job card's notes. */
+  notes?: string | null;
   /** Send the parts request to the store now (the advisor has checked everything). */
   sendToStore: boolean;
 }
@@ -115,6 +117,14 @@ export async function addService(ctx: EntityCtx, jobCardId: number, input: Servi
       });
       linesAdded += 1;
     }
+  }
+
+  // The advisor's own notes join whatever the job card already says, under the service they belong to.
+  const note = input.notes?.trim();
+  if (note) {
+    const current = ((jc.notes as string | null) ?? '').trim();
+    const next = [current, `${baseDescription}: ${note}`].filter(Boolean).join('\n');
+    await ctx.tx.jobCard.update({ where: { id: card.id }, data: { notes: next.slice(0, 4000) } });
   }
 
   let requestNo: string | null = null;

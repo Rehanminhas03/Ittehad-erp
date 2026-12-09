@@ -86,7 +86,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
               {l.source === 'estimate' && 'From approved estimate'}
               {l.source === 'schedule' && 'Scheduled service'}
               {!l.billable && <> · <Badge tone="green">Free of charge</Badge></>}
-              {l.billable && (l.kind === 'part' || l.kind === 'lubricant' || l.kind === 'accessory') && <> · <Badge tone="amber">Charged to the customer</Badge></>}
+              {l.billable && (l.kind === 'part' || l.kind === 'lubricant' || l.kind === 'accessory') && <> · <Badge tone="amber">Charged to the customer</Badge> · <Badge tone="gray">Tax 18%</Badge></>}
               {l.scheduleItemId && <ServiceIncludes scheduleItemId={l.scheduleItemId} />}
               {l.source === 'parts' && l.partNo && !closed && perm.canIn('parts.requests.create', jobCard.dealershipId, jobCard.branchId) && (
                 <div className="mt-1">

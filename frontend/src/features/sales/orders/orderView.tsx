@@ -9,6 +9,7 @@ import { isModuleEnabled } from '@/shared/config';
 import {
   dealershipFilter,
   type EntityViewConfig,
+  type FormField,
   idField,
   mono,
   money,
@@ -78,6 +79,15 @@ const commercial = {
   contactDesignation: optionalText(80),
   purchaseOrderNo: optionalText(60),
 };
+
+/** A delivered or cancelled order keeps its price and car: only the customer's details are left to correct. */
+const CUSTOMER_FIELDS = ['customerName', 'customerMobile', 'customerCnic', 'customerNtn', 'customerEmail', 'customerAddress', 'customerOccupation', 'companyName', 'contactDesignation', 'purchaseOrderNo', 'filerStatus'];
+const lockWhenClosed = (fields: FormField[]): FormField[] =>
+  fields.map((f) =>
+    CUSTOMER_FIELDS.includes(f.name)
+      ? f
+      : { ...f, visible: (perm, row) => !['delivered', 'cancelled'].includes((row as SalesOrder | undefined)?.status ?? '') && (f.visible ? f.visible(perm, row) : true) },
+  );
 
 export const orderView: EntityViewConfig<SalesOrder> = {
   singular: 'Sales order',
@@ -202,7 +212,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
     ),
   },
   form: {
-    fields: [
+    fields: lockWhenClosed([
       { name: 'pboNo', label: 'PBO number', type: 'text', hint: 'From the head-office system' },
       { name: 'orderType', label: 'Order type', type: 'select', required: true, options: ORDER_TYPES },
       { name: 'customerName', label: 'Customer name', type: 'text', hint: "Changes the customer's record" },
@@ -250,10 +260,12 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       },
       { name: 'financingRef', label: 'Financing reference', type: 'text', hint: 'Bank / leasing company reference, if financed', span: 2 },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
-    ],
+    ]),
     defaults: { discount: '0', bookingAmount: '0', expectedDelivery: { date: '', byMonth: true } },
     toFormValues: (o) => ({ ...o, filerStatus: o.customerFilerStatus ?? '', expectedDelivery: { date: o.expectedDeliveryDate ?? '', byMonth: o.expectedDeliveryByMonth } }),
     createSchema: z.object(commercial),
+    // A delivered order's form carries only the customer's details.
+    updateSchema: z.object(commercial).partial(),
   },
   api: {
     useList: useListSalesOrdersQuery,

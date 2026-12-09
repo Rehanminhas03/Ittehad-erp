@@ -1298,6 +1298,7 @@ export type AddServiceToJobCard = {
     discountPercent?: string;
   }[];
   checks?: string[];
+  notes?: string | null;
   sendToStore?: boolean;
 };
 export type InspectionItem = {

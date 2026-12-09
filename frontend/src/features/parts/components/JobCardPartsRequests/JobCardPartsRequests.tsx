@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Button, ConfirmDialog, Input, Section, Select, StatusBadge } from '@/shared/components/ui';
+import { Badge, Button, ConfirmDialog, Input, Section, Select, StatusBadge } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDateTime } from '@/shared/lib';
 import { useAcceptIssuedPartsMutation, useCreatePartsRequestMutation, useListPartsRequestLinesQuery, useListPartsRequestsQuery, useListPendingPartReturnsQuery, useTransitionPartsRequestMutation } from '../../partsApi';
@@ -76,7 +76,7 @@ export function JobCardPartsRequests({ jobCard }: { jobCard: JobCardRef }) {
                   </Button>
                 )}
                 {!r.awaitingAcceptance && ['issued', 'partially_issued'].includes(r.status) && <span className="text-xs font-medium text-emerald-700">Accepted</span>}
-                <StatusBadge status={r.status} />
+                {r.status === 'open' ? <Badge tone="amber">Pending</Badge> : <StatusBadge status={r.status} />}
                 {r.status === 'open' && perm.canIn(P.requestsCancel, jobCard.dealershipId, jobCard.branchId) && (
                   <button type="button" className="text-xs font-medium text-red-600 hover:underline" onClick={() => setRemoving({ id: r.id, requestNo: r.requestNo })}>
                     Delete
@@ -182,18 +182,28 @@ function RequestParts({ id }: { id: number }) {
   if (!lines?.length) return null;
   return (
     <ul className="mt-1 mb-1 basis-full space-y-0.5 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-      {lines.map((l) => (
-        <li key={l.id} className="flex items-center justify-between gap-3">
-          <span>
-            <span className="font-mono text-slate-600">{l.partNo}</span> <span className="text-slate-800">{l.description}</span>
-          </span>
-          <span className="text-right text-slate-600 tabular-nums">
-            {l.storeRemark && <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">{l.storeRemark}</span>}
-            Qty {Number(l.quantity)}
-            {Number(l.issuedQty) > 0 && <span className="ml-2 text-emerald-700">issued {Number(l.issuedQty)}</span>}
-          </span>
-        </li>
-      ))}
+      {lines.map((l) => {
+        const asked = Number(l.quantity);
+        const issued = Number(l.issuedQty);
+        const price = Number(l.unitPrice ?? 0);
+        const amount = price * asked;
+        return (
+          <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span>
+              <span className="font-mono text-slate-600">{l.partNo}</span> <span className="text-slate-800">{l.description}</span>
+            </span>
+            <span className="flex flex-wrap items-center justify-end gap-2 text-right text-slate-600 tabular-nums">
+              {l.storeRemark && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">{l.storeRemark}</span>}
+              <span>
+                Qty {asked}
+                {price > 0 && <> × {price.toLocaleString('en-GB')} = <b className="text-slate-900">{amount.toLocaleString('en-GB')}</b> <span className="text-xs text-slate-500">+ Tax 18%</span></>}
+              </span>
+              {/* Not issued yet: Pending. Once the store has issued it, nothing is pending any more. */}
+              {issued >= asked ? <Badge tone="green">Issued</Badge> : issued > 0 ? <Badge tone="amber">Issued {issued} of {asked}</Badge> : <Badge tone="amber">Pending</Badge>}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

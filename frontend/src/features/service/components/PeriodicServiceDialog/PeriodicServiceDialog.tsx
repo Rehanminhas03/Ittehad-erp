@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux';
 import { useGetVehicleQuery } from '@/features/crm/crmApi';
 import { PartPicker } from '@/features/parts/components/PartPicker';
 import { partsApi } from '@/features/parts/partsApi';
-import { Button, Dialog, Field, Input, Select, Spinner } from '@/shared/components/ui';
+import { Button, Dialog, Field, Input, Select, Spinner, Textarea } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
 import { formatMoney, formatNumber } from '@/shared/lib';
 import {
@@ -49,6 +49,7 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
   const [rows, setRows] = useState<PartRow[]>([]);
   // The work and checks the customer does not want at this service (by description).
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   // The parts of the chosen service, with the price-list prices, to be checked before they are sent.
@@ -85,6 +86,7 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
           scheduleItemId: Number(serviceId),
           serviceCharge: onCard ? undefined : clean(charge),
           checks: tasks.filter((t) => !unticked.has(t)),
+          notes: notes.trim() || undefined,
           parts: chosenRows.map((x) => ({ partNo: x.partNo, quantity: x.quantity.trim(), discountPercent: x.discount.replace('%', '').trim() || undefined })),
           sendToStore,
         },
@@ -247,6 +249,11 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
                 </ul>
               )}
             </section>
+
+            {/* 4. The advisor's own notes: they go on the job card */}
+            <Field label="4. Notes (shown on the job card)" htmlFor="ps-notes">
+              <Textarea id="ps-notes" rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything the workshop should know: the customer's complaints, extra work asked for ..." />
+            </Field>
           </>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}

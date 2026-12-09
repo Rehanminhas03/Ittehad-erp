@@ -16048,6 +16048,9 @@
           "onHand": {
             "type": "string",
             "nullable": true
+          },
+          "unitPrice": {
+            "type": "string"
           }
         },
         "required": [
@@ -18880,6 +18883,11 @@
             },
             "maxItems": 60,
             "default": []
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           },
           "sendToStore": {
             "type": "boolean",
@@ -61782,7 +61790,7 @@
       "post": {
         "operationId": "transitionJobCard",
         "summary": "Run a workflow action on JobCard",
-        "description": "Requires: service.job_cards.work | service.job_cards.close",
+        "description": "Requires: service.job_cards.work | service.job_cards.close | service.job_cards.update",
         "tags": [
           "JobCard"
         ],

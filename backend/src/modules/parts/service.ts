@@ -318,7 +318,7 @@ export async function partsRequestLines(ctx: EntityCtx, requestId: number) {
   const req = await partsRequests.findVisible(ctx, requestId);
   return query<{
     id: number; partId: number; partNo: string; description: string;
-    quantity: string; issuedQty: string; returnedQty: string; acceptedQty: string; discountPercent: string; reason: string | null; storeRemark: string | null; onHand: string | null;
+    quantity: string; issuedQty: string; returnedQty: string; acceptedQty: string; discountPercent: string; reason: string | null; storeRemark: string | null; onHand: string | null; unitPrice: string;
   }>(
     ctx.tx,
     sql`select ${partsRequestLine.id} as "id", ${partsRequestLine.partId} as "partId", ${partsRequestLine.partNo} as "partNo",
@@ -326,8 +326,9 @@ export async function partsRequestLines(ctx: EntityCtx, requestId: number) {
                ${partsRequestLine.issuedQty}::text as "issuedQty", ${partsRequestLine.returnedQty}::text as "returnedQty",
                ${partsRequestLine.acceptedQty}::text as "acceptedQty",
                ${partsRequestLine.discountPercent}::text as "discountPercent", ${partsRequestLine.reason} as "reason", ${partsRequestLine.storeRemark} as "storeRemark",
-               ${stockItem.quantityOnHand}::text as "onHand"
+               ${stockItem.quantityOnHand}::text as "onHand", ${part.sellingPrice}::text as "unitPrice"
           from ${partsRequestLine}
+          left join ${part} on ${part.id} = ${partsRequestLine.partId}
           left join ${stockItem} on ${stockItem.partId} = ${partsRequestLine.partId} and ${stockItem.branchId} = ${req.branchId as number}
          where ${partsRequestLine.partsRequestId} = ${requestId}
          order by ${partsRequestLine.id} asc

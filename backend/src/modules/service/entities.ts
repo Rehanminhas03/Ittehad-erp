@@ -106,6 +106,8 @@ export const visitEntity: EntityConfig = {
       // Driven by the job card.
       { action: 'start', label: 'Work started', from: ['open'], to: 'in_progress', permission: P.jobCardsWork, system: true },
       { action: 'ready', label: 'Work completed', from: ['in_progress'], to: 'ready', permission: P.jobCardsWork, system: true },
+      // A completed job card opened again for changes.
+      { action: 'reopen', label: 'Work reopened', from: ['ready'], to: 'in_progress', permission: P.jobCardsUpdate, system: true },
       {
         action: 'deliver',
         label: 'Hand back to customer',
@@ -127,7 +129,7 @@ export const visitEntity: EntityConfig = {
       {
         action: 'cancel',
         label: 'Cancel visit',
-        from: ['open'],
+        from: ['open', 'in_progress', 'ready'],
         to: 'cancelled',
         permission: P.visitsUpdate,
         requiresComment: true,
@@ -197,6 +199,27 @@ async function assertJobCardComplete(ctx: EntityCtx, row: Row): Promise<string |
   const open = await ctx.tx.estimate.count({ where: { jobCardId: row.id, status: 'submitted' } });
   if (open) return 'An estimate is still waiting for approval';
   return null;
+}
+
+/** The invoice made from a job card that is still alive (not void or cancelled). */
+async function liveInvoice(ctx: EntityCtx, jobCardId: number) {
+  return ctx.tx.invoice.findFirst({ where: { sourceType: 'job_card', sourceId: jobCardId, status: { notIn: ['void', 'cancelled'] } }, select: { id: true, invoiceNo: true, status: true } });
+}
+
+/** Changes to a job card are possible while its invoice is only a draft (or there is none): an issued or paid invoice is cancelled in Accounts first. */
+async function assertInvoiceNotIssued(ctx: EntityCtx, row: Row, what: string): Promise<string | null> {
+  const inv = await liveInvoice(ctx, row.id as number);
+  if (inv && inv.status !== 'draft') return `Invoice ${inv.invoiceNo} is already ${inv.status.replace('_', ' ')}: cancel it in Accounts before you ${what} this job card`;
+  return null;
+}
+
+/** Cancels the draft invoice of a job card, so a new one is drafted when it is closed again. */
+async function cancelDraftInvoice(ctx: EntityCtx, row: Row, why: string) {
+  const inv = await liveInvoice(ctx, row.id as number);
+  if (inv?.status === 'draft') {
+    const { invoices } = await import('../accounts/entities');
+    await invoices.transition(ctx, Number(inv.id), 'cancel', why, { system: true });
+  }
 }
 
 export const jobCardEntity: EntityConfig = {
@@ -285,11 +308,52 @@ export const jobCardEntity: EntityConfig = {
           }
         },
       },
+      {
+        // Edit a finished job card: it goes back to "in progress" so its work lines can be changed; closing it again drafts the invoice afresh.
+        action: 'reopen',
+        label: 'Edit the job card (reopen)',
+        from: ['completed'],
+        to: 'in_progress',
+        permission: P.jobCardsUpdate,
+        guard: (ctx, row) => assertInvoiceNotIssued(ctx, row, 'reopen'),
+        effect: async (ctx, row) => {
+          await cancelDraftInvoice(ctx, row, 'Job card reopened for changes');
+          await ctx.tx.jobCard.update({ where: { id: row.id }, data: { completedAt: null } });
+          await visits.transition(ctx, row.visitId as number, 'reopen', undefined, { system: true });
+        },
+      },
+      {
+        action: 'cancel',
+        label: 'Cancel the job card',
+        from: ['open', 'in_progress', 'completed'],
+        to: 'cancelled',
+        permission: P.jobCardsUpdate,
+        requiresComment: true,
+        guard: async (ctx, row) => {
+          const invoiceMessage = await assertInvoiceNotIssued(ctx, row, 'cancel');
+          if (invoiceMessage) return invoiceMessage;
+          // Parts the store issued and the workshop still holds are returned first (their stock is not given back by cancelling).
+          const [held] = await query<{ n: string }>(
+            ctx.tx,
+            sql`select coalesce(sum(l.issued_qty - l.returned_qty), 0)::text as "n"
+                 from parts.parts_request_line l join parts.parts_request r on r.id = l.parts_request_id
+                where r.job_card_id = ${row.id as number} and r.kind <> 'return'`,
+          );
+          return Number(held?.n ?? 0) > 0 ? 'Parts were issued to this job card: send them back to the store first' : null;
+        },
+        effect: async (ctx, row) => {
+          await cancelDraftInvoice(ctx, row, 'Job card cancelled');
+          // Requests the store has not started on are cancelled with it.
+          await ctx.tx.partsRequest.updateMany({ where: { jobCardId: row.id as number, status: 'open' }, data: { status: 'cancelled', updatedById: ctx.access.userId } });
+          await visits.transition(ctx, row.visitId as number, 'cancel', 'Job card cancelled', { system: true });
+        },
+      },
     ],
   },
   hooks: {
     beforeUpdate: async (ctx, row, patch) => {
-      if (['completed', 'cancelled'].includes(row.status as string)) throw conflict(`This job card is ${row.status}`);
+      // A completed job card can still have its technician and notes corrected; a cancelled one cannot.
+      if (row.status === 'cancelled') throw conflict('This job card is cancelled');
       if (patch.technicianId) await assertTechnician(ctx, patch.technicianId as number, row.dealershipId as number);
       return patch;
     },

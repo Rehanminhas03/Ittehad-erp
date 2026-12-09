@@ -589,6 +589,8 @@ export const PartsRequestLineSchema = z
     storeRemark: z.string().nullable().optional(),
     discountPercent: z.string().optional(),
     onHand: z.string().nullable().optional(),
+    /** The part's selling price. */
+    unitPrice: z.string().optional(),
   })
   .openapi('PartsRequestLine');
 export const PartsRequestRemarkBody = z.object({ lineId: Id, remark: z.string().trim().max(300).nullish() }).openapi('PartsRequestRemarkRequest');

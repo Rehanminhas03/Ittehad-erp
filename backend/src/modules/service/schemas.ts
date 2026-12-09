@@ -231,6 +231,8 @@ export const AddServiceBody = z
     parts: z.array(z.object({ partNo: z.string().trim().min(2).max(60), quantity: Quantity, discountPercent: DiscountPercent.optional() })).max(60).default([]),
     /** The work and checks of the service the advisor kept ticked: each goes on the job card as a task for the workshop (no charge). */
     checks: z.array(z.string().trim().min(1).max(200)).max(60).default([]),
+    /** The advisor's own notes for this service: added to the job card's notes. */
+    notes: z.string().trim().max(1000).nullish(),
     /** Send the parts request to the store now. */
     sendToStore: z.boolean().default(false),
   })

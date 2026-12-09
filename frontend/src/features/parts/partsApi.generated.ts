@@ -2089,6 +2089,7 @@ export type PartsRequestLine = {
   storeRemark?: string | null;
   discountPercent?: string;
   onHand?: string | null;
+  unitPrice?: string;
 };
 export type PartsRequestRemarkRequest = {
   lineId: number;
