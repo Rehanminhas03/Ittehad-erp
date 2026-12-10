@@ -1,21 +1,92 @@
 import { ColorSelect } from '../../../components/ColorSelect';
 import { useState } from 'react';
-import { Badge, Button, Field, Input, Section, StatusBadge } from '@/shared/components/ui';
+import { Badge, Button, Dialog, Field, Input, Section, Spinner, StatusBadge } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
-import { apiFieldErrors } from '@/shared/lib';
+import { apiFieldErrors, formatDate } from '@/shared/lib';
 import { P } from '../../../permissions';
-import { type SalesOrder, useSetOrderVehicleMutation, useUpdateSalesOrderMutation } from '../../../salesApi';
+import { type SalesOrder, useAllocateVehicleMutation, useListAllocatableVehiclesQuery, useSetOrderVehicleMutation, useUpdateSalesOrderMutation } from '../../../salesApi';
 
 /**
  * The vehicle for an order. The Admin allocates it by entering the chassis / engine number when
  * the vehicle is in stock; until then it shows as pending. Identifiers stay editable until
  * delivery; the Delivery Team can complete them too.
  */
+/** The cars in open stock that can go to this customer (the ordered model, at this dealership): the Admin picks one. */
+function AllocateFromStock({ order, onClose }: { order: SalesOrder; onClose: () => void }) {
+  const toast = useToast();
+  const { data: cars, isFetching } = useListAllocatableVehiclesQuery({ id: order.id });
+  const [allocate, { isLoading }] = useAllocateVehicleMutation();
+  const [busy, setBusy] = useState<number | null>(null);
+  const pick = async (id: number) => {
+    setBusy(id);
+    try {
+      await allocate({ id: order.id, allocationRequest: { vehicleId: id } }).unwrap();
+      toast.success('Car allocated to this customer: it has left the open stock');
+      onClose();
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Dialog open onClose={onClose} size="xl" title={`Allocate from open stock: ${order.customerName ?? order.orderNo}`}>
+      <p className="mb-3 text-sm text-slate-600">
+        Cars of the ordered model ({[order.modelName, order.variant].filter(Boolean).join(' ')}) that are in open stock at this dealership. Choose the car for this customer: it moves out of the open stock to this order, already received.
+      </p>
+      {isFetching ? (
+        <Spinner className="mx-auto my-8 size-5 text-slate-400" />
+      ) : !cars?.length ? (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">No car of this model is free in open stock right now.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-slate-500">
+                <th className="py-1 pr-3 font-medium">Chassis no.</th>
+                <th className="py-1 pr-3 font-medium">Engine no.</th>
+                <th className="py-1 pr-3 font-medium">Colour</th>
+                <th className="py-1 pr-3 font-medium">Year</th>
+                <th className="py-1 pr-3 font-medium">Received on</th>
+                <th className="py-1 pr-3 text-right font-medium">Days in stock</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {cars.map((c) => {
+                const sameColour = !!order.color && !!c.color && order.color.trim().toLowerCase() === c.color.trim().toLowerCase();
+                return (
+                  <tr key={c.id}>
+                    <td className="py-1.5 pr-3 font-mono">{c.vin ?? '—'}</td>
+                    <td className="py-1.5 pr-3 font-mono">{c.engineNo ?? '—'}</td>
+                    <td className="py-1.5 pr-3">
+                      {c.color ?? '—'} {sameColour && <Badge tone="green">Customer's colour</Badge>}
+                    </td>
+                    <td className="py-1.5 pr-3">{c.modelYear ?? '—'}</td>
+                    <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(c.receivedOn)}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{c.daysInStock}</td>
+                    <td className="py-1.5 text-right">
+                      <Button size="sm" loading={busy === c.id} disabled={isLoading} onClick={() => void pick(c.id)}>
+                        Allocate
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
 export function OrderVehicle({ order }: { order: SalesOrder }) {
   const perm = usePermission();
   const toast = useToast();
   const [save, { isLoading }] = useSetOrderVehicleMutation();
   const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
   // The colour: changed when the customer asks for another one and the head office has changed it.
   const [saveColour, { isLoading: savingColour }] = useUpdateSalesOrderMutation();
   const [colouring, setColouring] = useState(false);
@@ -70,8 +141,13 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
                 Change colour
               </Button>
             )}
+            {canEdit && !order.vehicleId && (
+              <Button size="sm" onClick={() => setPicking(true)}>
+                Allocate from open stock
+              </Button>
+            )}
             {canEdit && (
-              <Button size="sm" variant={order.vehicleId ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
+              <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
                 {order.vehicleId ? 'Edit identifiers' : 'Enter chassis / engine no.'}
               </Button>
             )}
@@ -129,12 +205,25 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
             <dt className="text-slate-500">Status</dt>
             <dd>{order.vehicleStatus && <StatusBadge status={order.vehicleStatus} />}</dd>
           </div>
+          {order.vehicleReceivedOn && (
+            <>
+              <div>
+                <dt className="text-slate-500">Car received on</dt>
+                <dd className="text-slate-900">{formatDate(order.vehicleReceivedOn)}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">In stock for</dt>
+                <dd className="text-slate-900">{order.vehicleDaysInStock ?? 0} days</dd>
+              </div>
+            </>
+          )}
         </dl>
       ) : (
         <p className="flex items-center gap-2 text-sm text-slate-600">
           <Badge tone="amber">Pending</Badge> No vehicle allocated yet — the chassis / engine number is entered once the vehicle is in stock.
         </p>
       )}
+      {picking && <AllocateFromStock order={order} onClose={() => setPicking(false)} />}
     </Section>
   );
 }

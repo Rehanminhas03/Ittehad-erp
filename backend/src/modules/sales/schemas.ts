@@ -1392,6 +1392,9 @@ export const SalesOrderSchema = z.object({
   paymentReference: z.string().nullable(),
   vehicleVin: z.string().nullable().optional(),
   vehicleEngineNo: z.string().nullable().optional(),
+  /** The day the car was received into stock, and how many days it has been there. */
+  vehicleReceivedOn: z.string().nullable().optional(),
+  vehicleDaysInStock: z.number().int().nullable().optional(),
   notes: z.string().nullable(),
   status: z.enum(ORDER_STATES),
   /** Payments received against the order, and what is still due. */
@@ -1704,7 +1707,7 @@ const stockFields = {
  * and / or an issue found (then the description is required).
  */
 export const PdiBody = z
-  .object({ done: z.boolean(), issue: z.boolean(), notes: optionalText(2000) })
+  .object({ done: z.boolean(), issue: z.boolean(), notes: optionalText(2000), /** The day the car arrived (marking it received): empty is today; an earlier day is allowed. */ receivedOn: isoDate.nullish() })
   .superRefine((v, c) => {
     // Neither done nor an issue = PDI pending.
     if (v.issue && !v.notes?.trim()) c.addIssue({ code: 'custom', path: ['notes'], message: 'Describe the issue found in the PDI' });
@@ -1766,6 +1769,8 @@ export const PdiSchema = z
     recordedByName: z.string().nullable(),
     /** When the car was marked received at the dealership, and by whom. */
     receivedAt: Timestamp.nullable(),
+    /** The day the car was received (as entered by the Delivery Team). */
+    receivedOn: z.string().nullable().optional(),
     receivedByName: z.string().nullable(),
     /** When the car was handed over to the customer, and by whom. */
     deliveredAt: Timestamp.nullable(),
@@ -1777,7 +1782,7 @@ export const PdiSchema = z
 /** Advances the allocated vehicle through logistics (or pauses it on hold); see VEHICLE_PIPELINE. "received" needs the PDI. */
 export const AdvanceVehicleStatusBody = z.object({ status: z.enum([...VEHICLE_PIPELINE, 'hold']), pdi: PdiBody.optional() }).openapi('AdvanceVehicleStatusRequest');
 export const AllocatableVehicleSchema = z
-  .object({ id: Id, vin: z.string().nullable(), engineNo: z.string().nullable(), registrationNo: z.string().nullable(), variant: z.string().nullable(), color: z.string().nullable(), modelYear: z.number().int().nullable() })
+  .object({ id: Id, vin: z.string().nullable(), engineNo: z.string().nullable(), registrationNo: z.string().nullable(), variant: z.string().nullable(), color: z.string().nullable(), modelYear: z.number().int().nullable(), receivedOn: z.string(), daysInStock: z.number().int() })
   .openapi('AllocatableVehicle');
 
 // ---- Deliveries ------------------------------------------------------------------------
@@ -1931,7 +1936,7 @@ export const CancelOrderBody = z
     reason: requiredText('Reason', 120),
     docDate: isoDate.optional(),
     salespersonId: Id.nullish(),
-    remarks: requiredText('Remarks', 1000),
+    remarks: optionalText(1000),
     refundAmount: Money.optional(),
   })
   .openapi('CancelOrderRequest');

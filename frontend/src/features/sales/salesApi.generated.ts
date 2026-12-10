@@ -2466,6 +2466,8 @@ export type RaiseSalesOrderApiResponse = /** status 201 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -2962,6 +2964,8 @@ export type RecordVehicleInvoiceApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3053,6 +3057,8 @@ export type ClearVehicleInvoiceApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3143,6 +3149,8 @@ export type SetInvoiceDeliveredApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3239,6 +3247,8 @@ export type RequestDeliveryClearanceApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3330,6 +3340,8 @@ export type DecideDeliveryClearanceApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3421,6 +3433,8 @@ export type SetOrderVehicleApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3517,6 +3531,8 @@ export type AllocateVehicleApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3608,6 +3624,8 @@ export type ReleaseVehicleApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -3698,6 +3716,8 @@ export type AdvanceVehicleStatusApiResponse = /** status 200 Success */ {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;
@@ -5344,7 +5364,7 @@ export type CancelOrderRequest = {
   reason: string;
   docDate?: string;
   salespersonId?: number | null;
-  remarks: string;
+  remarks?: string | null;
   refundAmount?: string;
 };
 export type ChequeReceivedRequest = {
@@ -5376,6 +5396,7 @@ export type Pdi = {
   recordedAt: string | null;
   recordedByName: string | null;
   receivedAt: string | null;
+  receivedOn?: string | null;
   receivedByName: string | null;
   deliveredAt: string | null;
   deliveredByName: string | null;
@@ -5392,6 +5413,7 @@ export type PdiRequest = {
   done: boolean;
   issue: boolean;
   notes?: string | null;
+  receivedOn?: string | null;
 };
 export type AcceptanceNote = {
   dealership: {
@@ -5461,6 +5483,8 @@ export type AllocatableVehicle = {
   variant: string | null;
   color: string | null;
   modelYear: number | null;
+  receivedOn: string;
+  daysInStock: number;
 };
 export type AllocationRequest = {
   vehicleId: number;
@@ -6117,6 +6141,8 @@ export type SalesOrder = {
   paymentReference: string | null;
   vehicleVin?: string | null;
   vehicleEngineNo?: string | null;
+  vehicleReceivedOn?: string | null;
+  vehicleDaysInStock?: number | null;
   notes: string | null;
   status: "draft" | "submitted" | "approved" | "delivered" | "cancelled";
   amountReceived?: string;

@@ -98,7 +98,7 @@ function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => vo
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   const reason = v.reason === 'Other' ? v.other.trim() : v.reason;
   const refund = Number(v.refund || 0);
-  const ready = !!reason && !!v.remarks.trim() && !!v.docDate && refund >= 0 && refund <= received;
+  const ready = !!reason && !!v.docDate && refund >= 0 && refund <= received;
 
   const submit = async () => {
     setErrors({});
@@ -110,7 +110,7 @@ function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => vo
           reason,
           docDate: v.docDate,
           salespersonId: v.salespersonId ? Number(v.salespersonId) : null,
-          remarks: v.remarks.trim(),
+          remarks: v.remarks.trim() || null,
           refundAmount: refund.toFixed(2),
         },
       }).unwrap();
@@ -192,7 +192,7 @@ function CancelDialog({ order, onClose }: { order: SalesOrder; onClose: () => vo
               ))}
             </Select>
           </Field>
-          <Field label="Remarks" htmlFor="co-remarks" required error={errors.remarks} className="sm:col-span-2">
+          <Field label="Remarks (optional)" htmlFor="co-remarks" error={errors.remarks} className="sm:col-span-2">
             <Textarea id="co-remarks" rows={3} value={v.remarks} onChange={set('remarks')} placeholder="What happened: the customer asked to cancel on…, the head office was told…" />
           </Field>
           <Field

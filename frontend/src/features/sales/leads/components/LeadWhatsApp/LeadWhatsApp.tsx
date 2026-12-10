@@ -11,6 +11,19 @@ export function whatsappNumber(phone: string): string {
   return digits;
 }
 
+/**
+ * The link that opens the chat. On an Android phone it opens WhatsApp Business itself (the business app's package), and falls back
+ * to the normal wa.me link if that app is not installed. A computer, or an iPhone, uses wa.me: it opens whichever WhatsApp account is
+ * signed in there (sign in to the business account on WhatsApp Web / Desktop).
+ */
+export function whatsappChatLink(number: string): string {
+  const web = `https://wa.me/${number}`;
+  if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)) {
+    return `intent://send?phone=${number}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+  }
+  return web;
+}
+
 const Logo = ({ size = 18 }: { size?: number }) => (
   <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden>
     <path fill="#25D366" d="M16 2.9A13 13 0 0 0 4.7 22.4L3 29l6.8-1.8A13 13 0 1 0 16 2.9z" />
@@ -23,14 +36,14 @@ const Logo = ({ size = 18 }: { size?: number }) => (
 
 /**
  * A WhatsApp icon for a lead: one click opens the chat with the customer's number (no message is written). On a phone it opens
- * WhatsApp (or WhatsApp Business, whichever the phone uses for wa.me links); on a computer, WhatsApp Web or the desktop app.
+ * WhatsApp Business on an Android phone; on a computer, WhatsApp Web or the desktop app (whichever account is signed in there).
  */
 export function WhatsAppButton({ lead, label = false }: { lead: Pick<Lead, 'prospectName' | 'prospectMobile'>; label?: boolean }) {
   const number = whatsappNumber(lead.prospectMobile);
   if (!number) return null;
   return (
     <a
-      href={`https://wa.me/${number}`}
+      href={whatsappChatLink(number)}
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}

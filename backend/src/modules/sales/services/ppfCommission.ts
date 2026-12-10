@@ -45,6 +45,10 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
   // The names to choose from: the starting list, then whatever is written on vouchers made since.
   const written = forms.filter((f) => new Date(f.createdAt) >= NAMES_SINCE).flatMap((f) => [f.salespersonName, f.referredBy]);
   const names = [...new Set([...FIRST_NAMES, ...written.map((n) => (n ?? '').trim().replace(/\s+/g, ' ').toUpperCase())])].filter(Boolean).sort();
+  // An Assistant Manager does not sell PPF for commission: what they enter is not part of the list.
+  const held = await ctx.tx.userRole.findMany({ where: { role: { name: 'Assistant Manager' } }, select: { userId: true } });
+  const managers = await ctx.tx.user.findMany({ where: { id: { in: held.map((h) => Number(h.userId)) } }, select: { fullName: true } });
+  const notEarning = new Set(managers.map((m) => clean(m.fullName)));
   const own = clean((await ctx.tx.user.findUniqueOrThrow({ where: { id: ctx.access.userId }, select: { fullName: true } })).fullName);
 
   const dates = await ppfCommissionDates(ctx, forms);
@@ -59,6 +63,7 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     if (!earnedOn && Number(price) <= 0) return;
     const name = executives[i]!.name ? personOf(executives[i]!.name).toUpperCase() : null;
     if (!all && (!name || clean(name) !== own)) return;
+    if (name && notEarning.has(clean(name))) return;
     const received = addMoney(String(f.advancePaid ?? '0'), later.get(Number(f.id)) ?? '0');
     // Without a name nobody is owed it yet.
     const commission = name ? ppfCommission(String(f.discount), price, String(f.extraAmount), f.addOns) : '0';

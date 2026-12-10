@@ -747,6 +747,8 @@ model Vehicle {
   /// PDI (pre-delivery inspection) when the car was received: done | pending | issue (not clear, see pdi_issue).
   /// Remarks on the car while it is in stock (the last column of the stock sheets).
   stockRemarks         String?             @map("stock_remarks")
+  /// The day the car was received at the dealership (entered when it is marked received; empty: today).
+  receivedOn           DateTime?           @map("received_on") @db.Date
   pdiStatus            String?             @map("pdi_status")
   pdiIssue             String?             @map("pdi_issue")
   pdiRecordedAt        DateTime?           @map("pdi_recorded_at") @db.Timestamptz(6)

@@ -104,7 +104,7 @@ export async function cancelOrder(ctx: EntityCtx, orderId: number, input: z.outp
   if (o.status !== 'cancelled') {
     CANCELLING.add(ctx);
     await dropPendingCommission(ctx, orderId);
-    await orders.transition(ctx, orderId, 'cancel', `${input.reason}: ${input.remarks}`);
+    await orders.transition(ctx, orderId, 'cancel', input.remarks ? `${input.reason}: ${input.remarks}` : input.reason);
   }
   const row = await ctx.tx.orderCancellation.create({
     data: {
@@ -114,7 +114,7 @@ export async function cancelOrder(ctx: EntityCtx, orderId: number, input: z.outp
       reason: input.reason,
       docDate: new Date(`${docDate}T00:00:00Z`),
       salespersonId: input.salespersonId ?? (o.salespersonId as number | null) ?? null,
-      remarks: input.remarks,
+      remarks: input.remarks ?? '',
       refundAmount: refund,
       refundStatus: cmpMoney(refund, '0') > 0 ? 'pending' : 'none',
       createdById: ctx.access.userId,

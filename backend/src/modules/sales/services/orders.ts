@@ -18,7 +18,7 @@ import { salesOrder, VEHICLE_PIPELINE } from '../models';
 import { SalesPerm as P } from '../permissions';
 import type { AdvanceVehicleStatusBody, OrderVehicleBody, RaiseOrderBody } from '../schemas';
 import { recordBookingPayment } from './orderPayments';
-import { savePdi } from './pdi';
+import { savePdi, setReceivedOn } from './pdi';
 
 /**
  * Every sales order needs the customer's CNIC (every dealership): the customer's own, or the one
@@ -226,11 +226,15 @@ export async function allocatableVehicles(ctx: EntityCtx, orderId: number) {
     variant: string | null;
     color: string | null;
     modelYear: number | null;
+    receivedOn: string;
+    daysInStock: number;
   }>(
     ctx.tx,
     sql`select ${vehicle.id} as "id", ${vehicle.vin} as "vin", ${vehicle.engineNo} as "engineNo",
           ${vehicle.registrationNo} as "registrationNo", ${vehicle.variant} as "variant", ${vehicle.color} as "color",
-          ${vehicle.modelYear} as "modelYear"
+          ${vehicle.modelYear} as "modelYear",
+          coalesce(${vehicle.receivedOn}, (${vehicle.createdAt} at time zone 'Asia/Karachi')::date)::text as "receivedOn",
+          greatest(0, (now() at time zone 'Asia/Karachi')::date - coalesce(${vehicle.receivedOn}, (${vehicle.createdAt} at time zone 'Asia/Karachi')::date))::int as "daysInStock"
         from ${vehicle}
         inner join ${vehicleDealership}
           on ${and(eq(vehicleDealership.vehicleId, vehicle.id), eq(vehicleDealership.dealershipId, o.dealershipId as number))}
@@ -240,8 +244,8 @@ export async function allocatableVehicles(ctx: EntityCtx, orderId: number) {
           eq(vehicle.status, 'available'),
           sql`not exists (select 1 from ${salesOrder} so where so.vehicle_id = ${vehicle.id} and so.status <> 'cancelled' and so.id <> ${orderId})`,
         )}
-        order by ${vehicle.modelYear} desc, ${vehicle.vin}
-        limit 50`,
+        order by ${vehicle.createdAt}, ${vehicle.vin}
+        limit 200`,
   );
 }
 
@@ -258,7 +262,8 @@ export async function setVehicleStatus(ctx: EntityCtx, vehicleId: number, status
 
 export async function allocateVehicle(ctx: EntityCtx, orderId: number, vehicleId: number) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
-  if (!orders.canOnRow(ctx.access, o, P.ordersAllocate)) throw forbidden();
+  // The Delivery Team, and whoever may edit the order (the Sales Admin), allocate a car from open stock.
+  if (!orders.canOnRow(ctx.access, o, P.ordersAllocate) && !orders.canOnRow(ctx.access, o, P.ordersUpdate)) throw forbidden();
   if (!isLive(o.status)) throw conflict(`The order is ${o.status as string}`);
   await assertNoScheduledDelivery(ctx, orderId, 'Cancel the scheduled delivery before changing the vehicle');
 
@@ -281,13 +286,14 @@ export async function allocateVehicle(ctx: EntityCtx, orderId: number, vehicleId
     branchId: (o.branchId as number | null) ?? null,
     changes: { vehicleId: { from: before, to: vehicleId } },
   });
-  await setVehicleStatus(ctx, vehicleId, 'booked', o.dealershipId as number);
+  // A car taken from open stock is already at the dealership: it moves to this customer as received.
+  await setVehicleStatus(ctx, vehicleId, 'received', o.dealershipId as number);
   return orders.get(ctx, orderId);
 }
 
 export async function releaseVehicle(ctx: EntityCtx, orderId: number) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
-  if (!orders.canOnRow(ctx.access, o, P.ordersAllocate)) throw forbidden();
+  if (!orders.canOnRow(ctx.access, o, P.ordersAllocate) && !orders.canOnRow(ctx.access, o, P.ordersUpdate)) throw forbidden();
   if (!o.vehicleId) return orders.get(ctx, orderId);
   if (o.status === 'delivered') throw conflict('The vehicle has been delivered');
   await assertNoScheduledDelivery(ctx, orderId, 'Cancel the scheduled delivery first');
@@ -339,6 +345,7 @@ export async function advanceVehicleStatus(ctx: EntityCtx, orderId: number, inpu
   const allowed = target === 'hold' ? from !== 'hold' : from === 'hold' ? ladder.includes(target) : ladder.indexOf(target) === ladder.indexOf(from) + 1;
   if (!allowed) throw conflict(`Cannot move the vehicle from "${from}" to "${target}"`);
   await setVehicleStatus(ctx, o.vehicleId as number, target, o.dealershipId as number);
+  if (target === 'received') await setReceivedOn(ctx, o.vehicleId as number, input.pdi?.receivedOn);
   if (target === 'received' && input.pdi) await savePdi(ctx, o, input.pdi);
   return orders.get(ctx, orderId);
 }

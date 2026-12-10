@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button, Dialog, Input, Spinner, StatusBadge } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
-import { PdiChoices, pdiBody, type PdiChoice } from '../orders/components/OrderPdi';
+import { PdiChoices, ReceivedOnField, pdiBody, receivedToday, type PdiChoice } from '../orders/components/OrderPdi';
 import { P } from '../permissions';
 import { type StockVehicle, useListStockVehiclesQuery, useReceiveIncomingVehicleMutation } from '../salesApi';
 
@@ -30,6 +30,7 @@ function ReceivedDialog({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<StockVehicle | null>(null);
+  const [receivedOn, setReceivedOn] = useState(receivedToday());
   const [choice, setChoice] = useState<PdiChoice | ''>('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ function ReceivedDialog({ onClose }: { onClose: () => void }) {
     if (choice === 'issue' && !notes.trim()) return setError('Describe the issue found in the PDI');
     setError(null);
     try {
-      await save({ id: picked.id, pdiRequest: pdiBody(choice, notes) }).unwrap();
+      await save({ id: picked.id, pdiRequest: pdiBody(choice, notes, receivedOn || receivedToday()) }).unwrap();
       toast.success(`${picked.vin ?? picked.engineNo ?? 'The vehicle'} marked received`);
       onClose();
     } catch (e) {
@@ -128,6 +129,7 @@ function ReceivedDialog({ onClose }: { onClose: () => void }) {
               </p>
             )}
           </div>
+          <ReceivedOnField value={receivedOn} onChange={setReceivedOn} />
           <p className="text-sm font-medium text-slate-800">PDI (pre-delivery inspection)</p>
           <PdiChoices choice={choice} onChoice={setChoice} notes={notes} onNotes={setNotes} />
           {error && (
@@ -166,6 +168,7 @@ export function ReceiveCarButton({ car, size = 'sm', variant = 'primary' }: { ca
 
 export function ReceiveCarDialog({ car, onClose }: { car: StockVehicle; onClose: () => void }) {
   const toast = useToast();
+  const [receivedOn, setReceivedOn] = useState(receivedToday());
   const [choice, setChoice] = useState<PdiChoice | ''>('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +178,7 @@ export function ReceiveCarDialog({ car, onClose }: { car: StockVehicle; onClose:
     if (choice === 'issue' && !notes.trim()) return setError('Describe the issue found in the PDI');
     setError(null);
     try {
-      await save({ id: car.id, pdiRequest: pdiBody(choice, notes) }).unwrap();
+      await save({ id: car.id, pdiRequest: pdiBody(choice, notes, receivedOn || receivedToday()) }).unwrap();
       toast.success(`${car.vin ?? car.engineNo ?? 'The vehicle'} marked received`);
       onClose();
     } catch (e) {
@@ -209,6 +212,7 @@ export function ReceiveCarDialog({ car, onClose }: { car: StockVehicle; onClose:
             </p>
           )}
         </div>
+        <ReceivedOnField value={receivedOn} onChange={setReceivedOn} />
         <p className="text-sm font-medium text-slate-800">PDI (pre-delivery inspection)</p>
         <PdiChoices choice={choice} onChoice={setChoice} notes={notes} onNotes={setNotes} />
         {error && (

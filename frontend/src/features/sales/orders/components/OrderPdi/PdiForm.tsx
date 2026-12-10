@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Field, Textarea } from '@/shared/components/ui';
+import { Button, Field, Input, Textarea } from '@/shared/components/ui';
 import { cn } from '@/shared/lib';
 
 export type PdiChoice = 'done' | 'pending' | 'issue';
@@ -12,7 +12,19 @@ export const PDI_CHOICES: { value: PdiChoice; label: string; hint: string; tone:
 
 /** PDI choice <-> the API's { done, issue }: an issue found means the PDI is not clear; neither = pending. */
 export const pdiChoiceOf = (p: { done?: boolean; issue?: boolean } | undefined | null): PdiChoice | '' => (p ? (p.issue ? 'issue' : p.done ? 'done' : 'pending') : '');
-export const pdiBody = (choice: PdiChoice, notes: string) => ({ done: choice !== 'pending', issue: choice === 'issue', notes: notes.trim() || null });
+export const pdiBody = (choice: PdiChoice, notes: string, receivedOn?: string) => ({ done: choice !== 'pending', issue: choice === 'issue', notes: notes.trim() || null, ...(receivedOn ? { receivedOn } : {}) });
+
+/** Today in Pakistan, as YYYY-MM-DD: the default day a car is received. */
+export const receivedToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+
+/** "Received on": the day the car arrived, today unless the Delivery Team types an earlier day. */
+export function ReceivedOnField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label="Received on" htmlFor="rcv-on" hint="Today unless the car arrived on an earlier day">
+      <Input id="rcv-on" type="date" max={receivedToday()} value={value} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
 
 /** Three radio choices, and the issue box when the PDI is not clear. Used when receiving a car and to update the PDI. */
 export function PdiChoices({
@@ -70,6 +82,7 @@ export function PdiForm({
   loading,
   onSubmit,
   onCancel,
+  withReceivedDate = false,
 }: {
   /** The recorded PDI, when correcting it. */
   initial?: { done: boolean; issue: boolean; notes: string | null };
@@ -77,7 +90,10 @@ export function PdiForm({
   loading?: boolean;
   onSubmit: (v: { done: boolean; issue: boolean; notes: string | null }) => void | Promise<void>;
   onCancel: () => void;
+  /** Marking the car received: also ask the day it arrived (default today). */
+  withReceivedDate?: boolean;
 }) {
+  const [receivedOn, setReceivedOn] = useState(receivedToday());
   const [choice, setChoice] = useState<PdiChoice | ''>(pdiChoiceOf(initial));
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -86,12 +102,13 @@ export function PdiForm({
     if (!choice) return setError('Choose: PDI done, PDI pending, or PDI not clear');
     if (choice === 'issue' && !notes.trim()) return setError('Describe the issue found in the PDI');
     setError(null);
-    void onSubmit(pdiBody(choice, notes));
+    void onSubmit(pdiBody(choice, notes, withReceivedDate ? receivedOn || receivedToday() : undefined));
   };
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">Everyone linked to this car (the salesperson, Assistant Manager, Manager and Sales Admin) sees the PDI, and the managers can comment on it.</p>
+      {withReceivedDate && <ReceivedOnField value={receivedOn} onChange={setReceivedOn} />}
       <PdiChoices choice={choice} onChoice={setChoice} notes={notes} onNotes={setNotes} />
       {error && (
         <p className="text-sm text-red-600" role="alert">

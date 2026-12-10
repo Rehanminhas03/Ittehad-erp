@@ -142,6 +142,7 @@ function DispatchLogistics({ order }: { order: SalesOrder }) {
         <Dialog open onClose={() => setPdiOpen(false)} title={`PDI before marking the car received — ${order.customerName ?? order.orderNo}`}>
           <PdiForm
             submitLabel="Save PDI and mark received"
+            withReceivedDate
             loading={receiving}
             onCancel={() => setPdiOpen(false)}
             onSubmit={async (pdi) => {
@@ -309,7 +310,7 @@ function DeliveryTeamLogistics({ order }: { order: SalesOrder }) {
       )}
       {pdiOpen && (
         <Dialog open onClose={() => setPdiOpen(false)} title={`PDI before marking the car received — ${order.customerName ?? order.orderNo}`}>
-          <PdiForm submitLabel="Save PDI and mark received" loading={pending === 'received'} onCancel={() => setPdiOpen(false)} onSubmit={(pdi) => run('received', pdi)} />
+          <PdiForm submitLabel="Save PDI and mark received" withReceivedDate loading={pending === 'received'} onCancel={() => setPdiOpen(false)} onSubmit={(pdi) => run('received', pdi)} />
         </Dialog>
       )}
       {handingOver && (

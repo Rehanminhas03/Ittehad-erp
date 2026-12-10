@@ -8780,7 +8780,7 @@
           },
           "remarks": {
             "type": "string",
-            "minLength": 1,
+            "nullable": true,
             "maxLength": 1000
           },
           "refundAmount": {
@@ -8790,8 +8790,7 @@
         },
         "required": [
           "cancelledBy",
-          "reason",
-          "remarks"
+          "reason"
         ]
       },
       "ChequeReceivedRequest": {
@@ -8926,6 +8925,10 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "receivedOn": {
+            "type": "string",
+            "nullable": true
           },
           "receivedByName": {
             "type": "string",
@@ -9211,6 +9214,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000
+          },
+          "receivedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
           }
         },
         "required": [
@@ -9319,6 +9327,12 @@
           "modelYear": {
             "type": "integer",
             "nullable": true
+          },
+          "receivedOn": {
+            "type": "string"
+          },
+          "daysInStock": {
+            "type": "integer"
           }
         },
         "required": [
@@ -9328,7 +9342,9 @@
           "registrationNo",
           "variant",
           "color",
-          "modelYear"
+          "modelYear",
+          "receivedOn",
+          "daysInStock"
         ]
       },
       "AllocationRequest": {
@@ -12167,6 +12183,14 @@
           },
           "vehicleEngineNo": {
             "type": "string",
+            "nullable": true
+          },
+          "vehicleReceivedOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleDaysInStock": {
+            "type": "integer",
             "nullable": true
           },
           "notes": {
@@ -34252,6 +34276,14 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
+                      "nullable": true
+                    },
                     "notes": {
                       "type": "string",
                       "nullable": true
@@ -39336,6 +39368,14 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
+                      "nullable": true
+                    },
                     "notes": {
                       "type": "string",
                       "nullable": true
@@ -39764,6 +39804,14 @@
                     },
                     "vehicleEngineNo": {
                       "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
                       "nullable": true
                     },
                     "notes": {
@@ -40205,6 +40253,14 @@
                     },
                     "vehicleEngineNo": {
                       "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
                       "nullable": true
                     },
                     "notes": {
@@ -40726,6 +40782,14 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
+                      "nullable": true
+                    },
                     "notes": {
                       "type": "string",
                       "nullable": true
@@ -41165,6 +41229,14 @@
                     },
                     "vehicleEngineNo": {
                       "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
                       "nullable": true
                     },
                     "notes": {
@@ -41608,6 +41680,14 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
+                      "nullable": true
+                    },
                     "notes": {
                       "type": "string",
                       "nullable": true
@@ -41870,7 +41950,7 @@
       "get": {
         "operationId": "listAllocatableVehicles",
         "summary": "Undelivered stock of the order's model at its dealership (bounded)",
-        "description": "Requires: sales.orders.allocate",
+        "description": "Requires: sales.orders.allocate | sales.orders.update",
         "tags": [
           "SalesOrder"
         ],
@@ -41942,7 +42022,7 @@
       "put": {
         "operationId": "allocateVehicle",
         "summary": "Allocate a stock vehicle to a booked order (draft, submitted or approved); a car it replaces goes back to stock",
-        "description": "Requires: sales.orders.allocate",
+        "description": "Requires: sales.orders.allocate | sales.orders.update",
         "tags": [
           "SalesOrder"
         ],
@@ -42119,6 +42199,14 @@
                     },
                     "vehicleEngineNo": {
                       "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
                       "nullable": true
                     },
                     "notes": {
@@ -42381,7 +42469,7 @@
       "delete": {
         "operationId": "releaseVehicle",
         "summary": "Release the allocated vehicle",
-        "description": "Requires: sales.orders.allocate",
+        "description": "Requires: sales.orders.allocate | sales.orders.update",
         "tags": [
           "SalesOrder"
         ],
@@ -42549,6 +42637,14 @@
                     },
                     "vehicleEngineNo": {
                       "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
                       "nullable": true
                     },
                     "notes": {
@@ -42990,6 +43086,14 @@
                     },
                     "vehicleEngineNo": {
                       "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleReceivedOn": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "vehicleDaysInStock": {
+                      "type": "integer",
                       "nullable": true
                     },
                     "notes": {

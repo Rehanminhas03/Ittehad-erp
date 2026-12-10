@@ -667,7 +667,7 @@ export const salesOrderEntity: EntityConfig = {
       const leadIds = rows.map((r) => r.leadId).filter((x): x is number => typeof x === 'number');
       const vehicleIds = rows.map((r) => r.vehicleId).filter((x): x is number => typeof x === 'number');
       const [vs, paid, ls] = await Promise.all([
-        vehicleIds.length ? ctx.tx.vehicle.findMany({ where: { id: { in: vehicleIds } }, select: { id: true, vin: true, engineNo: true } }) : [],
+        vehicleIds.length ? ctx.tx.vehicle.findMany({ where: { id: { in: vehicleIds } }, select: { id: true, vin: true, engineNo: true, createdAt: true, receivedOn: true } }) : [],
         // Payments received so far (the balance is what is still due).
         orderIds.length
           ? query<{ id: number; received: string }>(ctx.tx, sql`select sales_order_id::int as id, sum(amount)::text as received from sales.order_payment where ${inArray(sql`sales_order_id`, orderIds)} group by sales_order_id`)
@@ -678,6 +678,8 @@ export const salesOrderEntity: EntityConfig = {
           : [],
       ]);
       const vById = new Map(vs.map((v) => [v.id, v]));
+      // The day the car was received: the one entered, else the day it was registered in stock.
+      const receivedOnOf = (v?: { createdAt: Date; receivedOn: string | null }) => (v ? (v.receivedOn ? String(v.receivedOn).slice(0, 10) : new Date(v.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })) : null);
       const paidById = new Map(paid.map((p) => [p.id, p.received]));
       const lById = new Map(ls.map((l) => [l.id, l]));
       return named.map((r) => {
@@ -687,6 +689,8 @@ export const salesOrderEntity: EntityConfig = {
           ...r,
           vehicleVin: vById.get(r.vehicleId as number)?.vin ?? null,
           vehicleEngineNo: vById.get(r.vehicleId as number)?.engineNo ?? null,
+          vehicleReceivedOn: receivedOnOf(vById.get(r.vehicleId as number)),
+          vehicleDaysInStock: receivedOnOf(vById.get(r.vehicleId as number)) ? Math.max(0, Math.round((Date.parse(pakistanToday()) - Date.parse(receivedOnOf(vById.get(r.vehicleId as number))!)) / 86_400_000)) : null,
           amountReceived: received,
           balanceDue: subMoney(money2(r.totalAmount), received),
           customerType: l?.customerType ?? 'individual',

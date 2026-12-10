@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Badge, Button, Dialog, Section, Spinner, Textarea } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
-import { formatDateTime } from '@/shared/lib';
+import { formatDate, formatDateTime } from '@/shared/lib';
 import { P } from '../../../permissions';
 import { useCommentOnPdiMutation, useGetOrderPdiQuery, useRecordOrderPdiMutation } from '../../../salesApi';
 import { PdiForm } from './PdiForm';
@@ -37,7 +37,7 @@ export function OrderPdi({ orderId, dealershipId, branchId, hasCar }: { orderId:
         <>
           {data.receivedAt && (
             <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-800">
-              <b>Car received</b> on {formatDateTime(data.receivedAt)}
+              <b>Car received</b> on {data.receivedOn ? formatDate(data.receivedOn) : formatDateTime(data.receivedAt)}
               {data.receivedByName ? <> by <b>{data.receivedByName}</b></> : null}
               {' · '}
               {data.issue ? 'PDI: not clear' : data.recorded && data.done ? 'PDI: done' : data.recorded ? 'PDI: pending' : 'PDI: not done'}

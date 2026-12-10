@@ -35,7 +35,7 @@ export async function exportOrders(ctx: EntityCtx, q: z.output<typeof ExportQuer
                ${salesOrder.expectedDeliveryDate}::text as "expectedDelivery", ${salesOrder.expectedDeliveryByMonth} as "expectedDeliveryByMonth",
                ${salesOrder.clearanceStatus} as "clearance",
                -- The day the Delivery Team marked the car received (else the day its PDI was recorded).
-               coalesce((select (max(a.occurred_at) at time zone 'Asia/Karachi')::date::text from audit.audit_log a
+               coalesce(v.received_on::text, (select (max(a.occurred_at) at time zone 'Asia/Karachi')::date::text from audit.audit_log a
                           where a.entity_type = 'master.vehicle' and a.entity_id = v.id::text and a.action = 'status.update' and a.changes->>'status' = 'received'),
                         (${salesOrder.pdiRecordedAt} at time zone 'Asia/Karachi')::date::text) as "receivedOn",
                dl.scheduled_date::text as "deliveryScheduled", dl.delivered_on::text as "deliveredOn",
@@ -91,7 +91,7 @@ export async function exportStockSheet(ctx: EntityCtx, q: { dealershipId?: numbe
     sql`select ${vehicle.id}::int as "vehicleId", m.brand || ' ' || m.name as "model", ${vehicle.variant} as "variant", ${vehicle.color} as "color",
                ${vehicle.engineNo} as "engineNo", ${vehicle.vin} as "chassisNo", ${vehicle.status} as "status", ${vehicle.stockRemarks} as "remarks",
                so.id::int as "orderId", so.order_no as "orderNo", so.pbo_no as "pboNo", c.full_name as "customerName",
-               coalesce((select (max(a.occurred_at) at time zone 'Asia/Karachi')::date::text from audit.audit_log a
+               coalesce(${vehicle.receivedOn}::text, (select (max(a.occurred_at) at time zone 'Asia/Karachi')::date::text from audit.audit_log a
                           where a.entity_type = 'master.vehicle' and a.entity_id = ${vehicle.id}::text and a.action = 'status.update' and a.changes->>'status' = 'received'),
                         (${vehicle.createdAt} at time zone 'Asia/Karachi')::date::text) as "receivedOn"
           from ${vehicle}

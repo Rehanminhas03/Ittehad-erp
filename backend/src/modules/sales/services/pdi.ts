@@ -5,7 +5,8 @@
  * Manager, the Manager, the Sales Admin) sees it, and can comment on it, like the follow-up comments.
  */
 import type { EntityCtx, Row } from '../../../entity/types';
-import { conflict, forbidden } from '../../../lib/errors';
+import { pakistanToday } from '../../../lib/dates';
+import { conflict, forbidden, validationError } from '../../../lib/errors';
 import type { z } from '../../../lib/zod';
 import { orders } from '../entities';
 import { SalesPerm as P } from '../permissions';
@@ -15,6 +16,14 @@ const targetOf = (o: Record<string, unknown>) => ({ dealershipId: o.dealershipId
 
 /** done | pending | issue, from the PDI form (an issue found means the PDI is not clear). */
 export const pdiStatusOf = (p: { done: boolean; issue: boolean }) => (p.issue ? 'issue' : p.done ? 'done' : 'pending');
+
+/** The day a car was received: the one typed (never in the future), else today. */
+export async function setReceivedOn(ctx: EntityCtx, vehicleId: number, day: string | null | undefined) {
+  const today = pakistanToday();
+  const on = day || today;
+  if (on > today) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The day the car was received cannot be in the future' }]);
+  await ctx.tx.vehicle.update({ where: { id: vehicleId }, data: { receivedOn: new Date(`${on}T00:00:00Z`) }, select: { id: true } });
+}
 
 /** The PDI on the car itself (free stock has no order to carry it). */
 export async function saveVehiclePdi(ctx: EntityCtx, vehicleId: number, input: z.output<typeof PdiBody>) {
@@ -77,7 +86,8 @@ export async function getPdi(ctx: EntityCtx, orderId: number) {
   const ids = [...new Set([full?.pdiRecordedById, receivedById, handedById, ...comments.map((c) => c.createdById)].filter((x): x is number => typeof x === 'number'))];
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } }) : [];
   const name = new Map(users.map((u) => [u.id, u.fullName]));
-  const car = o.vehicleId ? await ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { status: true } }) : null;
+  const car = o.vehicleId ? await ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { status: true, receivedOn: true } }) : null;
+  const receivedAt = rec?.occurredAt ?? full?.pdiRecordedAt ?? null;
   return {
     recorded: !!full?.pdiRecordedAt,
     done: full?.pdiDone ?? false,
@@ -85,7 +95,8 @@ export async function getPdi(ctx: EntityCtx, orderId: number) {
     notes: full?.pdiNotes ?? null,
     recordedAt: full?.pdiRecordedAt ?? null,
     recordedByName: full?.pdiRecordedById ? (name.get(full.pdiRecordedById) ?? null) : null,
-    receivedAt: rec?.occurredAt ?? full?.pdiRecordedAt ?? null,
+    receivedAt,
+    receivedOn: car?.receivedOn ? String(car.receivedOn).slice(0, 10) : receivedAt ? new Date(receivedAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }) : null,
     receivedByName: receivedById ? (name.get(receivedById) ?? null) : null,
     deliveredAt: handed ? (handed.deliveredAt ?? (handed.deliveredOn ? new Date(`${String(handed.deliveredOn).slice(0, 10)}T00:00:00Z`) : null)) : null,
     deliveredByName: handedById ? (name.get(Number(handedById)) ?? null) : null,

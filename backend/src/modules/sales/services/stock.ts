@@ -7,7 +7,7 @@ import { findVehicleByIdentifiers } from '../../master/repository';
 import { orders, salesOrderEntity, stock } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { PdiBody, StockVehicleCreate } from '../schemas';
-import { saveVehiclePdi, savePdi } from './pdi';
+import { saveVehiclePdi, savePdi, setReceivedOn } from './pdi';
 import { LIVE_ORDER_STATES, setVehicleStatus } from './orders';
 
 /**
@@ -54,6 +54,7 @@ export async function receiveStockVehicle(ctx: EntityCtx, input: z.output<typeof
   await ctx.audit({ entityType: 'sales.stock_vehicle', entityId: v.id, action: 'create', dealershipId, branchId: null, changes: input });
 
   if (fields.pdi) await saveVehiclePdi(ctx, v.id, fields.pdi);
+  if (o) await setReceivedOn(ctx, v.id, fields.pdi?.receivedOn);
   if (o) {
     await ctx.tx.salesOrder.update({ where: { id: o.id }, data: { vehicleId: v.id, updatedById: ctx.access.userId } });
     if (fields.pdi) await savePdi(ctx, { ...o, vehicleId: v.id }, fields.pdi);
@@ -83,6 +84,7 @@ export async function receiveIncomingVehicle(ctx: EntityCtx, vehicleId: number, 
   const o = await ctx.tx.salesOrder.findFirst({ where: { vehicleId, status: { not: 'cancelled' } }, select: { id: true } });
   if (o) await savePdi(ctx, await orders.findById(ctx, o.id), input);
   await setVehicleStatus(ctx, vehicleId, 'received', dealershipId);
+  await setReceivedOn(ctx, vehicleId, input.receivedOn);
   await ctx.audit({ entityType: 'sales.stock_vehicle', entityId: vehicleId, action: 'received', dealershipId, branchId: null, changes: { status: { from: row.status, to: 'received' }, pdi: input } });
   return stock.get(ctx, vehicleId);
 }
