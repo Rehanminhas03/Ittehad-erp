@@ -225,6 +225,16 @@ function allocations(ctx: EntityCtx, where: SQL) {
   );
 }
 
+/** The invoice is given to the customer on credit (to be paid later), or the credit mark is taken off. */
+export async function setInvoiceCredit(ctx: EntityCtx, invoiceId: number, onCredit: boolean) {
+  const inv = await invoices.findVisible(ctx, invoiceId, { lock: true });
+  if (!ctx.access.canIn(P.invoicesIssue, { dealershipId: inv.dealershipId as number, branchId: (inv.branchId as number | null) ?? null })) throw forbidden();
+  if (onCredit && !['issued', 'partially_paid'].includes(inv.status as string)) throw conflict('Issue the invoice first: only an issued invoice that is not fully paid can be on credit');
+  await ctx.tx.invoice.update({ where: { id: invoiceId }, data: { onCredit, updatedById: ctx.access.userId }, select: { id: true } });
+  await ctx.audit({ entityType: 'accounts.invoice', entityId: invoiceId, action: onCredit ? 'credit.set' : 'credit.clear', dealershipId: inv.dealershipId as number, branchId: (inv.branchId as number | null) ?? null, changes: { invoiceNo: inv.invoiceNo, onCredit } });
+  return invoices.get(ctx, invoiceId);
+}
+
 export async function invoiceAllocations(ctx: EntityCtx, invoiceId: number) {
   await invoices.findVisible(ctx, invoiceId);
   return allocations(ctx, eq(paymentAllocation.invoiceId, invoiceId));

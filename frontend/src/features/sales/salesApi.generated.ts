@@ -2,6 +2,7 @@ import { baseApi as api } from "../../shared/api/baseApi";
 export const addTagTypes = [
   "Lead",
   "Quotation",
+  "Referrers",
   "PPF commission",
   "PPF form",
   "PpfSlot",
@@ -236,6 +237,12 @@ const injectedRtkApi = api
         }),
         providesTags: ["Quotation"],
       }),
+      listReferrers: build.query<ListReferrersApiResponse, ListReferrersApiArg>(
+        {
+          query: () => ({ url: `/api/sales/referrers` }),
+          providesTags: ["Referrers"],
+        },
+      ),
       listPpfCommission: build.query<
         ListPpfCommissionApiResponse,
         ListPpfCommissionApiArg
@@ -2570,6 +2577,10 @@ export type GetQuotationDocumentApiResponse =
 export type GetQuotationDocumentApiArg = {
   id: number;
 };
+export type ListReferrersApiResponse = /** status 200 Success */ {
+  names: string[];
+};
+export type ListReferrersApiArg = void;
 export type ListPpfCommissionApiResponse =
   /** status 200 Success */ PpfCommission;
 export type ListPpfCommissionApiArg = {
@@ -6560,6 +6571,8 @@ export const {
   useCreateStandaloneQuotationMutation,
   useGetQuotationDocumentQuery,
   useLazyGetQuotationDocumentQuery,
+  useListReferrersQuery,
+  useLazyListReferrersQuery,
   useListPpfCommissionQuery,
   useLazyListPpfCommissionQuery,
   useGetPpfPaymentsQuery,

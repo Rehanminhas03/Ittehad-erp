@@ -1,4 +1,5 @@
 import { ColorSelect } from '../components/ColorSelect';
+import { ReferredBySelect } from '../components/ReferredBySelect';
 import { type FilerStatus, FilerStatusInput, filerLabel } from '../leads/components/FilerStatusInput';
 import { z } from 'zod';
 import { Link } from 'react-router';
@@ -226,7 +227,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { name: 'contactDesignation', label: "Contact's designation", type: 'text', visible: (_perm, row) => !!(row as SalesOrder | undefined)?.leadId },
       { name: 'purchaseOrderNo', label: 'Purchase order no.', type: 'text', visible: (_perm, row) => !!(row as SalesOrder | undefined)?.leadId },
       { name: 'salespersonId', label: 'Salesperson', type: 'select', required: true, useOptions: useOrderSalespersonOptions },
-      { name: 'referredBy', label: 'Referred by', type: 'text' },
+      { name: 'referredBy', label: 'Referred by', type: 'custom', render: ({ id, value, onChange }) => <ReferredBySelect id={id} value={String(value ?? '')} onChange={onChange} /> },
       { name: 'modelId', label: 'Model', type: 'select', required: true, useOptions: useVehicleModelOptions },
       { name: 'variant', label: 'Variant', type: 'text' },
       {

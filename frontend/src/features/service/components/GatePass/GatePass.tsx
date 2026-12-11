@@ -21,11 +21,11 @@ export function GatePassButton({ jobCardId }: { jobCardId: number }) {
   const { data: invoices, isLoading: invoicesLoading } = useListInvoicesQuery({ sourceType: 'job_card', sourceId: jobCardId, pageSize: 10, sort: '-createdAt' }, { skip: !canSeeInvoices });
   const live = invoices?.items.find((i) => !['void', 'cancelled'].includes(i.status));
   // Service done, and paid; a job card with no invoice (free work) needs no payment.
-  const eligible = jobCard?.status === 'completed' && !invoicesLoading && (live ? live.status === 'paid' : true);
+  const eligible = jobCard?.status === 'completed' && !invoicesLoading && (live ? live.status === 'paid' || !!live.onCredit : true);
   if (!jobCard) return null;
   if (!eligible)
     return jobCard.status === 'completed' && !invoicesLoading ? (
-      <Button size="sm" variant="secondary" disabled title="The gate pass is given once the invoice is paid">
+      <Button size="sm" variant="secondary" disabled title="The gate pass is given once the invoice is paid or given on credit">
         Gate pass (after payment)
       </Button>
     ) : null;

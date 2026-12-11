@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, Spinner } from '@/shared/components/ui';
-import { formatMoney } from '@/shared/lib';
+import { formatMoney, GOODS_TAX_PERCENT, withGoodsTax } from '@/shared/lib';
 import { type Part, useListPartsQuery } from '../../partsApi';
 
 /**
@@ -59,7 +59,10 @@ export function PartPicker({ onPick, placeholder = 'Search part number or name, 
                     <span className="block font-mono text-xs text-slate-900">{p.partNo}</span>
                     <span className="block truncate text-slate-600">{p.description}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-slate-500 tabular-nums">{formatMoney(p.sellingPrice)}</span>
+                  <span className="shrink-0 text-right text-xs text-slate-500 tabular-nums">
+                    <span className="block">{formatMoney(p.sellingPrice)} + {GOODS_TAX_PERCENT}% tax</span>
+                    <span className="block font-medium text-slate-700">{formatMoney(String(withGoodsTax(Number(p.sellingPrice))))}</span>
+                  </span>
                 </button>
               </li>
             ))

@@ -50,6 +50,17 @@ const injectedRtkApi = api
         }),
         providesTags: ["Invoice"],
       }),
+      setInvoiceCredit: build.mutation<
+        SetInvoiceCreditApiResponse,
+        SetInvoiceCreditApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/accounts/invoices/${queryArg.id}/credit`,
+          method: "PUT",
+          body: queryArg.invoiceCreditRequest,
+        }),
+        invalidatesTags: ["Invoice"],
+      }),
       createPayment: build.mutation<
         CreatePaymentApiResponse,
         CreatePaymentApiArg
@@ -414,6 +425,7 @@ export type CreateInvoiceFromSourceApiResponse = /** status 201 Success */ {
   totalAmount: string;
   amountPaid: string;
   notes: string | null;
+  onCredit?: boolean;
   journalEntryId: number | null;
   status: "draft" | "issued" | "partially_paid" | "paid" | "void" | "cancelled";
   createdAt: string;
@@ -441,6 +453,35 @@ export type ListInvoicePaymentsApiResponse =
   /** status 200 Success */ PaymentAllocation[];
 export type ListInvoicePaymentsApiArg = {
   id: number;
+};
+export type SetInvoiceCreditApiResponse = /** status 200 Success */ {
+  id: number;
+  dealershipId: number;
+  branchId: number | null;
+  invoiceNo: string;
+  kind: "vehicle_sale" | "service" | "parts_sale";
+  customerId: number;
+  customerName?: string | null;
+  sourceType: string;
+  sourceId: number;
+  sourceNo: string | null;
+  invoiceDate: string;
+  dueDate: string;
+  subtotal: string;
+  taxAmount: string;
+  totalAmount: string;
+  amountPaid: string;
+  notes: string | null;
+  onCredit?: boolean;
+  journalEntryId: number | null;
+  status: "draft" | "issued" | "partially_paid" | "paid" | "void" | "cancelled";
+  createdAt: string;
+  updatedAt: string;
+  availableActions: string[];
+};
+export type SetInvoiceCreditApiArg = {
+  id: number;
+  invoiceCreditRequest: InvoiceCreditRequest;
 };
 export type CreatePaymentApiResponse = /** status 201 Success */ {
   id: number;
@@ -718,6 +759,7 @@ export type Invoice = {
   totalAmount: string;
   amountPaid: string;
   notes: string | null;
+  onCredit?: boolean;
   journalEntryId: number | null;
   status: "draft" | "issued" | "partially_paid" | "paid" | "void" | "cancelled";
   createdAt: string;
@@ -739,6 +781,9 @@ export type PaymentAllocation = {
   invoiceId: number;
   invoiceNo: string;
   amount: string;
+};
+export type InvoiceCreditRequest = {
+  onCredit: boolean;
 };
 export type PaymentCreate = {
   dealershipId: number;
@@ -1007,6 +1052,7 @@ export const {
   useLazyListInvoicesQuery,
   useListInvoicePaymentsQuery,
   useLazyListInvoicePaymentsQuery,
+  useSetInvoiceCreditMutation,
   useCreatePaymentMutation,
   useListPaymentsQuery,
   useLazyListPaymentsQuery,

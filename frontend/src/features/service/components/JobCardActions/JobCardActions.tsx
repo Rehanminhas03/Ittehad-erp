@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useListInvoicesQuery } from '@/features/accounts/accountsApi';
 import { CustomerPaid } from '@/features/accounts/components/CustomerPaid';
 import { InvoicePrintButton } from '@/features/accounts/components/InvoicePrint';
-import { Button, Dialog, Field, Input } from '@/shared/components/ui';
+import { Badge, Button, Dialog, Field, Input } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { GatePassButton } from '../GatePass';
 import { P } from '../../permissions';
@@ -40,6 +40,7 @@ export function JobCardActions({ jobCard }: { jobCard: JobCard }) {
     <>
       <div className="flex flex-wrap items-center gap-2">
         {live && live.status === 'paid' && <span className="text-sm font-medium text-emerald-700">Paid</span>}
+        {live && live.onCredit && live.status !== 'paid' && <Badge tone="amber">Payment on credit</Badge>}
         {completed && live && <CustomerPaid invoice={live} />}
         {live && <InvoicePrintButton invoice={live} label="Print invoice" />}
         {live && (

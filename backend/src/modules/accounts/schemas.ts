@@ -109,11 +109,14 @@ export const InvoiceSchema = z.object({
   totalAmount: z.string(),
   amountPaid: z.string(),
   notes: z.string().nullable(),
+  /** Given on credit: issued to the customer, payment to follow. */
+  onCredit: z.boolean().optional(),
   journalEntryId: Id.nullable(),
   status: z.enum(INVOICE_STATES),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
+export const InvoiceCreditBody = z.object({ onCredit: z.boolean() }).openapi('InvoiceCreditRequest');
 export const INVOICE_SOURCES = ['sales_order', 'job_card'] as const;
 export const InvoiceFromSource = z
   .object({ sourceType: z.enum(INVOICE_SOURCES), sourceId: Id, notes: optionalText(2000) })

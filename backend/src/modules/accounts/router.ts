@@ -9,6 +9,7 @@ import * as reports from './reports';
 import {
   AgingQuery,
   AllocatePaymentBody,
+  InvoiceCreditBody,
   InvoiceFromSource,
   InvoiceSchema,
   JournalEntrySchema,
@@ -52,6 +53,17 @@ const invoiceActions = new ApiRouter('/accounts/invoices', 'Invoice')
     params: IdParam,
     response: z.array(PaymentAllocationSchema),
     handler: (ctx) => svc.invoiceAllocations(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'put',
+    path: '/:id/credit',
+    operationId: 'setInvoiceCredit',
+    summary: 'Give the invoice to the customer on credit (to be paid later), or take the credit mark off',
+    permission: P.invoicesIssue,
+    params: IdParam,
+    body: InvoiceCreditBody,
+    response: withActions(InvoiceSchema),
+    handler: (ctx) => svc.setInvoiceCredit(ctx, ctx.params.id, ctx.body.onCredit),
   });
 
 const paymentActions = new ApiRouter('/accounts/payments', 'Payment')

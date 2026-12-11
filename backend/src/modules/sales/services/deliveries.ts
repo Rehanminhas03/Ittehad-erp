@@ -172,6 +172,9 @@ async function typedOrderCnic(ctx: EntityCtx, orderId: number) {
   return null;
 }
 
+/** The roles whose holders sell cars: only they are named as the salesperson on the delivery documents. */
+const SELLING_ROLES = ['Salesperson', 'Assistant Manager', 'Sales Manager'];
+
 /** The Vehicle Delivery Acceptance Note of an order: filled from the order, its car and the customer; the receiver is typed in when printed. */
 export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
   const o = await orders.findVisible(ctx, orderId);
@@ -180,15 +183,17 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     ctx.tx.vehicleModel.findFirst({ where: { id: o.modelId as number }, select: { brand: true, name: true } }),
     ctx.tx.customer.findFirst({ where: { id: o.customerId as number }, select: { fullName: true, mobile: true, address: true, cnic: true, email: true, city: true } }),
     ctx.tx.dealership.findFirst({ where: { id: o.dealershipId as number }, select: { name: true, code: true, brand: true } }),
-    o.leadId ? ctx.tx.lead.findFirst({ where: { id: o.leadId as number }, select: { customerType: true, companyName: true, email: true, city: true } }) : null,
+    o.leadId ? ctx.tx.lead.findFirst({ where: { id: o.leadId as number }, select: { customerType: true, companyName: true, email: true, city: true, referredBy: true } }) : null,
   ]);
   // Not on the customer: the CNIC, address and email written on the customer's PPF voucher.
   const ppf = (!buyer?.cnic || !buyer?.address || !buyer?.email) && o.leadId ? await ctx.tx.ppfForm.findFirst({ where: { leadId: o.leadId as number }, select: { customerCnic: true, customerAddress: true, customerEmail: true }, orderBy: { id: 'desc' } }) : null;
   // The SSI form: who sold the car, and when it was handed over.
-  const [seller, handed] = await Promise.all([
+  const [seller, sellerRoles, handed] = await Promise.all([
     o.salespersonId ? ctx.tx.user.findFirst({ where: { id: o.salespersonId as number }, select: { fullName: true } }) : null,
+    o.salespersonId ? ctx.tx.userRole.findMany({ where: { userId: o.salespersonId as number }, select: { role: { select: { name: true } } } }) : [],
     ctx.tx.delivery.findFirst({ where: { salesOrderId: orderId, status: 'delivered' }, select: { deliveredOn: true, odometerKm: true }, orderBy: { id: 'desc' } }),
   ]);
+  const referrer = ((o.referredBy as string | null | undefined) || corp?.referredBy || '').trim().replace(/\s+/g, ' ') || null;
   return {
     dealership: { name: dealer?.name ?? '', code: dealer?.code ?? '', brand: dealer?.brand ?? '' },
     pboNo: (o.pboNo as string | null) ?? null,
@@ -201,7 +206,9 @@ export async function acceptanceNote(ctx: EntityCtx, orderId: number) {
     address: buyer?.address || ppf?.customerAddress || null,
     ownerEmail: buyer?.email || corp?.email || ppf?.customerEmail || null,
     city: buyer?.city || corp?.city || null,
-    salesperson: seller?.fullName ?? null,
+    // Who referred the customer is the salesperson on the documents; otherwise the order's salesperson, but only a real salesperson
+    // (the Sales Admin who typed the order in is not one).
+    salesperson: referrer || (sellerRoles.some((r) => SELLING_ROLES.includes(r.role.name)) ? (seller?.fullName ?? null) : null),
     deliveredOn: handed?.deliveredOn ? String(handed.deliveredOn).slice(0, 10) : null,
     odometerKm: handed?.odometerKm ?? null,
     vehicle: {

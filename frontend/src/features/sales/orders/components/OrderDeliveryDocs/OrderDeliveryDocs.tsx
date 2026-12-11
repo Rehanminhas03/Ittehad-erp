@@ -439,33 +439,39 @@ export function AcceptanceNoteDialog({ order, kind = 'acceptance', dealershipId,
 }
 
 /** One line of the list of documents: its name, what it is, and a button. */
-function DocRow({ kind, onOpen, button }: { kind: DeliveryDocKind; onOpen: () => void; button: string }) {
+function DocRow({ kind, onOpen, button, saved }: { kind: DeliveryDocKind; onOpen: () => void; button: string; saved?: DeliveryDocument }) {
   const d = DOCS[kind];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200">
       <div>
-        <p className="text-sm font-semibold text-slate-900">{d.title}</p>
-        <p className="text-xs text-slate-600">{d.text}</p>
+        <p className="text-sm font-semibold text-slate-900">
+          {d.title}
+          {saved && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Saved ✓</span>}
+        </p>
+        <p className="text-xs text-slate-600">{saved ? `Saved ${formatDateTime(saved.updatedAt)}${saved.updatedByName ? ` by ${saved.updatedByName}` : ''}: it opens with the details that were entered.` : d.text}</p>
       </div>
       <Button size="sm" onClick={onOpen}>
         <PrintIcon />
-        {button}
+        {saved ? 'Open saved' : button}
       </Button>
     </div>
   );
 }
 
 /** The one button that opens every document filled in, to print them all together. */
-function AllRow({ onOpen }: { onOpen: () => void }) {
+function AllRow({ onOpen, saved }: { onOpen: () => void; saved?: DeliveryDocument }) {
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3.5 ring-1 ring-brand-200">
       <div>
-        <p className="text-sm font-semibold text-slate-900">All documents together</p>
+        <p className="text-sm font-semibold text-slate-900">
+          All documents together
+          {saved && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Saved ✓</span>}
+        </p>
         <p className="text-xs text-slate-600">Opens every document filled in, document by document, and prints them all in one go (8 pages: the SSI form, then the 2-page New Vehicle Delivery form).</p>
       </div>
       <Button size="sm" onClick={onOpen}>
         <PrintIcon />
-        Open and print all
+        {saved ? 'Open saved' : 'Open and print all'}
       </Button>
     </div>
   );
@@ -527,6 +533,14 @@ function SavedDocs({ orderId, search, onOpen }: { orderId?: number; search?: str
   );
 }
 
+/** The latest saved document of each kind for an order: opening a document again shows what was saved. */
+function useSavedByKind(orderId: number | undefined) {
+  const { data } = useListDeliveryDocumentsQuery({ orderId }, { skip: !orderId });
+  const byKind = new Map<DeliveryDocKind, DeliveryDocument>();
+  for (const d of [...(data ?? [])].sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))) byKind.set(d.kind as DeliveryDocKind, d);
+  return byKind;
+}
+
 /** Who received the car: the receiver's name and contact from the latest saved delivery document of the order. */
 function ReceiverLine({ orderId }: { orderId: number }) {
   const { data } = useListDeliveryDocumentsQuery({ orderId });
@@ -545,16 +559,17 @@ function ReceiverLine({ orderId }: { orderId: number }) {
 export function OrderDeliveryDocs({ order }: { order: SalesOrder }) {
   const perm = usePermission();
   const [open, setOpen] = useState<{ kind: DeliveryDocKind; saved?: DeliveryDocument; viewOnly?: boolean } | null>(null);
+  const savedBy = useSavedByKind(order.id);
   // These are Jetour's own forms.
   const brand = [P.ordersViewAll, P.ordersViewOwn].flatMap((c) => perm.dealershipsFor(c)).find((d) => d.id === order.dealershipId)?.brand;
   if (brand !== 'Jetour' || !order.vehicleId || order.status === 'cancelled') return null;
   return (
     <Section compact title="Delivery documents">
       <ReceiverLine orderId={order.id} />
-      <AllRow onOpen={() => setOpen({ kind: 'all' })} />
+      <AllRow saved={savedBy.get('all')} onOpen={() => setOpen({ kind: 'all', saved: savedBy.get('all') })} />
       <div className="space-y-2">
         {KINDS.map((k) => (
-          <DocRow key={k} kind={k} onOpen={() => setOpen({ kind: k })} button="Open and print" />
+          <DocRow key={k} kind={k} saved={savedBy.get(k)} onOpen={() => setOpen({ kind: k, saved: savedBy.get(k) })} button="Open and print" />
         ))}
       </div>
       <h3 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Saved for this order</h3>
@@ -619,6 +634,7 @@ export function CarDocumentsButton({ orderId }: { orderId: number }) {
   const [list, setList] = useState(false);
   const [open, setOpen] = useState<{ kind: DeliveryDocKind; saved?: DeliveryDocument; viewOnly?: boolean } | null>(null);
   const { data: order, error } = useGetSalesOrderQuery({ id: orderId }, { skip: !list && !open });
+  const savedBy = useSavedByKind(orderId);
   // One window at a time: the list steps aside for the document and comes back when it is closed.
   const pick = (next: { kind: DeliveryDocKind; saved?: DeliveryDocument; viewOnly?: boolean }) => {
     setList(false);
@@ -653,10 +669,10 @@ export function CarDocumentsButton({ orderId }: { orderId: number }) {
               <Spinner className="mx-auto my-6 size-5 text-slate-400" />
             ) : (
               <>
-                <AllRow onOpen={() => pick({ kind: 'all' })} />
+                <AllRow saved={savedBy.get('all')} onOpen={() => pick({ kind: 'all', saved: savedBy.get('all') })} />
                 <div className="space-y-2">
                   {KINDS.map((k) => (
-                    <DocRow key={k} kind={k} onOpen={() => pick({ kind: k })} button="Open and print" />
+                    <DocRow key={k} kind={k} saved={savedBy.get(k)} onOpen={() => pick({ kind: k, saved: savedBy.get(k) })} button="Open and print" />
                   ))}
                 </div>
               </>

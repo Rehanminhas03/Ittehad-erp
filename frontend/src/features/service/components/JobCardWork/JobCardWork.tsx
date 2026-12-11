@@ -8,6 +8,7 @@ import { ServiceIncludes } from '../ServiceIncludes';
 import { LineItemsTable, type LineDraft } from '@/shared/components';
 import { Badge, Button, Checkbox, Section, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
+import { formatMoney, GOODS_TAX_PERCENT, goodsTax, withGoodsTax } from '@/shared/lib';
 import { LINE_KINDS, P } from '../../permissions';
 import {
   type JobCard,
@@ -86,7 +87,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
               {l.source === 'estimate' && 'From approved estimate'}
               {l.source === 'schedule' && 'Scheduled service'}
               {!l.billable && <> · <Badge tone="green">Free of charge</Badge></>}
-              {l.billable && (l.kind === 'part' || l.kind === 'lubricant' || l.kind === 'accessory') && <> · <Badge tone="amber">Charged to the customer</Badge> · <Badge tone="gray">Tax 18%</Badge></>}
+              {l.billable && (l.kind === 'part' || l.kind === 'lubricant' || l.kind === 'accessory') && <> · <Badge tone="amber">Charged to the customer</Badge> · <span className="tabular-nums">{formatMoney(l.amount ?? '0')} + {GOODS_TAX_PERCENT}% tax {formatMoney(String(goodsTax(Number(l.amount ?? 0))))} = <b>{formatMoney(String(withGoodsTax(Number(l.amount ?? 0))))}</b></span></>}
               {l.scheduleItemId && <ServiceIncludes scheduleItemId={l.scheduleItemId} />}
               {l.source === 'parts' && l.partNo && !closed && perm.canIn('parts.requests.create', jobCard.dealershipId, jobCard.branchId) && (
                 <div className="mt-1">

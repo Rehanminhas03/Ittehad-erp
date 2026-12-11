@@ -346,6 +346,15 @@ const quotationActions = new ApiRouter('/sales/quotations', 'Quotation')
   response: QuotationDocumentSchema,
   handler: (ctx) => svc.quotationDocument(ctx, ctx.params.id),
 });
+const referrerRoutes = new ApiRouter('/sales/referrers', 'Referrers').route({
+  method: 'get',
+  path: '/',
+  operationId: 'listReferrers',
+  summary: 'The names offered in "Referred by": the starting names and every name typed on a lead or an order',
+  permission: [P.leadsConvertOwn, P.leadsViewAll, P.leadsViewOwn, P.ordersUpdate, P.ordersViewAll],
+  response: z.object({ names: z.array(z.string()) }),
+  handler: (ctx) => svc.listReferrers(ctx),
+});
 const ppfCommissionRoutes = new ApiRouter('/sales/ppf-commission', 'PPF commission').route({
   method: 'get',
   path: '/',
@@ -1368,6 +1377,7 @@ const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation'
 export const salesRouters = [
   commissionActions,
   ppfCommissionRoutes,
+  referrerRoutes,
   cancellationActions,
   leaveActions,
   dashboardActions,

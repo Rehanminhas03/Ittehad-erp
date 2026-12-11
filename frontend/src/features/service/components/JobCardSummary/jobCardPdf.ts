@@ -228,6 +228,12 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   const voice = doc.splitTextToSize(`Voice of Customer : ${visit.complaints ?? ''}`.toUpperCase().replace('VOICE OF CUSTOMER', 'Voice of Customer'), W) as string[];
   voice.forEach((l, i) => text(l, M, y + i * 4.2, { bold: true, size: 9 }));
   y += voice.length * 4.2 + 3;
+  // What the advisor wrote on the job card (the notes) is printed too.
+  if (jc.notes?.trim()) {
+    const noteLines = doc.splitTextToSize(`Notes : ${jc.notes.trim()}`, W) as string[];
+    noteLines.forEach((l, i) => text(l, M, y + i * 4.2, { size: 9 }));
+    y += noteLines.length * 4.2 + 3;
+  }
   // Ruled lines to write more by hand.
   doc.setDrawColor(90, 90, 90);
   for (let i = 0; i < 2; i++) {

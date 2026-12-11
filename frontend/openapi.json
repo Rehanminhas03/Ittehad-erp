@@ -119,6 +119,17 @@
           "amount"
         ]
       },
+      "InvoiceCreditRequest": {
+        "type": "object",
+        "properties": {
+          "onCredit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onCredit"
+        ]
+      },
       "PaymentCreate": {
         "type": "object",
         "properties": {
@@ -1234,6 +1245,9 @@
           "notes": {
             "type": "string",
             "nullable": true
+          },
+          "onCredit": {
+            "type": "boolean"
           },
           "journalEntryId": {
             "type": "integer",
@@ -20559,6 +20573,9 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "onCredit": {
+                      "type": "boolean"
+                    },
                     "journalEntryId": {
                       "type": "integer",
                       "nullable": true,
@@ -20849,6 +20866,213 @@
                   "items": {
                     "$ref": "#/components/schemas/PaymentAllocation"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/invoices/{id}/credit": {
+      "put": {
+        "operationId": "setInvoiceCredit",
+        "summary": "Give the invoice to the customer on credit (to be paid later), or take the credit mark off",
+        "description": "Requires: accounts.invoices.issue",
+        "tags": [
+          "Invoice"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "dealershipId": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "branchId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "invoiceNo": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "vehicle_sale",
+                        "service",
+                        "parts_sale"
+                      ]
+                    },
+                    "customerId": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "customerName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "sourceType": {
+                      "type": "string"
+                    },
+                    "sourceId": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "sourceNo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "invoiceDate": {
+                      "type": "string"
+                    },
+                    "dueDate": {
+                      "type": "string"
+                    },
+                    "subtotal": {
+                      "type": "string"
+                    },
+                    "taxAmount": {
+                      "type": "string"
+                    },
+                    "totalAmount": {
+                      "type": "string"
+                    },
+                    "amountPaid": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "onCredit": {
+                      "type": "boolean"
+                    },
+                    "journalEntryId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "issued",
+                        "partially_paid",
+                        "paid",
+                        "void",
+                        "cancelled"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "availableActions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "dealershipId",
+                    "branchId",
+                    "invoiceNo",
+                    "kind",
+                    "customerId",
+                    "sourceType",
+                    "sourceId",
+                    "sourceNo",
+                    "invoiceDate",
+                    "dueDate",
+                    "subtotal",
+                    "taxAmount",
+                    "totalAmount",
+                    "amountPaid",
+                    "notes",
+                    "journalEntryId",
+                    "status",
+                    "createdAt",
+                    "updatedAt",
+                    "availableActions"
+                  ]
                 }
               }
             }
@@ -34861,6 +35085,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuotationDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/referrers": {
+      "get": {
+        "operationId": "listReferrers",
+        "summary": "The names offered in \"Referred by\": the starting names and every name typed on a lead or an order",
+        "description": "Requires: sales.leads.convert_own | sales.leads.view_all | sales.leads.view_own | sales.orders.update | sales.orders.view_all",
+        "tags": [
+          "Referrers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "names": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "names"
+                  ]
                 }
               }
             }

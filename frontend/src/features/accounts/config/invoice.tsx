@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { z } from 'zod';
-import { StatusBadge } from '@/shared/components/ui';
+import { Badge, StatusBadge } from '@/shared/components/ui';
 import { dealershipFilter, type EntityViewConfig, mono, muted, optionalText, statusFilter, strong } from '@/shared/entity';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
 import {
@@ -65,7 +65,13 @@ export const invoiceView: EntityViewConfig<Invoice> = {
       },
       { key: 'totalAmount', header: 'Total', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (i) => formatMoney(i.totalAmount) },
       { key: 'balance', header: 'Balance', className: 'text-right tabular-nums', render: (i) => (outstanding(i) > 0 && !['void', 'cancelled'].includes(i.status) ? formatMoney(outstanding(i)) : muted('—')) },
-      { key: 'status', header: 'Status', sortKey: 'status', render: (i) => <StatusBadge status={i.status} /> },
+      { key: 'status', header: 'Status', sortKey: 'status', render: (i) => (
+          <span className="flex flex-wrap items-center gap-1">
+            <StatusBadge status={i.status} />
+            {i.onCredit && i.status !== 'paid' && <Badge tone="amber">On credit</Badge>}
+          </span>
+        ),
+      },
       { key: 'print', header: '', className: 'w-10 text-right', render: (i) => <InvoicePrintButton invoice={i} /> },
     ],
   },
@@ -92,6 +98,7 @@ export const invoiceView: EntityViewConfig<Invoice> = {
       { label: 'Due', value: (i) => <span className={overdue(i) ? 'font-medium text-red-600' : undefined}>{formatDate(i.dueDate)}</span> },
       { label: 'Total', value: (i) => <span className="font-semibold">{formatMoney(i.totalAmount)}</span> },
       { label: 'Paid', value: (i) => formatMoney(i.amountPaid) },
+      { label: 'On credit', value: (i) => (i.onCredit && i.status !== 'paid' ? <Badge tone="amber">On credit: to be paid later</Badge> : null) },
       { label: 'Notes', value: (i) => i.notes },
     ],
     sections: (i) => (

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Badge, Button, ConfirmDialog, Input, Section, Select, StatusBadge } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
-import { formatDateTime } from '@/shared/lib';
+import { formatDateTime, GOODS_TAX_PERCENT, goodsTax, withGoodsTax } from '@/shared/lib';
 import { useAcceptIssuedPartsMutation, useCreatePartsRequestMutation, useListPartsRequestLinesQuery, useListPartsRequestsQuery, useListPendingPartReturnsQuery, useTransitionPartsRequestMutation } from '../../partsApi';
 import { P } from '../../permissions';
 import { PartPicker } from '../PartPicker';
@@ -196,7 +196,7 @@ function RequestParts({ id }: { id: number }) {
               {l.storeRemark && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">{l.storeRemark}</span>}
               <span>
                 Qty {asked}
-                {price > 0 && <> × {price.toLocaleString('en-GB')} = <b className="text-slate-900">{amount.toLocaleString('en-GB')}</b> <span className="text-xs text-slate-500">+ Tax 18%</span></>}
+                {price > 0 && <> × {price.toLocaleString('en-GB')} = <b className="text-slate-900">{amount.toLocaleString('en-GB')}</b> <span className="text-xs text-slate-500">+ {GOODS_TAX_PERCENT}% tax {goodsTax(amount).toLocaleString('en-GB')} = <b className="text-slate-900">{withGoodsTax(amount).toLocaleString('en-GB')}</b></span></>}
               </span>
               {/* Not issued yet: Pending. Once the store has issued it, nothing is pending any more. */}
               {issued >= asked ? <Badge tone="green">Issued</Badge> : issued > 0 ? <Badge tone="amber">Issued {issued} of {asked}</Badge> : <Badge tone="amber">Pending</Badge>}

@@ -16,6 +16,7 @@ import {
 } from '../../serviceApi';
 
 const TAX_PERCENT = 5;
+const GOODS_TAX = 18;
 const money = (n: number) => formatMoney(String(Math.round(n * 100) / 100));
 const clean = (s: string) => s.replace(/,/g, '').trim();
 
@@ -64,7 +65,10 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
   const chargeNum = Number(clean(charge)) || 0;
   const tax = Math.round(chargeNum * TAX_PERCENT) / 100;
   const free = !!visit?.freeService;
-  const lineTotal = (r: PartRow) => Number(r.quantity || 0) * r.price * (1 - (Number(r.discount.replace('%', '')) || 0) / 100);
+  // Parts are priced without tax: the 18% is added to each line.
+  const lineNet = (r: PartRow) => Number(r.quantity || 0) * r.price * (1 - (Number(r.discount.replace('%', '')) || 0) / 100);
+  const lineTax = (r: PartRow) => Math.round(lineNet(r) * GOODS_TAX) / 100;
+  const lineTotal = (r: PartRow) => lineNet(r) + lineTax(r);
   const chosenRows = rows.filter((r) => r.on);
   const partsTotal = chosenRows.reduce((n, r) => n + lineTotal(r), 0);
   const group = (kind: 'labour' | 'check') => (pkg ?? []).filter((x) => x.kind === kind);
@@ -110,12 +114,15 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="secondary" loading={isLoading} disabled={!serviceId} onClick={() => void submit(false)}>
-            Add to job card only
+          {/* No parts to send: adding the service to the job card is the main action. */}
+          <Button variant={chosenRows.length ? 'secondary' : 'primary'} loading={isLoading} disabled={!serviceId} onClick={() => void submit(false)}>
+            {chosenRows.length ? 'Add to job card only' : 'Add service to job card'}
           </Button>
-          <Button loading={isLoading} disabled={!serviceId || !chosenRows.length} onClick={() => void submit(true)}>
-            Add and send request to parts
-          </Button>
+          {chosenRows.length > 0 && (
+            <Button loading={isLoading} disabled={!serviceId} onClick={() => void submit(true)}>
+              Add and send request to parts
+            </Button>
+          )}
         </>
       }
     >
@@ -168,9 +175,10 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
                       <th className="w-6 py-1 pr-2" />
                       <th className="py-1 pr-2 font-medium">Part</th>
                       <th className="py-1 pr-2 text-right font-medium">Qty</th>
-                      <th className="py-1 pr-2 text-right font-medium">Price</th>
+                      <th className="py-1 pr-2 text-right font-medium">Price (without tax)</th>
                       <th className="py-1 pr-2 text-right font-medium">Disc. %</th>
-                      <th className="py-1 pr-2 text-right font-medium">Amount</th>
+                      <th className="py-1 pr-2 text-right font-medium">Tax {GOODS_TAX}%</th>
+                      <th className="py-1 pr-2 text-right font-medium">Price with tax</th>
                       <th />
                     </tr>
                   </thead>
@@ -191,7 +199,8 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
                         <td className="py-1 pr-2">
                           <Input value={r.discount} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, discount: e.target.value } : x)))} className="w-16 py-1 text-right text-xs" inputMode="decimal" placeholder="%" aria-label={`Discount on ${r.partNo}`} />
                         </td>
-                        <td className="py-1 pr-2 text-right tabular-nums">{money(lineTotal(r))}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{money(lineTax(r))}</td>
+                        <td className="py-1 pr-2 text-right font-medium tabular-nums">{money(lineTotal(r))}</td>
                         <td className="py-1 text-right">
                           <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
                             Remove
@@ -202,8 +211,8 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={5} className="pt-1 pr-2 text-right text-xs text-slate-500">
-                        Parts total (price list prices include sales tax)
+                      <td colSpan={6} className="pt-1 pr-2 text-right text-xs text-slate-500">
+                        Parts total with {GOODS_TAX}% sales tax
                       </td>
                       <td className="pt-1 pr-2 text-right font-semibold tabular-nums">{money(partsTotal)}</td>
                       <td />

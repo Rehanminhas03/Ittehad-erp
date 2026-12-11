@@ -57,6 +57,8 @@ model Invoice {
   totalAmount        Decimal             @map("total_amount") @db.Decimal(14, 2)
   amountPaid         Decimal             @default(0) @map("amount_paid") @db.Decimal(14, 2)
   notes              String?
+  /// Given to the customer on credit: issued, and to be paid later.
+  onCredit           Boolean             @default(false) @map("on_credit")
   journalEntryId     BigInt?             @map("journal_entry_id")
   status             String              @default("draft")
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)

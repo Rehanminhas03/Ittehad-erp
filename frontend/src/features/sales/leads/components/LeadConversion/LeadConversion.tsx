@@ -11,6 +11,7 @@ import { amountNumber, apiConflict, apiFieldErrors } from '@/shared/lib';
 import { CUSTOMER_TYPES, OPEN_LEAD_STATES, P, PAYMENT_INSTRUMENTS, PAYMENT_TYPES } from '../../../permissions';
 import { type Lead, type VariantCode, useConvertLeadMutation } from '../../../salesApi';
 import { ExpectedDeliveryInput, type ExpectedDeliveryValue } from '../../../orders/components/ExpectedDelivery';
+import { ReferredBySelect } from '../../../components/ReferredBySelect';
 import { LeadModelSelect } from '../LeadModelSelect';
 import { VariantPicker } from '../VariantPicker';
 
@@ -230,7 +231,7 @@ export function LeadConversion({ lead }: { lead: Lead }) {
             <Input id="cv-occupation" value={v.customerOccupation} onChange={set('customerOccupation')} invalid={!!errors.customerOccupation} maxLength={120} />
           </Field>
           <Field label="Referred by" htmlFor="cv-referred" hint="Optional: e.g. the General Manager or the CEO. It shows as the Reference on the bookings report">
-            <Input id="cv-referred" value={v.referredBy} onChange={set('referredBy')} maxLength={120} />
+            <ReferredBySelect id="cv-referred" value={v.referredBy} onChange={(referredBy) => setV((s) => ({ ...s, referredBy }))} />
           </Field>
           <Field label="Model" htmlFor="cv-model" required error={errors.interestedModelId}>
             <LeadModelSelect
