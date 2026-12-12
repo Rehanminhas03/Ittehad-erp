@@ -116,7 +116,8 @@ export const InvoiceSchema = z.object({
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
-export const InvoiceCreditBody = z.object({ onCredit: z.boolean() }).openapi('InvoiceCreditRequest');
+/** note: why it is given on credit, who pays and when (kept in the invoice's notes). */
+export const InvoiceCreditBody = z.object({ onCredit: z.boolean(), note: optionalText(500) }).openapi('InvoiceCreditRequest');
 export const INVOICE_SOURCES = ['sales_order', 'job_card'] as const;
 export const InvoiceFromSource = z
   .object({ sourceType: z.enum(INVOICE_SOURCES), sourceId: Id, notes: optionalText(2000) })

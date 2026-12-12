@@ -784,6 +784,7 @@ export type PaymentAllocation = {
 };
 export type InvoiceCreditRequest = {
   onCredit: boolean;
+  note?: string | null;
 };
 export type PaymentCreate = {
   dealershipId: number;

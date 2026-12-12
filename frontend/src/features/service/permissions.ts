@@ -31,6 +31,8 @@ export const ESTIMATE_STATES = ['draft', 'submitted', 'approved', 'rejected'] as
 
 export const VISIT_TYPES = [
   { value: 'scheduled', label: 'Scheduled service' },
+  { value: 'ffs', label: 'FFS: First free service' },
+  { value: 'sfs', label: 'SFS: Second free service' },
   { value: 'periodic_maintenance', label: 'Periodic maintenance' },
   { value: 'general_repair', label: 'General repair' },
   { value: 'paid_service', label: 'Paid service' },

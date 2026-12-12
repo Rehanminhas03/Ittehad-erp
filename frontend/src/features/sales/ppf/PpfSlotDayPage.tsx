@@ -122,9 +122,9 @@ export default function PpfSlotDayPage() {
                 <Row label="Address" value={form.customerAddress} />
                 <Row label="PBO / CBO no." value={form.pboNo} />
                 <Row label="Coverage" value={ppfLabel(PPF_COVERAGES, form.coverage)} />
-                <Row label="Protection package" value={ppfPackageText(form.protectionPackage, form.coverageDetails)} />
+                <Row label="Film brand" value={ppfPackageText(form.protectionPackage, form.coverageDetails)} />
                 <Row label="Finish" value={ppfLabel(PPF_FINISHES, form.finish)} />
-                <Row label="Film brand" value={form.filmBrand} />
+                <Row label="Protection package" value={form.filmBrand} />
                 <Row label="Amount" value={`PKR ${Number(form.amount).toLocaleString('en-GB')}`} />
                 <Row label="Discount" value={`PKR ${Number(form.discount).toLocaleString('en-GB')}`} />
                 {form.addOns.map((a, i) => (

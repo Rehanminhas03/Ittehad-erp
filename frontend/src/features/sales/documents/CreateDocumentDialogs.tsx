@@ -513,7 +513,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     if (!/^\S+@\S+\.\S+$/.test(v.customerEmail.trim())) missing.customerEmail = 'Enter a valid email address';
     if (!v.customerAddress.trim()) missing.customerAddress = 'Enter the address';
     if (!isCnicOrNtn(v.customerCnic)) missing.customerCnic = 'Enter a CNIC (13 digits) or an NTN (7 or 8 digits)';
-    if (!v.protectionPackage.trim()) missing.protectionPackage = 'Choose the protection package';
+    if (!v.protectionPackage.trim()) missing.protectionPackage = 'Choose the film brand';
     if (!v.coverage.trim()) missing.coverage = 'Choose the coverage';
     if (!v.finish.trim()) missing.finish = 'Choose the finish';
     if (!v.amount.trim()) missing.amount = 'Enter the PPF price';
@@ -697,20 +697,20 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             ))}
           </Select>
         </Field>
-        <Field label="Protection package" htmlFor="ppf-package" required error={errors.protectionPackage}>
+        <Field label="Film brand" htmlFor="ppf-package" required error={errors.protectionPackage}>
           <SelectOrType
             id="ppf-package"
             value={v.protectionPackage}
             onChange={(protectionPackage) => setV((s) => ({ ...s, protectionPackage, filmBrand: PPF_PACKAGES.some((p) => p.value === protectionPackage) ? '' : s.filmBrand }))}
             options={PPF_PACKAGES}
             invalid={!!errors.protectionPackage}
-            placeholder="Choose the package…"
+            placeholder="Choose the film brand…"
             otherLabel="Custom (type it)"
-            typePlaceholder="Type the package"
+            typePlaceholder="Type the film brand"
             maxLength={200}
           />
         </Field>
-        <Field label="Film brand" htmlFor="ppf-brand" hint={chosenFilm ? `${chosenFilm.years} years warranty` : undefined}>
+        <Field label="Protection package" htmlFor="ppf-brand" hint={chosenFilm ? `${chosenFilm.years} years warranty` : undefined}>
           <SelectOrType
             // A new package starts its film list afresh.
             key={listed ? v.protectionPackage : 'typed'}
@@ -718,8 +718,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             value={v.filmBrand}
             onChange={(filmBrand) => setV((s) => ({ ...s, filmBrand, finish: filmOf(s.protectionPackage, filmBrand)?.finish ?? s.finish }))}
             options={(v.protectionPackage === 'nenotek_prime' || v.protectionPackage === 'proskin_platinum' ? PPF_FILMS[v.protectionPackage] : Object.values(PPF_FILMS).flat()).map((f) => ({ value: f.name, label: f.name }))}
-            placeholder="Choose the film…"
-            typePlaceholder="Type the film brand"
+            placeholder="Choose the package…"
+            typePlaceholder="Type the package"
           />
         </Field>
         {included && (

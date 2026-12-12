@@ -124,6 +124,11 @@
         "properties": {
           "onCredit": {
             "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
           }
         },
         "required": [
@@ -19539,6 +19544,8 @@
             "type": "string",
             "enum": [
               "scheduled",
+              "ffs",
+              "sfs",
               "periodic_maintenance",
               "general_repair",
               "paid_service",
@@ -19677,6 +19684,8 @@
             "type": "string",
             "enum": [
               "scheduled",
+              "ffs",
+              "sfs",
               "periodic_maintenance",
               "general_repair",
               "paid_service",

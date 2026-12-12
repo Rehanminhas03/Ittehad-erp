@@ -455,7 +455,7 @@ const ppfFields = {
   /** One of PPF_COVERAGES, PPF_PACKAGES and PPF_FINISHES, or what was typed instead. */
   coverage: requiredText('Coverage', 80),
   coverageDetails: optionalText(500),
-  protectionPackage: z.string({ error: 'Choose the protection package' }).trim().min(1, 'Choose the protection package').max(200),
+  protectionPackage: z.string({ error: 'Choose the film brand' }).trim().min(1, 'Choose the film brand').max(200),
   /** The customer as printed on the voucher: name, email and address are required. */
   customerName: requiredText('Customer name'),
   customerEmail: email,

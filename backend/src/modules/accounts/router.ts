@@ -63,7 +63,7 @@ const invoiceActions = new ApiRouter('/accounts/invoices', 'Invoice')
     params: IdParam,
     body: InvoiceCreditBody,
     response: withActions(InvoiceSchema),
-    handler: (ctx) => svc.setInvoiceCredit(ctx, ctx.params.id, ctx.body.onCredit),
+    handler: (ctx) => svc.setInvoiceCredit(ctx, ctx.params.id, ctx.body.onCredit, ctx.body.note),
   });
 
 const paymentActions = new ApiRouter('/accounts/payments', 'Payment')

@@ -132,7 +132,7 @@ export async function buildJobCardPdf(
 
 // ---- The repair order (job card) in the dealership's own layout ---------------------------------------------------
 
-const WORK_TYPE: Record<string, string> = { scheduled: 'PM', periodic_maintenance: 'PM', general_repair: 'GR' };
+const WORK_TYPE: Record<string, string> = { scheduled: 'PM', ffs: 'FFS', sfs: 'SFS', periodic_maintenance: 'PM', general_repair: 'GR' };
 
 /**
  * "REPAIR ESTIMATE / CONTRACT": the RO number, the customer and the car, the parts and lubricants, the services, the

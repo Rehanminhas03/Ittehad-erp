@@ -6,14 +6,15 @@ import { enhancedApi } from './serviceApi.generated';
  * vehicle's schedule).
  */
 export const serviceApi = enhancedApi
-  .enhanceEndpoints({ addTagTypes: ['Vehicle', 'Search'] })
+  .enhanceEndpoints({ addTagTypes: ['Vehicle', 'Search', 'Invoice'] })
   .enhanceEndpoints({
     endpoints: {
       registerVehicleAtCheckIn: { invalidatesTags: ['Vehicle', 'Search'] },
       createVisit: { invalidatesTags: ['Visit', 'Vehicle', 'VehicleSchedule'] },
       transitionVisit: { invalidatesTags: ['Visit', 'JobCard', 'Vehicle', 'VehicleSchedule'] },
       openJobCard: { invalidatesTags: ['JobCard', 'Visit'] },
-      transitionJobCard: { invalidatesTags: ['JobCard', 'Visit'] },
+      // Closing a job card makes its invoice (and reopening or cancelling it cancels the draft).
+      transitionJobCard: { invalidatesTags: ['JobCard', 'Visit', 'Invoice'] },
       transitionEstimate: { invalidatesTags: ['Estimate', 'JobCard'] },
       createEstimate: { invalidatesTags: ['Estimate', 'JobCard'] },
       previewCheckIn: { keepUnusedDataFor: 0 },

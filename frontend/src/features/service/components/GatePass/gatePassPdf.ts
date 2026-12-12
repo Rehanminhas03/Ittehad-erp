@@ -1,3 +1,4 @@
+import { loadImage } from '@/features/sales/documents/pdf';
 import { drawWorkshopLetterhead, M, shortDate, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 
 export interface GatePassData {
@@ -53,6 +54,18 @@ export async function buildGatePassPdf(d: GatePassData): Promise<{ doc: import('
   cell('Model Year', d.modelYear ?? '', M + 150, y, 60);
 
   y = 178;
+  // The dealership's signature and service stamp, printed by the system above their lines.
+  const [signature, stamp] = await Promise.all([d.brand.gatePassSignature ? loadImage(d.brand.gatePassSignature) : null, d.brand.gatePassStamp ? loadImage(d.brand.gatePassStamp) : null]);
+  if (signature) {
+    const h = Math.min(20, (signature.h / signature.w) * 48);
+    const w = (signature.w / signature.h) * h;
+    doc.addImage(signature.data, 'JPEG', M + 40 - w / 2, y - h - 1, w, h);
+  }
+  if (stamp) {
+    const h = 30;
+    const w = (stamp.w / stamp.h) * h;
+    doc.addImage(stamp.data, 'JPEG', M + W - 40 - w / 2, y - h - 1, w, h);
+  }
   doc.setDrawColor(40, 40, 40);
   doc.line(M + 5, y, M + 75, y);
   doc.line(M + W - 75, y, M + W - 5, y);

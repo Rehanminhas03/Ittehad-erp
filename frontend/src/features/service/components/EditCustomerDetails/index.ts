@@ -1,0 +1,1 @@
+export { EditCustomerDetails } from './EditCustomerDetails';

@@ -20,6 +20,7 @@ import {
   useGetPpfFormQuery,
   useGetQuotationHistoryQuery,
   useGetQuotationQuery,
+  useListPpfCommissionQuery,
   useListPpfFormsQuery,
   useListQuotationsQuery,
   useListSalesTeamMembersQuery,
@@ -344,6 +345,12 @@ function PpfPrice({ id, value, onChange, invalid, values }: CustomFieldProps) {
 function PpfChoice({ id, value, onChange, invalid, options }: CustomFieldProps & { options: readonly { value: string; label: string }[] }) {
   return <SelectOrType id={id} value={String(value ?? '')} onChange={onChange} options={options} invalid={invalid} placeholder="Choose…" />;
 }
+/** Who sold or referred the car: the names already used (as on the new voucher), or a new one typed in. */
+function PpfNameChoice({ id, value, onChange, invalid, placeholder, typePlaceholder }: CustomFieldProps & { placeholder: string; typePlaceholder: string }) {
+  const { data } = useListPpfCommissionQuery({}, { refetchOnMountOrArgChange: true });
+  const options = (data?.names ?? []).map((n) => ({ value: n, label: n }));
+  return <SelectOrType id={id} value={String(value ?? '')} onChange={onChange} options={options} invalid={invalid} upper placeholder={placeholder} typePlaceholder={typePlaceholder} maxLength={120} />;
+}
 const filmsOf = (pkg: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg] : Object.values(PPF_FILMS).flat()).map((f) => ({ value: f.name, label: f.name }));
 
 /** Where the car is in the PPF bay: waiting for the day, received by the PPF team, or done. */
@@ -427,9 +434,9 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Chassis', value: (f) => f.chassisNo },
       { label: 'Engine', value: (f) => f.engineNo },
       { label: 'Coverage', value: (f) => ppfLabel(PPF_COVERAGES, f.coverage) },
-      { label: 'Protection package', value: (f) => ppfPackageText(f.protectionPackage, f.coverageDetails) },
+      { label: 'Film brand', value: (f) => ppfPackageText(f.protectionPackage, f.coverageDetails) },
       { label: 'Finish', value: (f) => ppfLabel(PPF_FINISHES, f.finish) },
-      { label: 'Film brand', value: (f) => f.filmBrand },
+      { label: 'Protection package', value: (f) => f.filmBrand },
       { label: 'Amount', value: (f) => formatMoney(f.amount) },
       { label: 'Discount', value: (f) => formatMoney(f.discount) },
       { label: 'Add-ons', value: (f) => (f.addOns.length ? f.addOns.map((a) => `${a.name} ${formatMoney(a.amount)}`).join(', ') : null) },
@@ -473,17 +480,17 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'customerName', label: 'Customer name', type: 'text', required: true },
       { name: 'customerEmail', label: 'Email', type: 'email', required: true },
       { name: 'customerCnic', label: 'CNIC / NTN', type: 'text', required: true, hint: 'CNIC: 13 digits. NTN: 7 or 8 digits' },
-      { name: 'salespersonName', label: 'Sales executive (referred by)', type: 'text', hint: 'On a voucher made by the PPF team this prints as the Sales Executive', visible: (perm) => perm.can(P.ppfSlots) },
-      { name: 'referredBy', label: 'Referred by', type: 'text', visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
+      { name: 'salespersonName', label: 'Sales executive (referred by)', type: 'custom', render: (p) => <PpfNameChoice {...p} placeholder="Choose the salesperson…" typePlaceholder="Salesperson's name" />, hint: 'On a voucher made by the PPF team this prints as the Sales Executive', visible: (perm) => perm.can(P.ppfSlots) },
+      { name: 'referredBy', label: 'Referred by', type: 'custom', render: (p) => <PpfNameChoice {...p} placeholder="No one" typePlaceholder="Who referred the customer" />, visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
       { name: 'referredAsExecutive', label: 'Show the "referred by" name as the Sales Executive', type: 'boolean', visible: (perm) => !perm.can(P.ppfSlots) || perm.can(P.leadsViewAll) },
       { name: 'handoverOn', label: 'Customer hands over the car on', type: 'date' },
       { name: 'handoverNote', label: 'Hand-over details', type: 'textarea', span: 2 },
       { name: 'customerAddress', label: 'Address', type: 'text', required: true, span: 2 },
       { name: 'coverage', label: 'Coverage', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_COVERAGES} /> },
       { name: 'finish', label: 'Finish', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_FINISHES} /> },
-      { name: 'protectionPackage', label: 'Protection package', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
-      { name: 'coverageDetails', label: 'Package note', type: 'text', hint: 'Printed with the package, e.g. without heat rejection film' },
-      { name: 'filmBrand', label: 'Film brand', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
+      { name: 'protectionPackage', label: 'Film brand', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
+      { name: 'coverageDetails', label: 'Film brand note', type: 'text', hint: 'Printed with the film brand, e.g. without heat rejection film' },
+      { name: 'filmBrand', label: 'Protection package', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
       { name: 'amount', label: 'Price before discount (PKR)', type: 'custom', required: true, render: (p) => <PpfPrice {...p} /> },
       { name: 'discount', label: 'Discount (PKR)', type: 'money' },
       { name: 'extraAmount', label: 'Extra above price (PKR)', type: 'money', hint: 'Sold higher than the price. Not together with a discount' },
@@ -509,7 +516,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       customerCnic: z.string().trim().refine(isCnicOrNtn, 'Enter a CNIC (13 digits) or an NTN (7 or 8 digits)'),
       coverage: z.string().trim().min(1, 'Choose the coverage').max(80),
       finish: z.string().trim().min(1, 'Choose the finish').max(40),
-      protectionPackage: z.string({ error: 'Choose the protection package' }).trim().min(1, 'Choose the protection package').max(200),
+      protectionPackage: z.string({ error: 'Choose the film brand' }).trim().min(1, 'Choose the film brand').max(200),
       filmBrand: optionalText(80),
       coverageDetails: optionalText(500),
       amount: money('PPF amount'),

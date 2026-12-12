@@ -12,6 +12,9 @@ export interface WorkshopBrand {
   logo: string;
   addressLines: string[];
   appointmentLine: string;
+  /** The service stamp and the signature printed on the gate pass (transparent PNGs), if the dealership has them. */
+  gatePassStamp?: string;
+  gatePassSignature?: string;
 }
 
 const BRANDS: [prefix: string, brand: WorkshopBrand][] = [
@@ -22,6 +25,8 @@ const BRANDS: [prefix: string, brand: WorkshopBrand][] = [
       logo: '/logo/jetour-ittehad-logo.png',
       addressLines: ['Plot # 415, off 9th Avenue, Sector I-9/3 Islamabad', 'UAN: +92 (51) 111 500 100', 'Email: info@ittehadmotors.com', 'www.ittehadmotors.com'],
       appointmentLine: '+92 (51) 111 500 100',
+      gatePassStamp: '/logo/jetour-ittehad-service-stamp.png',
+      gatePassSignature: '/logo/jetour-ittehad-service-signature.png',
     },
   ],
 ];

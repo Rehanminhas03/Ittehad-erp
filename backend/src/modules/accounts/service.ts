@@ -226,12 +226,15 @@ function allocations(ctx: EntityCtx, where: SQL) {
 }
 
 /** The invoice is given to the customer on credit (to be paid later), or the credit mark is taken off. */
-export async function setInvoiceCredit(ctx: EntityCtx, invoiceId: number, onCredit: boolean) {
+export async function setInvoiceCredit(ctx: EntityCtx, invoiceId: number, onCredit: boolean, note?: string | null) {
   const inv = await invoices.findVisible(ctx, invoiceId, { lock: true });
   if (!ctx.access.canIn(P.invoicesIssue, { dealershipId: inv.dealershipId as number, branchId: (inv.branchId as number | null) ?? null })) throw forbidden();
   if (onCredit && !['issued', 'partially_paid'].includes(inv.status as string)) throw conflict('Issue the invoice first: only an issued invoice that is not fully paid can be on credit');
-  await ctx.tx.invoice.update({ where: { id: invoiceId }, data: { onCredit, updatedById: ctx.access.userId }, select: { id: true } });
-  await ctx.audit({ entityType: 'accounts.invoice', entityId: invoiceId, action: onCredit ? 'credit.set' : 'credit.clear', dealershipId: inv.dealershipId as number, branchId: (inv.branchId as number | null) ?? null, changes: { invoiceNo: inv.invoiceNo, onCredit } });
+  // The note on the credit (who pays, by when ...) is added to the invoice's notes.
+  const creditNote = onCredit && note?.trim() ? `On credit: ${note.trim()}` : null;
+  const notes = creditNote ? [inv.notes as string | null, creditNote].filter(Boolean).join('\n').slice(0, 2000) : undefined;
+  await ctx.tx.invoice.update({ where: { id: invoiceId }, data: { onCredit, ...(notes !== undefined ? { notes } : {}), updatedById: ctx.access.userId }, select: { id: true } });
+  await ctx.audit({ entityType: 'accounts.invoice', entityId: invoiceId, action: onCredit ? 'credit.set' : 'credit.clear', dealershipId: inv.dealershipId as number, branchId: (inv.branchId as number | null) ?? null, changes: { invoiceNo: inv.invoiceNo, onCredit, ...(creditNote ? { note: note!.trim() } : {}) } });
   return invoices.get(ctx, invoiceId);
 }
 

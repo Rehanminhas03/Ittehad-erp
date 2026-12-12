@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Input, Spinner } from '@/shared/components/ui';
 import { formatMoney } from '@/shared/lib';
 import { type Part, useListPartsQuery } from '../../partsApi';
+import { FloatingList } from './FloatingList';
 
 /**
  * A text box for a part number or a part name that suggests the catalogue's parts as it is typed: choosing one fills
@@ -12,12 +13,13 @@ export function PartLookupInput({ value, onChange, onPick, className, placeholde
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     const t = setTimeout(() => setQ(value.trim()), 250);
     return () => clearTimeout(t);
   }, [value]);
   useEffect(() => {
-    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, []);
@@ -40,7 +42,7 @@ export function PartLookupInput({ value, onChange, onPick, className, placeholde
       />
       {open && isFetching && <Spinner className="absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-slate-400" />}
       {open && q.length >= 2 && items.length > 0 && (
-        <ul className="absolute z-30 mt-1 max-h-64 w-[26rem] max-w-[80vw] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl" role="listbox">
+        <FloatingList anchor={box} listRef={list} minWidth={416} maxHeight={256}>
           {items.map((p) => (
             <li key={p.id} role="option" aria-selected="false">
               <button
@@ -59,7 +61,7 @@ export function PartLookupInput({ value, onChange, onPick, className, placeholde
               </button>
             </li>
           ))}
-        </ul>
+        </FloatingList>
       )}
     </div>
   );

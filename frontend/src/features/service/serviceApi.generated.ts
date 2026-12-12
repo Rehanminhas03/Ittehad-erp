@@ -1449,6 +1449,8 @@ export type Visit = {
   advisorName?: string | null;
   visitType:
     | "scheduled"
+    | "ffs"
+    | "sfs"
     | "periodic_maintenance"
     | "general_repair"
     | "paid_service"
@@ -1486,6 +1488,8 @@ export type VisitCreate = {
   customerId?: number | null;
   visitType:
     | "scheduled"
+    | "ffs"
+    | "sfs"
     | "periodic_maintenance"
     | "general_repair"
     | "paid_service"

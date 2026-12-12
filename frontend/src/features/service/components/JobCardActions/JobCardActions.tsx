@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useListInvoicesQuery } from '@/features/accounts/accountsApi';
+import { type Invoice, useLazyListInvoicesQuery, useListInvoicesQuery } from '@/features/accounts/accountsApi';
 import { CustomerPaid } from '@/features/accounts/components/CustomerPaid';
 import { InvoicePrintButton } from '@/features/accounts/components/InvoicePrint';
 import { Badge, Button, Dialog, Field, Input } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
+import { EditCustomerDetails } from '../EditCustomerDetails';
 import { GatePassButton } from '../GatePass';
 import { P } from '../../permissions';
 import { type JobCard, useTransitionJobCardMutation } from '../../serviceApi';
 
+const isLive = (i: Invoice) => !['void', 'cancelled'].includes(i.status);
+/** The note written when the invoice was given on credit (the invoice's notes keep it as "On credit: ..."). */
+const creditNote = (notes: string | null | undefined) => (notes ?? '').split('\n').reverse().find((l) => l.startsWith('On credit: '))?.slice(11) ?? null;
+
 /**
- * The buttons at the top of a job card, for the advisor: the customer has paid (right here, or on the invoice), print the
- * invoice, the gate pass, edit a finished job card (it is reopened) and cancel it.
+ * The buttons at the top of a job card, for the advisor: the customer has paid or takes it on credit (right here, even
+ * while the job card is still open: it is closed first; or on the invoice), print the invoice, the gate pass, edit the
+ * customer's details, edit a finished job card (it is reopened) and cancel it.
  */
 export function JobCardActions({ jobCard }: { jobCard: JobCard }) {
   const perm = usePermission();
@@ -21,9 +27,20 @@ export function JobCardActions({ jobCard }: { jobCard: JobCard }) {
   const [comment, setComment] = useState('');
   const canSeeInvoices = perm.can('accounts.invoices.view');
   const { data: invoices } = useListInvoicesQuery({ sourceType: 'job_card', sourceId: jobCard.id, pageSize: 10, sort: '-createdAt' }, { skip: !canSeeInvoices });
-  const live = invoices?.items.find((i) => !['void', 'cancelled'].includes(i.status));
+  const [findInvoices] = useLazyListInvoicesQuery();
+  const live = invoices?.items.find(isLive);
   const canChange = perm.canIn(P.jobCardsUpdate, jobCard.dealershipId, jobCard.branchId ?? undefined);
   const completed = jobCard.status === 'completed';
+  // Still open: "Paid / On credit" closes the job card (as "Everything is done") and settles the invoice made from it.
+  const canCloseAndSettle = ['open', 'in_progress'].includes(jobCard.status) && canSeeInvoices && perm.canIn(P.jobCardsClose, jobCard.dealershipId, jobCard.branchId ?? undefined);
+  const closeForPayment = async (): Promise<Invoice | null> => {
+    await transition({ id: jobCard.id, body: { action: 'close', comment: 'Closed when the customer paid' } }).unwrap();
+    const found = await findInvoices({ sourceType: 'job_card', sourceId: jobCard.id, pageSize: 10, sort: '-createdAt' }).unwrap();
+    const inv = found.items.find(isLive) ?? null;
+    if (!inv && Number(jobCard.totalAmount ?? 0) > 0) throw new Error('The job card is closed, but its invoice could not be made: ask Accounts to make it, then record the payment');
+    return inv;
+  };
+  const note = live?.onCredit ? creditNote(live.notes) : null;
 
   const run = async (action: 'reopen' | 'cancel') => {
     try {
@@ -40,8 +57,14 @@ export function JobCardActions({ jobCard }: { jobCard: JobCard }) {
     <>
       <div className="flex flex-wrap items-center gap-2">
         {live && live.status === 'paid' && <span className="text-sm font-medium text-emerald-700">Paid</span>}
-        {live && live.onCredit && live.status !== 'paid' && <Badge tone="amber">Payment on credit</Badge>}
+        {live && live.onCredit && live.status !== 'paid' && (
+          <span className="flex items-center gap-1.5">
+            <Badge tone="amber">Payment on credit</Badge>
+            {note && <span className="max-w-64 truncate text-xs text-slate-600" title={note}>{note}</span>}
+          </span>
+        )}
         {completed && live && <CustomerPaid invoice={live} />}
+        {canCloseAndSettle && <CustomerPaid prepare={closeForPayment} dealershipId={jobCard.dealershipId} amount={Number(jobCard.totalAmount ?? 0) > 0 ? jobCard.totalAmount : undefined} label="Paid / On credit" />}
         {live && <InvoicePrintButton invoice={live} label="Print invoice" />}
         {live && (
           <Link to={`/accounts/invoices/${live.id}`}>
@@ -51,6 +74,7 @@ export function JobCardActions({ jobCard }: { jobCard: JobCard }) {
           </Link>
         )}
         <GatePassButton jobCardId={jobCard.id} />
+        <EditCustomerDetails jobCard={jobCard} />
         {completed && canChange && (
           <Button size="sm" variant="secondary" onClick={() => setDialog('reopen')}>
             Edit job card

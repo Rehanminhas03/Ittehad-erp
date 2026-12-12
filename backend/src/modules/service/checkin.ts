@@ -172,6 +172,20 @@ export async function computeCheckIn(
     scheduleEntryId = next.id;
     freeService = isFreeScheduledService(next, input.odometerKm);
   }
+  // FFS / SFS: the car's first or second free service, chosen by the advisor. It is free; it is tied to the matching free
+  // entry of the car's schedule when there is one (a car bought elsewhere has none), so that entry is marked done.
+  if (input.visitType === 'ffs' || input.visitType === 'sfs') {
+    const which = input.visitType === 'ffs' ? 0 : 1;
+    const name = which === 0 ? 'first' : 'second';
+    const frees = await ctx.tx.vehicleSchedule.findMany({ where: { vehicleId: v.id, isFree: true }, orderBy: { sequence: 'asc' } });
+    const entry = frees[which];
+    if (entry?.status === 'done') {
+      throw validationError([{ in: 'body', path: 'visitType', message: `The ${name} free service of this car was already done` }]);
+    }
+    serviceNumber = entry?.sequence ?? which + 1;
+    scheduleEntryId = entry?.id ?? null;
+    freeService = true;
+  }
 
   await ctx.tx.vehicle.update({
     where: { id: v.id },
