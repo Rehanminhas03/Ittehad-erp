@@ -380,8 +380,10 @@ export async function buildDeliveryNoteSheetPdf(f: AcceptanceForm, fileLabel: st
   doc.setLineWidth(0.25);
 
   const receiver = f.receiverName.trim();
-  // He takes it on behalf of the owner when someone else is receiving.
-  const onBehalf = receiver && f.owner.trim() && receiver.toLowerCase() !== f.owner.trim().toLowerCase() ? f.owner.trim() : '';
+  // He takes it on behalf of the owner when someone else is receiving; the customer taking it in person: "Self".
+  const owner = f.owner.trim();
+  const same = (a: string, b: string) => a.toLowerCase().replace(/\s+/g, ' ') === b.toLowerCase().replace(/\s+/g, ' ');
+  const onBehalf = !receiver || !owner ? '' : same(receiver, owner) ? 'Self' : owner;
   let y = 56;
   let x = say('This is to certify that', L, y);
   blank(x, y, 74, receiver);

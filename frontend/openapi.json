@@ -6311,6 +6311,11 @@
             "type": "object",
             "nullable": true,
             "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
               "deliveredOn": {
                 "type": "string"
               },
@@ -6351,6 +6356,7 @@
               }
             },
             "required": [
+              "id",
               "deliveredOn",
               "note",
               "byName",
@@ -6458,6 +6464,17 @@
                 },
                 "booked": {
                   "type": "boolean"
+                },
+                "openPlaces": {
+                  "type": "integer"
+                },
+                "openingIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  }
                 },
                 "mine": {
                   "type": "boolean"
@@ -6599,6 +6616,8 @@
               "required": [
                 "date",
                 "booked",
+                "openPlaces",
+                "openingIds",
                 "mine",
                 "estimateDate",
                 "bookingId",
@@ -6726,6 +6745,24 @@
           "slotDate"
         ]
       },
+      "PpfSlotOpen": {
+        "type": "object",
+        "properties": {
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "slotDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "dealershipId",
+          "slotDate"
+        ]
+      },
       "PpfDeliveries": {
         "type": "object",
         "properties": {
@@ -6766,6 +6803,22 @@
                   "type": "string",
                   "nullable": true
                 },
+                "coverage": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "protectionPackage": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "coverageDetails": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "filmBrand": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "receivedOn": {
                   "type": "string",
                   "nullable": true
@@ -6779,6 +6832,10 @@
                 "customerMobile",
                 "vehicle",
                 "chassisNo",
+                "coverage",
+                "protectionPackage",
+                "coverageDetails",
+                "filmBrand",
                 "receivedOn"
               ]
             }
@@ -6822,6 +6879,22 @@
                   "nullable": true
                 },
                 "chassisNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "coverage": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "protectionPackage": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "coverageDetails": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "filmBrand": {
                   "type": "string",
                   "nullable": true
                 },
@@ -6873,6 +6946,10 @@
                 "customerMobile",
                 "vehicle",
                 "chassisNo",
+                "coverage",
+                "protectionPackage",
+                "coverageDetails",
+                "filmBrand",
                 "deliveredOn",
                 "note",
                 "byName",
@@ -6928,6 +7005,10 @@
                 ]
               }
             ]
+          },
+          "doneOn": {
+            "type": "string",
+            "format": "date"
           }
         },
         "required": [
@@ -8455,6 +8536,76 @@
           "total",
           "processing",
           "byStatus"
+        ]
+      },
+      "OrderIntake": {
+        "type": "object",
+        "properties": {
+          "dealershipName": {
+            "type": "string",
+            "nullable": true
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "intake": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "balance": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "balanceAmount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "model",
+                "variant",
+                "intake",
+                "balance",
+                "balanceAmount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "dealershipName",
+          "brand",
+          "from",
+          "to",
+          "days",
+          "rows"
         ]
       },
       "OrderPayments": {
@@ -10204,14 +10355,28 @@
             "minimum": 0,
             "exclusiveMinimum": true
           },
+          "partNo": {
+            "type": "string",
+            "nullable": true
+          },
           "name": {
             "type": "string"
+          },
+          "costPrice": {
+            "type": "number",
+            "nullable": true
           },
           "price": {
             "type": "number"
           },
           "installation": {
             "type": "number"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
           },
           "isActive": {
             "type": "boolean"
@@ -10220,9 +10385,13 @@
         "required": [
           "id",
           "dealershipId",
+          "partNo",
           "name",
+          "costPrice",
           "price",
           "installation",
+          "stock",
+          "waiting",
           "isActive"
         ]
       },
@@ -10234,10 +10403,21 @@
             "minimum": 0,
             "exclusiveMinimum": true
           },
+          "partNo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
           "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "costPrice": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100000000
           },
           "price": {
             "type": "number",
@@ -10260,10 +10440,21 @@
       "AccessoryUpdate": {
         "type": "object",
         "properties": {
+          "partNo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
           "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "costPrice": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100000000
           },
           "price": {
             "type": "number",
@@ -10279,6 +10470,91 @@
             "type": "boolean"
           }
         }
+      },
+      "AccessoryStockEntries": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "receivedOn": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "byName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "quantity",
+                "receivedOn",
+                "note",
+                "byName",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AccessoryStockResult": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/Accessory"
+          },
+          "filled": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item",
+          "filled"
+        ]
+      },
+      "AccessoryStockCreate": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "quantity",
+          "receivedOn"
+        ]
       },
       "CustomerLookup": {
         "type": "object",
@@ -10422,8 +10698,19 @@
             "minimum": 0,
             "exclusiveMinimum": true
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "voucher"
+            ]
+          },
           "voucherNo": {
             "type": "string"
+          },
+          "estimateNo": {
+            "type": "string",
+            "nullable": true
           },
           "voucherDate": {
             "type": "string"
@@ -10475,6 +10762,10 @@
                   "minimum": 0,
                   "exclusiveMinimum": true
                 },
+                "partNo": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "name": {
                   "type": "string"
                 },
@@ -10486,6 +10777,9 @@
                 },
                 "discount": {
                   "type": "number"
+                },
+                "outOfStock": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -10615,7 +10909,9 @@
         "required": [
           "id",
           "dealershipId",
+          "kind",
           "voucherNo",
+          "estimateNo",
           "voucherDate",
           "customerName",
           "customerMobile",
@@ -10659,6 +10955,14 @@
             "type": "integer",
             "minimum": 0,
             "exclusiveMinimum": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "voucher"
+            ],
+            "default": "voucher"
           },
           "customerName": {
             "type": "string",
@@ -10886,6 +11190,19 @@
           "customerEmail",
           "vehicle",
           "items"
+        ]
+      },
+      "AccessoryConvert": {
+        "type": "object",
+        "properties": {
+          "advance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          }
+        },
+        "required": [
+          "advance"
         ]
       },
       "AccessoryPaymentCreate": {
@@ -12670,6 +12987,10 @@
             "type": "string",
             "nullable": true,
             "maxLength": 120
+          },
+          "bookedOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -16754,6 +17075,10 @@
             "type": "string",
             "nullable": true
           },
+          "supplierPoNo": {
+            "type": "string",
+            "nullable": true
+          },
           "orderDate": {
             "type": "string"
           },
@@ -16802,6 +17127,7 @@
           "legalEntityId",
           "accountingEntityId",
           "supplierId",
+          "supplierPoNo",
           "orderDate",
           "expectedDate",
           "totalAmount",
@@ -16829,6 +17155,11 @@
             "type": "integer",
             "minimum": 0,
             "exclusiveMinimum": true
+          },
+          "supplierPoNo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
           },
           "orderDate": {
             "type": "string",
@@ -16858,6 +17189,11 @@
             "type": "integer",
             "minimum": 0,
             "exclusiveMinimum": true
+          },
+          "supplierPoNo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
           },
           "expectedDate": {
             "type": "string",
@@ -33858,7 +34194,7 @@
       "post": {
         "operationId": "convertLead",
         "summary": "Convert to Lead: capture model, colour, email and payment instrument; hands the lead to the Admin",
-        "description": "Requires: sales.leads.convert_own | sales.leads.convert_escalated",
+        "description": "Requires: sales.leads.convert_own | sales.leads.convert_escalated | sales.leads.convert_any",
         "tags": [
           "Lead"
         ],
@@ -36555,6 +36891,83 @@
         }
       }
     },
+    "/api/sales/ppf-slots/open": {
+      "post": {
+        "operationId": "openPpfDay",
+        "summary": "Open a booked day for one more car: salespeople can then book it with a voucher (the PPF team)",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PpfSlot"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfSlotOpen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/ppf-slots/deliveries": {
       "get": {
         "operationId": "listPpfDeliveries",
@@ -38551,6 +38964,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportRows"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/order-intake": {
+      "get": {
+        "operationId": "orderIntake",
+        "summary": "Order intake report: orders booked per model and variant on each day of a period, and the balance payments received",
+        "description": "Requires: sales.orders.view_all",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "dealershipId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderIntake"
                 }
               }
             }
@@ -45355,6 +45855,151 @@
         }
       }
     },
+    "/api/sales/accessories/{id}/stock": {
+      "get": {
+        "operationId": "listAccessoryStock",
+        "summary": "The stock received for an accessory (Managers, Store Manager)",
+        "description": "Requires: sales.accessories.manage_prices",
+        "tags": [
+          "Accessory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryStockEntries"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addAccessoryStock",
+        "summary": "Add accessories received into stock, or correct it (Managers, Store Manager)",
+        "description": "Requires: sales.accessories.manage_prices",
+        "tags": [
+          "Accessory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryStockCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryStockResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/customer-lookup": {
       "get": {
         "operationId": "lookupCustomers",
@@ -45456,6 +46101,19 @@
             },
             "required": true,
             "name": "dealershipId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "estimate",
+                "voucher"
+              ],
+              "default": "voucher"
+            },
+            "required": false,
+            "name": "kind",
             "in": "query"
           },
           {
@@ -45691,6 +46349,84 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AccessoryVoucherUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessoryVoucher"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/accessory-vouchers/{id}/convert": {
+      "post": {
+        "operationId": "convertAccessoryEstimate",
+        "summary": "Convert an accessories estimate to a voucher (the deal is confirmed)",
+        "description": "Requires: sales.accessories.create | sales.accessories.manage_prices",
+        "tags": [
+          "AccessoryVoucher"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessoryConvert"
               }
             }
           }

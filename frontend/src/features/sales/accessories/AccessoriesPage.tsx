@@ -12,9 +12,12 @@ import {
   type Accessory,
   type AccessoryVoucher,
   useAddAccessoryPaymentMutation,
+  useAddAccessoryStockMutation,
+  useConvertAccessoryEstimateMutation,
   useCreateAccessoryMutation,
   useCreateAccessoryVoucherMutation,
   useListAccessoriesQuery,
+  useListAccessoryStockQuery,
   useListAccessoryVouchersQuery,
   useRemoveAccessoryPaymentMutation,
   useUpdateAccessoryMutation,
@@ -22,6 +25,9 @@ import {
 } from '../salesApi';
 import { buildAccessoryPriceListPdf, buildAccessoryVoucherPdf } from './voucherPdf';
 
+/** The least advance a voucher is issued with (the server checks the same). */
+const MIN_ADVANCE_PCT = 50;
+const leastAdvance = (total: number) => Math.ceil((total * MIN_ADVANCE_PCT) / 100);
 /** Tax added on the installation charges (the server computes the same). */
 const INSTALL_TAX_PCT = 5;
 const CODES = ['sales.accessories.view_own', 'sales.accessories.view_all', 'sales.accessories.create', 'sales.accessories.manage_prices'];
@@ -244,7 +250,17 @@ function PaymentsDialog({ voucher, onClose }: { voucher: AccessoryVoucher; onClo
   );
 }
 
-function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId: number; voucher: AccessoryVoucher | null; onClose: () => void; onSaved: (v: AccessoryVoucher) => void }) {
+type Kind = AccessoryVoucher['kind'];
+
+/** An item's stock as the voucher form shows it. */
+function StockNote({ stock }: { stock: number | undefined }) {
+  if (stock === undefined) return null;
+  return stock > 0 ? <span className="text-xs text-emerald-700">{stock} in stock</span> : <span className="text-xs font-medium text-red-700">Out of stock</span>;
+}
+
+function VoucherForm({ dealershipId, voucher, kind: newKind, onClose, onSaved }: { dealershipId: number; voucher: AccessoryVoucher | null; kind: Kind; onClose: () => void; onSaved: (v: AccessoryVoucher) => void }) {
+  const kind: Kind = voucher?.kind ?? newKind;
+  const estimate = kind === 'estimate';
   const toast = useToast();
   const { data, isLoading } = useListAccessoriesQuery({ dealershipId });
   const [create, { isLoading: creating }] = useCreateAccessoryVoucherMutation();
@@ -303,10 +319,15 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
       .filter((a) => a.isActive || kept.has(a.id))
       .map((a) => {
         const k = kept.get(a.id);
-        return { id: a.id, name: k?.name ?? a.name, price: k?.price ?? a.price, installation: k?.installation ?? a.installation };
+        return { id: a.id, partNo: k?.partNo ?? a.partNo, name: k?.name ?? a.name, price: k?.price ?? a.price, installation: k?.installation ?? a.installation, stock: a.stock as number | undefined, outOfStock: k?.outOfStock };
       });
     const listed = new Set(list.map((a) => a.id));
-    return [...list, ...[...kept.values()].filter((i) => !listed.has(i.accessoryId)).map((i) => ({ id: i.accessoryId, name: i.name, price: i.price, installation: i.installation }))];
+    return [
+      ...list,
+      ...[...kept.values()]
+        .filter((i) => !listed.has(i.accessoryId))
+        .map((i) => ({ id: i.accessoryId, partNo: i.partNo ?? null, name: i.name, price: i.price, installation: i.installation, stock: undefined as number | undefined, outOfStock: i.outOfStock })),
+    ];
   }, [data, voucher]);
 
   const picked = rows.filter((r) => r.id in chosen);
@@ -321,14 +342,14 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
   const installDiscount = Math.round((installTotal * amount(pct.labour)) / 100);
   const installTax = Math.round(((installTotal - installDiscount) * INSTALL_TAX_PCT) / 100);
   const total = priceTotal - itemDiscount - priceDiscount + installTotal - installDiscount + installTax;
-  const paid = amount(advance);
+  const paid = estimate ? 0 : amount(advance);
   const later = (voucher?.payments ?? []).reduce((n, p) => n + p.amount, 0);
 
   const save = async () => {
     // CNIC or NTN (or both): at least one is required.
     const cnicDigits = f.customerCnic.replace(/\D/g, '');
     const ntnDigits = f.customerNtn.replace(/\D/g, '');
-    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : !cnicDigits && !ntnDigits ? 'Enter the CNIC or NTN (at least one is required)' : cnicDigits && cnicDigits.length !== 13 ? 'CNIC must be 13 digits' : ntnDigits && !/^\d{7,8}$/.test(ntnDigits) ? 'NTN must be 7 or 8 digits' : !f.customerEmail.trim() ? 'Enter the email, or NA if the customer has none' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(discAmt) > amountLeft ? 'The discount on amount is more than the prices left after the other discounts' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
+    const missing = !f.customerName.trim() ? 'Enter the customer name' : !f.customerMobile.trim() ? 'Enter the contact number' : !estimate && !cnicDigits && !ntnDigits ? 'Enter the CNIC or NTN (at least one is required)' : cnicDigits && cnicDigits.length !== 13 ? 'CNIC must be 13 digits' : ntnDigits && !/^\d{7,8}$/.test(ntnDigits) ? 'NTN must be 7 or 8 digits' : !f.customerEmail.trim() ? 'Enter the email, or NA if the customer has none' : !f.vehicle.trim() ? 'Enter the vehicle' : !picked.length ? 'Choose at least one accessory' : paid + later > total ? 'What is received is more than the total' : !estimate && (!voucher || paid !== voucher.advance) && paid + later < leastAdvance(total) ? `The advance must be at least ${MIN_ADVANCE_PCT}% of the total: PKR ${money(leastAdvance(total))}` : picked.some((r) => amount(chosen[r.id] ?? '') > r.price) ? 'An item discount is more than its price' : amount(discAmt) > amountLeft ? 'The discount on amount is more than the prices left after the other discounts' : amount(pct.parts) > 100 || amount(pct.labour) > 100 ? 'A discount cannot be more than 100%' : null;
     setError(missing);
     if (missing) return;
     const body = {
@@ -350,8 +371,9 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
       notes: f.notes.trim() || null,
     };
     try {
-      const saved = voucher ? await update({ id: voucher.id, accessoryVoucherUpdate: body }).unwrap() : await create({ accessoryVoucherCreate: { dealershipId, ...body } }).unwrap();
-      toast.success(`${saved.voucherNo} saved`);
+      const saved = voucher ? await update({ id: voucher.id, accessoryVoucherUpdate: body }).unwrap() : await create({ accessoryVoucherCreate: { dealershipId, kind, ...body } }).unwrap();
+      const short = saved.kind === 'voucher' ? saved.items.filter((i) => i.outOfStock).length : 0;
+      toast.success(short ? `${saved.voucherNo} saved · ${short} item${short === 1 ? '' : 's'} out of stock (taken when stock is added)` : `${saved.voucherNo} saved`);
       onSaved(saved);
     } catch (e) {
       toast.error(e);
@@ -370,7 +392,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
       open
       onClose={onClose}
       size="full"
-      title={voucher ? `Edit ${voucher.voucherNo}` : 'New accessories voucher'}
+      title={voucher ? `Edit ${voucher.voucherNo}` : estimate ? 'New accessories estimate' : 'New accessories voucher'}
       footer={
         <>
           {error && <span className="mr-auto self-center text-sm text-red-700">{error}</span>}
@@ -395,7 +417,7 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
         <Field label="Contact no." htmlFor="av-phone" required>
           <Input id="av-phone" inputMode="tel" value={f.customerMobile} onChange={set('customerMobile')} placeholder="0333-0000000" />
         </Field>
-        <Field label="CNIC" htmlFor="av-cnic" >
+        <Field label="CNIC" htmlFor="av-cnic" hint={estimate ? 'Optional on an estimate; needed for the voucher' : 'CNIC or NTN is required'}>
           <Input id="av-cnic" inputMode="numeric" value={f.customerCnic} onChange={(e) => setF((s) => ({ ...s, customerCnic: maskCnic(e.target.value) }))} placeholder="35202-1234567-1" />
         </Field>
         <Field label="NTN" htmlFor="av-ntn" >
@@ -430,6 +452,8 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                 <th className="py-1.5 pr-3 font-medium">Item</th>
+                <th className="py-1.5 pr-3 font-medium">Part no.</th>
+                <th className="py-1.5 pr-3 font-medium">Stock</th>
                 <th className="py-1.5 pr-3 text-right font-medium">Price</th>
                 <th className="py-1.5 pr-3 text-right font-medium">Installation Charges</th>
                 <th className="py-1.5 font-medium">Discount on this item (PKR)</th>
@@ -454,6 +478,10 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
                       />
                       <span className="text-slate-900">{r.name}</span>
                     </label>
+                  </td>
+                  <td className="py-1.5 pr-3 font-mono text-xs text-slate-600">{r.partNo ?? '—'}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">
+                    {r.outOfStock ? <span className="text-xs font-medium text-red-700">Out of stock on this voucher</span> : r.outOfStock === false ? <span className="text-xs text-emerald-700">Taken from stock</span> : <StockNote stock={r.stock} />}
                   </td>
                   <td className="py-1.5 pr-3 text-right whitespace-nowrap">{money(r.price)}</td>
                   <td className="py-1.5 pr-3 text-right whitespace-nowrap">{r.installation ? money(r.installation) : '—'}</td>
@@ -489,14 +517,19 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
               </Button>
             </div>
           )}
-          <Field label="Advance received (PKR)" htmlFor="av-adv" hint="Only what the customer has actually paid">
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Input id="av-adv" inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value)} placeholder="0" />
-              <Button size="sm" variant="secondary" disabled={!total} onClick={() => setAdvance(String(Math.round(total * 0.25)))}>
-                25%
-              </Button>
-            </div>
-          </Field>
+          {!estimate && (
+            <Field label="Advance received (PKR)" htmlFor="av-adv" required hint={`At least ${MIN_ADVANCE_PCT}%${total ? ` (PKR ${money(leastAdvance(total))})` : ''}, up to the full amount. Only what the customer has actually paid.`}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Input id="av-adv" inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value)} placeholder={total ? money(leastAdvance(total)) : '0'} />
+                <Button size="sm" variant="secondary" disabled={!total} onClick={() => setAdvance(String(leastAdvance(total)))}>
+                  50%
+                </Button>
+                <Button size="sm" variant="secondary" disabled={!total} onClick={() => setAdvance(String(total))}>
+                  100%
+                </Button>
+              </div>
+            </Field>
+          )}
           <Field label="Note" htmlFor="av-note">
             <Input id="av-note" value={f.notes} onChange={set('notes')} />
           </Field>
@@ -514,11 +547,115 @@ function VoucherForm({ dealershipId, voucher, onClose, onSaved }: { dealershipId
           {totalRow('Discounts', itemDiscount + priceDiscount + installDiscount)}
           {totalRow(`Tax on installation (${INSTALL_TAX_PCT}%)`, installTax)}
           {totalRow('Total after discount', total, true)}
-          {totalRow('Advance received', paid)}
-          {later > 0 && totalRow('Later payments', later)}
-          {totalRow('Balance', total - paid - later, true)}
+          {!estimate && totalRow('Advance received', paid)}
+          {!estimate && later > 0 && totalRow('Later payments', later)}
+          {!estimate && totalRow('Balance', total - paid - later, true)}
         </div>
       </div>
+    </Dialog>
+  );
+}
+
+/** In stock, and how many were sold while out of stock (taken from the next stock added). */
+function StockCell({ item }: { item: Accessory }) {
+  return (
+    <span>
+      <span className={item.stock > 0 ? 'font-medium text-slate-900' : 'font-medium text-red-700'}>{item.stock > 0 ? item.stock : 'Out of stock'}</span>
+      {item.waiting > 0 && <span className="block text-xs text-amber-700">{item.waiting} waiting on vouchers</span>}
+    </span>
+  );
+}
+
+type StockMode = 'add' | 'remove' | 'set';
+const STOCK_MODES: { value: StockMode; label: string }[] = [
+  { value: 'add', label: 'Add stock' },
+  { value: 'remove', label: 'Remove stock' },
+  { value: 'set', label: 'Set the count' },
+];
+
+/** Edit an item's stock: add what is received, remove pieces (damaged, returned, counted wrong) or set the exact count. */
+function StockDialog({ item, onClose }: { item: Accessory; onClose: () => void }) {
+  const toast = useToast();
+  const today = karachiToday();
+  const [f, setF] = useState({ quantity: '', receivedOn: today, note: '', mode: 'add' as StockMode });
+  const [add, { isLoading }] = useAddAccessoryStockMutation();
+  const { data: history } = useListAccessoryStockQuery({ id: item.id });
+  const qty = Math.floor(amount(f.quantity));
+  // The change sent: + received, - removed, or the difference to the count typed.
+  const change = f.mode === 'add' ? qty : f.mode === 'remove' ? -qty : qty - item.stock;
+  const typed = f.quantity !== '';
+  const problem =
+    f.mode === 'remove' && qty > item.stock ? `Only ${item.stock} in stock` : f.mode === 'set' && typed && change === 0 ? `The count is already ${item.stock}` : null;
+  const save = async () => {
+    try {
+      const r = await add({ id: item.id, accessoryStockCreate: { quantity: change, receivedOn: f.receivedOn, note: f.note.trim() || (f.mode === 'set' ? `Count set to ${qty}` : null) } }).unwrap();
+      toast.success(
+        `${item.name}: ${r.item.stock} in stock${r.filled ? ` · ${r.filled} given to vouchers that were waiting` : ''}`,
+      );
+      setF((s) => ({ ...s, quantity: '', note: '' }));
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title={`Stock — ${item.name}${item.partNo ? ` (${item.partNo})` : ''}`}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <p className="text-sm text-slate-700">
+        In stock now: <b>{item.stock}</b>
+        {item.waiting > 0 && <span className="text-amber-700"> · {item.waiting} sold while out of stock: the stock you add goes to those vouchers first</span>}
+      </p>
+      <div className="mt-3" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {STOCK_MODES.map((m) => (
+          <Button key={m.value} size="sm" variant={f.mode === m.value ? 'primary' : 'secondary'} onClick={() => setF((s) => ({ ...s, mode: m.value, quantity: '' }))}>
+            {m.label}
+          </Button>
+        ))}
+      </div>
+      <div className="mt-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <Field
+          label={f.mode === 'add' ? 'Quantity received' : f.mode === 'remove' ? 'Quantity to remove' : 'Pieces in hand now'}
+          htmlFor="as-qty"
+          required
+          error={problem ?? undefined}
+          hint={f.mode === 'set' && typed && !problem ? `${change > 0 ? '+' : ''}${change} from ${item.stock}` : undefined}
+        >
+          <Input id="as-qty" inputMode="numeric" value={f.quantity} onChange={(e) => setF((s) => ({ ...s, quantity: e.target.value.replace(/\D/g, '') }))} placeholder="0" />
+        </Field>
+        <Field label={f.mode === 'add' ? 'Received on' : 'Date'} htmlFor="as-date">
+          <Input id="as-date" type="date" max={today} value={f.receivedOn} onChange={(e) => setF((s) => ({ ...s, receivedOn: e.target.value }))} />
+        </Field>
+        <Field label="Note" htmlFor="as-note" hint={f.mode === 'add' ? 'Supplier or bill no.' : 'Reason: damaged, returned, counted wrong…'}>
+          <Input id="as-note" value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
+        </Field>
+      </div>
+      <div className="mt-3">
+        <Button loading={isLoading} disabled={!typed || !change || !f.receivedOn || !!problem || (f.mode !== 'set' && !qty)} onClick={() => void save()}>
+          {f.mode === 'add' ? 'Add to stock' : f.mode === 'remove' ? 'Remove from stock' : 'Save the count'}
+        </Button>
+      </div>
+      <h3 className="mt-5 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Stock history</h3>
+      {!history?.items.length ? (
+        <p className="text-sm text-slate-500">No change recorded yet.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+          {history.items.map((h) => (
+            <li key={h.id} className="px-3 py-2 text-sm">
+              <b className={h.quantity < 0 ? 'text-red-700' : 'text-emerald-700'}>{h.quantity > 0 ? `+${h.quantity}` : h.quantity}</b> · {formatDate(h.receivedOn)}
+              {h.note ? ` · ${h.note}` : ''}
+              {h.byName ? <span className="text-slate-500"> · by {h.byName}</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </Dialog>
   );
 }
@@ -527,9 +664,16 @@ function PriceRow({ item, dealershipId, onDone }: { item: Accessory | null; deal
   const toast = useToast();
   const [create, { isLoading: creating }] = useCreateAccessoryMutation();
   const [update, { isLoading: updating }] = useUpdateAccessoryMutation();
-  const start = { name: item?.name ?? '', price: item ? String(item.price) : '', installation: item ? String(item.installation) : '' };
+  const start = {
+    partNo: item?.partNo ?? '',
+    name: item?.name ?? '',
+    costPrice: item?.costPrice != null ? String(item.costPrice) : '',
+    price: item ? String(item.price) : '',
+    installation: item ? String(item.installation) : '',
+  };
   const [f, setF] = useState(start);
-  const changed = f.name !== start.name || f.price !== start.price || f.installation !== start.installation;
+  const [stocking, setStocking] = useState(false);
+  const changed = (Object.keys(start) as (keyof typeof start)[]).some((k) => f[k] !== start[k]);
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -539,26 +683,44 @@ function PriceRow({ item, dealershipId, onDone }: { item: Accessory | null; deal
       toast.error(e);
     }
   };
-  const values = { name: f.name.trim(), price: amount(f.price), installation: amount(f.installation) };
+  const values = { partNo: f.partNo.trim() || null, name: f.name.trim(), costPrice: f.costPrice.trim() ? amount(f.costPrice) : null, price: amount(f.price), installation: amount(f.installation) };
   return (
     <tr className={item && !item.isActive ? 'bg-slate-50' : undefined}>
-      <td className="py-1.5 pr-3" style={{ minWidth: 260 }}>
+      <td className="py-1.5 pr-3" style={{ minWidth: 120 }}>
+        <Input aria-label="Part number" value={f.partNo} onChange={(e) => setF((s) => ({ ...s, partNo: e.target.value }))} placeholder="Part no." />
+      </td>
+      <td className="py-1.5 pr-3" style={{ minWidth: 240 }}>
         <Input aria-label="Item name" value={f.name} onChange={(e) => setF((s) => ({ ...s, name: e.target.value }))} placeholder="New item name" />
       </td>
-      <td className="py-1.5 pr-3" style={{ minWidth: 120 }}>
-        <Input aria-label="Price" inputMode="numeric" value={f.price} onChange={(e) => setF((s) => ({ ...s, price: e.target.value }))} placeholder="Price" />
+      <td className="py-1.5 pr-3" style={{ minWidth: 110 }}>
+        <Input aria-label="Cost price" inputMode="numeric" value={f.costPrice} onChange={(e) => setF((s) => ({ ...s, costPrice: e.target.value }))} placeholder="Cost" />
+      </td>
+      <td className="py-1.5 pr-3" style={{ minWidth: 110 }}>
+        <Input aria-label="Customer price" inputMode="numeric" value={f.price} onChange={(e) => setF((s) => ({ ...s, price: e.target.value }))} placeholder="Customer price" />
       </td>
       <td className="py-1.5 pr-3" style={{ minWidth: 120 }}>
         <Input aria-label="Installation charges" inputMode="numeric" value={f.installation} onChange={(e) => setF((s) => ({ ...s, installation: e.target.value }))} placeholder="0" />
       </td>
+      <td className="py-1.5 pr-3 whitespace-nowrap">{item ? <StockCell item={item} /> : '—'}</td>
       <td className="py-1.5 whitespace-nowrap">
+        {stocking && item && <StockDialog item={item} onClose={() => setStocking(false)} />}
         {item ? (
           <span style={{ display: 'inline-flex', gap: 8 }}>
-            <Button size="sm" disabled={!changed || !values.name} loading={updating && changed} onClick={() => void run(() => update({ id: item.id, accessoryUpdate: values }).unwrap(), 'Price saved')}>
+            <Button size="sm" variant="secondary" onClick={() => setStocking(true)}>
+              Edit stock
+            </Button>
+            <Button size="sm" disabled={!changed || !values.name} loading={updating && changed} onClick={() => void run(() => update({ id: item.id, accessoryUpdate: values }).unwrap(), 'Saved')}>
               Save
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => void run(() => update({ id: item.id, accessoryUpdate: { isActive: !item.isActive } }).unwrap(), item.isActive ? 'Taken off the list' : 'Back on the list')}>
-              {item.isActive ? 'Remove' : 'Put back'}
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                (!item.isActive || window.confirm(`Remove ${item.name} from the price list? It can no longer be put on a new voucher or estimate (those already issued keep it). You can put it back later.`)) &&
+                void run(() => update({ id: item.id, accessoryUpdate: { isActive: !item.isActive } }).unwrap(), item.isActive ? 'Item removed from the price list' : 'Item back on the price list')
+              }
+            >
+              {item.isActive ? 'Remove item' : 'Put back'}
             </Button>
           </span>
         ) : (
@@ -590,9 +752,12 @@ function PriceList({ dealershipId }: { dealershipId: number }) {
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+              <th className="py-1.5 pr-3 font-medium">Part no.</th>
               <th className="py-1.5 pr-3 font-medium">Item</th>
-              <th className="py-1.5 pr-3 font-medium">Price (PKR)</th>
+              {manage && <th className="py-1.5 pr-3 font-medium">Cost price (PKR)</th>}
+              <th className="py-1.5 pr-3 font-medium">Customer price (PKR)</th>
               <th className="py-1.5 pr-3 font-medium">Installation Charges (PKR)</th>
+              <th className="py-1.5 pr-3 font-medium">In stock</th>
               {manage && <th className="py-1.5" />}
             </tr>
           </thead>
@@ -600,12 +765,16 @@ function PriceList({ dealershipId }: { dealershipId: number }) {
             {data.items.map((a) =>
               manage ? (
                 // Keyed by what is saved, so the boxes follow a change.
-                <PriceRow key={`${a.id}-${a.name}-${a.price}-${a.installation}-${a.isActive}`} item={a} dealershipId={dealershipId} />
+                <PriceRow key={`${a.id}-${a.partNo}-${a.name}-${a.costPrice}-${a.price}-${a.installation}-${a.isActive}`} item={a} dealershipId={dealershipId} />
               ) : (
                 <tr key={a.id}>
+                  <td className="py-1.5 pr-3 font-mono text-xs text-slate-600">{a.partNo ?? '—'}</td>
                   <td className="py-1.5 pr-3 text-slate-900">{a.name}</td>
                   <td className="py-1.5 pr-3">{money(a.price)}</td>
                   <td className="py-1.5 pr-3">{a.installation ? money(a.installation) : '—'}</td>
+                  <td className="py-1.5 pr-3">
+                    <StockCell item={a} />
+                  </td>
                 </tr>
               ),
             )}
@@ -614,9 +783,53 @@ function PriceList({ dealershipId }: { dealershipId: number }) {
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        {manage ? 'A changed price applies to new vouchers; vouchers already issued keep their prices.' : 'Only a Manager changes these prices.'}
+        {manage
+          ? 'A changed price applies to new vouchers; vouchers already issued keep their prices. The cost price is seen only by the Managers and the Store Manager. A voucher takes one of each item from stock.'
+          : 'Only a Manager or the Store Manager changes these prices and the stock.'}
       </p>
     </Section>
+  );
+}
+
+/** The deal is confirmed: the advance received now (at least half, up to all of it), then the estimate becomes a voucher. */
+function ConvertDialog({ estimate, busy, onClose, onConvert }: { estimate: AccessoryVoucher; busy: boolean; onClose: () => void; onConvert: (advance: number) => void }) {
+  const least = leastAdvance(estimate.total);
+  const [advance, setAdvance] = useState(String(least));
+  const paid = amount(advance);
+  const problem = paid < least ? `At least ${MIN_ADVANCE_PCT}%: PKR ${money(least)}` : paid > estimate.total ? 'More than the total' : null;
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Convert ${estimate.voucherNo} to a voucher`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Back
+          </Button>
+          <Button loading={busy} disabled={!!problem} onClick={() => onConvert(paid)}>
+            Convert to voucher
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-700">
+        {estimate.customerName} · total <b>PKR {money(estimate.total)}</b>. The voucher gets a voucher number, today's date, and its items are taken from stock.
+      </p>
+      <div className="mt-3">
+        <Field label="Advance received (PKR)" htmlFor="cv-adv" required error={problem ?? undefined} hint={`At least ${MIN_ADVANCE_PCT}% (PKR ${money(least)}), up to the full amount`}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Input id="cv-adv" inputMode="numeric" value={advance} onChange={(e) => setAdvance(e.target.value)} />
+            <Button size="sm" variant="secondary" onClick={() => setAdvance(String(least))}>
+              50%
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setAdvance(String(estimate.total))}>
+              100%
+            </Button>
+          </div>
+        </Field>
+      </div>
+    </Dialog>
   );
 }
 
@@ -644,17 +857,41 @@ function periodDates(period: string, custom: { from: string; to: string }): { fr
 export default function AccessoriesPage() {
   const perm = usePermission();
   const jetour = CODES.flatMap((c) => perm.dealershipsFor(c)).find((d) => d.brand === 'Jetour');
-  const [tab, setTab] = useState<'vouchers' | 'prices'>('vouchers');
+  const [tab, setTab] = useState<'voucher' | 'estimate' | 'prices'>('voucher');
   const [q, setQ] = useState('');
   const [period, setPeriod] = useState('month');
   const [custom, setCustom] = useState({ from: '', to: '' });
-  const [form, setForm] = useState<{ voucher: AccessoryVoucher | null } | null>(null);
+  const [form, setForm] = useState<{ voucher: AccessoryVoucher | null; kind: Kind } | null>(null);
+  const toast = useToast();
+  const [convert, { isLoading: convertBusy }] = useConvertAccessoryEstimateMutation();
+  const kind: Kind = tab === 'estimate' ? 'estimate' : 'voucher';
+  const toVoucher = async (v: AccessoryVoucher) => {
+    if (!v.customerCnic && !v.customerNtn) {
+      toast.error(new Error("Add the customer's CNIC or NTN to the estimate first (Edit), then convert it"));
+      setForm({ voucher: v, kind: 'estimate' });
+      return;
+    }
+    setConverting(v);
+  };
+  const [converting, setConverting] = useState<AccessoryVoucher | null>(null);
+  const doConvert = async (v: AccessoryVoucher, advance: number) => {
+    try {
+      const saved = await convert({ id: v.id, accessoryConvert: { advance } }).unwrap();
+      setConverting(null);
+      const short = saved.items.filter((i) => i.outOfStock).length;
+      toast.success(`${saved.voucherNo} issued from ${v.voucherNo}${short ? ` · ${short} out of stock` : ''}`);
+      setTab('voucher');
+      setShown(saved);
+    } catch (e) {
+      toast.error(e);
+    }
+  };
   const [shown, setShown] = useState<AccessoryVoucher | null>(null);
   const [paying, setPaying] = useState<number | null>(null);
   const { data, isLoading, isError, refetch } = useListAccessoryVouchersQuery(
     // A search looks at every voucher, whatever the period.
-    { dealershipId: jetour?.id ?? 0, q: q.trim() || undefined, ...(q.trim() ? {} : periodDates(period, custom)) },
-    { skip: !jetour },
+    { dealershipId: jetour?.id ?? 0, kind, q: q.trim() || undefined, ...(q.trim() ? {} : periodDates(period, custom)) },
+    { skip: !jetour || tab === 'prices' },
   );
 
   if (!jetour) return <EmptyState title="Accessories vouchers are for Jetour" description="Your login has no Jetour access for them." />;
@@ -662,10 +899,26 @@ export default function AccessoriesPage() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Accessories vouchers" subtitle="Jetour accessories: choose the items, give discounts, print the voucher." actions={canCreate ? <Button onClick={() => setForm({ voucher: null })}>New voucher</Button> : undefined} />
+      <PageHeader
+        title="Accessories vouchers"
+        subtitle="Jetour accessories: an estimate when the customer only wants a price, a voucher when the deal is confirmed."
+        actions={
+          canCreate ? (
+            <span style={{ display: 'inline-flex', gap: 8 }}>
+              <Button variant="secondary" onClick={() => setForm({ voucher: null, kind: 'estimate' })}>
+                New estimate
+              </Button>
+              <Button onClick={() => setForm({ voucher: null, kind: 'voucher' })}>New voucher</Button>
+            </span>
+          ) : undefined
+        }
+      />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <Button size="sm" variant={tab === 'vouchers' ? 'primary' : 'secondary'} onClick={() => setTab('vouchers')}>
+        <Button size="sm" variant={tab === 'voucher' ? 'primary' : 'secondary'} onClick={() => setTab('voucher')}>
           Vouchers
+        </Button>
+        <Button size="sm" variant={tab === 'estimate' ? 'primary' : 'secondary'} onClick={() => setTab('estimate')}>
+          Estimates
         </Button>
         <Button size="sm" variant={tab === 'prices' ? 'primary' : 'secondary'} onClick={() => setTab('prices')}>
           Price list
@@ -678,7 +931,7 @@ export default function AccessoriesPage() {
         <Section compact>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 420, maxWidth: '100%' }}>
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer, phone, CNIC, chassis, PBO or voucher no." />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'estimate' ? 'Search customer, phone, CNIC, chassis, PBO or estimate no.' : 'Search customer, phone, CNIC, chassis, PBO or voucher no.'} />
             </div>
             <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto" aria-label="Period" disabled={!!q.trim()}>
               {PERIODS.map((p) => (
@@ -701,21 +954,24 @@ export default function AccessoriesPage() {
             )}
             {!!q.trim() && <span className="text-xs text-slate-500">Searching all time</span>}
           </div>
-          {!!data?.items.length && <Summary vouchers={data.items} />}
+          {tab === 'voucher' && !!data?.items.length && <Summary vouchers={data.items} />}
           {isLoading ? (
             <Spinner className="mx-auto my-8 size-5 text-slate-400" />
           ) : isError ? (
             <ErrorState message="Could not load the vouchers." onRetry={() => void refetch()} />
           ) : !data?.items.length ? (
             <p className="py-6 text-center text-sm text-slate-500">
-              {q.trim() ? 'No voucher matches.' : period === 'all' ? 'No accessories voucher yet.' : 'No accessories voucher in this period.'}
+              {q.trim() ? `No ${kind} matches.` : period === 'all' ? `No accessories ${kind} yet.` : `No accessories ${kind} in this period.`}
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table className="mt-3 min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                    {['Voucher no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Received', 'Balance', 'Payment', 'Issued by', 'Referred by', ''].map((h) => (
+                    {(tab === 'estimate'
+                      ? ['Estimate no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Made by', 'Referred by', '']
+                      : ['Voucher no.', 'Date', 'Customer', 'Vehicle', 'Items', 'Total', 'Received', 'Balance', 'Payment', 'Issued by', 'Referred by', '']
+                    ).map((h) => (
                       <th key={h} className="py-1.5 pr-3 font-medium">
                         {h}
                       </th>
@@ -725,20 +981,32 @@ export default function AccessoriesPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data.items.map((v) => (
                     <tr key={v.id}>
-                      <td className="py-1.5 pr-3 font-mono text-xs whitespace-nowrap">{v.voucherNo}</td>
+                      <td className="py-1.5 pr-3 font-mono text-xs whitespace-nowrap">
+                        {v.voucherNo}
+                        {v.estimateNo && <span className="block font-sans text-slate-500">from {v.estimateNo}</span>}
+                      </td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(v.voucherDate)}</td>
                       <td className="py-1.5 pr-3">
                         <span className="font-medium text-slate-900">{v.customerName}</span>
                         <span className="block text-xs text-slate-500">{v.customerMobile}</span>
                       </td>
                       <td className="py-1.5 pr-3">{v.vehicle}</td>
-                      <td className="py-1.5 pr-3">{v.items.length}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap">{money(v.total)}</td>
-                      <td className="py-1.5 pr-3 font-medium whitespace-nowrap text-emerald-700">{money(v.received)}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap">{money(v.balance)}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">
-                        <PaymentStatus voucher={v} />
+                        {v.items.length}
+                        {v.kind === 'voucher' && v.items.some((i) => i.outOfStock) && (
+                          <span className="block text-xs font-medium text-red-700">{v.items.filter((i) => i.outOfStock).length} out of stock</span>
+                        )}
                       </td>
+                      <td className="py-1.5 pr-3 whitespace-nowrap">{money(v.total)}</td>
+                      {v.kind === 'voucher' && (
+                        <>
+                          <td className="py-1.5 pr-3 font-medium whitespace-nowrap text-emerald-700">{money(v.received)}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{money(v.balance)}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">
+                            <PaymentStatus voucher={v} />
+                          </td>
+                        </>
+                      )}
                       <td className="py-1.5 pr-3">{v.ownerName ?? '—'}</td>
                       <td className="py-1.5 pr-3">{v.referredBy || '—'}</td>
                       <td className="py-1.5 whitespace-nowrap">
@@ -747,13 +1015,18 @@ export default function AccessoriesPage() {
                             <PrintIcon />
                             View
                           </Button>
-                          {(v.canEdit || v.payments.length > 0) && (
+                          {v.kind === 'estimate' && v.canEdit && (
+                            <Button size="sm" onClick={() => void toVoucher(v)}>
+                              Convert to voucher
+                            </Button>
+                          )}
+                          {v.kind === 'voucher' && (v.canEdit || v.payments.length > 0) && (
                             <Button size="sm" variant="secondary" onClick={() => setPaying(v.id)}>
                               {v.canEdit && v.balance > 0 ? 'Payment received' : 'Payments'}
                             </Button>
                           )}
                           {v.canEdit && (
-                            <Button size="sm" variant="secondary" onClick={() => setForm({ voucher: v })}>
+                            <Button size="sm" variant="secondary" onClick={() => setForm({ voucher: v, kind: v.kind })}>
                               Edit
                             </Button>
                           )}
@@ -772,14 +1045,17 @@ export default function AccessoriesPage() {
         <VoucherForm
           dealershipId={jetour.id}
           voucher={form.voucher}
+          kind={form.kind}
           onClose={() => setForm(null)}
           onSaved={(v) => {
             setForm(null);
+            setTab(v.kind);
             setShown(v);
           }}
         />
       )}
       {shown && <VoucherPrint voucher={shown} onClose={() => setShown(null)} />}
+      {converting && <ConvertDialog estimate={converting} busy={convertBusy} onClose={() => setConverting(null)} onConvert={(advance) => void doConvert(converting, advance)} />}
       {/* Read from the list, so the amounts follow each payment. */}
       {data?.items.some((v) => v.id === paying) && <PaymentsDialog voucher={data.items.find((v) => v.id === paying)!} onClose={() => setPaying(null)} />}
     </div>

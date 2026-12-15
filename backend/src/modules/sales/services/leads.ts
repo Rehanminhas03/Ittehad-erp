@@ -167,7 +167,9 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
   const asEscalation = ctx.access.canIn(P.leadsConvertEscalated, target);
   // Every CRO of the dealership sees every social media (Meta ad) lead and may convert any of them: it then becomes theirs.
   const asSocial = !asOwner && l.source === 'social' && ctx.access.canIn(P.leadsViewSocial, target) && ctx.access.canIn(P.leadsConvertOwn, target);
-  if (!asOwner && !asSocial) {
+  // The Sales Manager converts any open lead for its salesperson, who stays the owner.
+  const asManager = !asOwner && !asSocial && ctx.access.canIn(P.leadsConvertAny, target);
+  if (!asOwner && !asSocial && !asManager) {
     if (!asEscalation) throw forbidden('Only the lead owner can convert this lead');
     if (!l.escalatedAt) throw forbidden('Assistant Managers can convert only duplicate customers a salesperson sent to them');
   }
@@ -260,7 +262,7 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
     },
   });
   if (Object.keys(corrected).length) await ctx.audit({ entityType: 'sales.lead', entityId: leadId, action: 'details.update', ...target, changes: corrected });
-  await leads.transition(ctx, leadId, 'convert', asOwner ? undefined : asSocial ? 'Converted by a CRO (social media lead)' : 'Converted by the Assistant Manager (duplicate customer)', { system: true });
+  await leads.transition(ctx, leadId, 'convert', asOwner ? undefined : asSocial ? 'Converted by a CRO (social media lead)' : asManager ? 'Converted by the Sales Manager' : 'Converted by the Assistant Manager (duplicate customer)', { system: true });
   return leads.get(ctx, leadId);
 }
 

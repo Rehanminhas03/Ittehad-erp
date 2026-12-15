@@ -4,7 +4,7 @@ import { ApiRouter } from '../../http/apiRouter';
 import { IdParam, z } from '../../lib/zod';
 import { deliveryEntity, leadEntity, ppfFormEntity, quotationEntity, salesOrderEntity, stockVehicleEntity, vehicleVariantEntity } from './entities';
 import { SalesPerm as P } from './permissions';
-import { CustomerLookupQuery, CustomerLookupSchema, AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
+import { CustomerLookupQuery, CustomerLookupSchema, AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryConvertBody, AccessoryStockCreate, AccessoryStockEntries, AccessoryStockResult, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
 import {
   ActionItemSchema,
   AdvanceVehicleStatusBody,
@@ -57,6 +57,8 @@ import {
   OrderPaymentsSchema,
   ExportQuery,
   ExportRowsSchema,
+  OrderIntakeQuery,
+  OrderIntakeSchema,
   StandalonePpfCreate,
   StandaloneQuotationCreate,
   LeaveApplicationCreate,
@@ -85,7 +87,7 @@ import {
   PdiCommentBody,
   PdiSchema,
   PpfDocumentSchema,
-  PpfSlotBookBody,
+  PpfSlotBookBody, PpfSlotOpenBody,
   PpfSlotUpdateBody,
   PpfSlotBookedSchema,
   PpfSlotsQuery,
@@ -304,7 +306,7 @@ const leadActions = new ApiRouter('/sales/leads', 'Lead')
     path: '/:id/convert',
     operationId: 'convertLead',
     summary: 'Convert to Lead: capture model, colour, email and payment instrument; hands the lead to the Admin',
-    permission: [P.leadsConvertOwn, P.leadsConvertEscalated],
+    permission: [P.leadsConvertOwn, P.leadsConvertEscalated, P.leadsConvertAny],
     params: IdParam,
     body: ConvertLeadBody,
     response: LeadRead,
@@ -505,6 +507,17 @@ const ppfSlotActions = new ApiRouter('/sales/ppf-slots', 'PpfSlot')
     response: PpfSlotBookedSchema,
     status: 201,
     handler: (ctx) => svc.bookPpfSlot(ctx, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/open',
+    operationId: 'openPpfDay',
+    summary: 'Open a booked day for one more car: salespeople can then book it with a voucher (the PPF team)',
+    permission: P.ppfSlots,
+    body: PpfSlotOpenBody,
+    response: z.object({ ok: z.literal(true) }),
+    status: 201,
+    handler: (ctx) => svc.openPpfDay(ctx, ctx.body),
   })
   .route({
     method: 'get',
@@ -778,6 +791,16 @@ const orderActions = new ApiRouter('/sales/orders', 'SalesOrder')
     query: ExportQuery,
     response: ExportRowsSchema,
     handler: (ctx) => svc.exportOrders(ctx, ctx.query),
+  })
+  .route({
+    method: 'get',
+    path: '/order-intake',
+    operationId: 'orderIntake',
+    summary: 'Order intake report: orders booked per model and variant on each day of a period, and the balance payments received',
+    permission: [P.ordersViewAll],
+    query: OrderIntakeQuery,
+    response: OrderIntakeSchema,
+    handler: (ctx) => svc.orderIntake(ctx, ctx.query),
   })
   .route({
     method: 'get',
@@ -1171,6 +1194,28 @@ const accessoryActions = new ApiRouter('/sales/accessories', 'Accessory')
     body: AccessoryUpdate,
     response: AccessorySchema,
     handler: (ctx) => svc.updateAccessory(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'get',
+    path: '/:id/stock',
+    operationId: 'listAccessoryStock',
+    summary: 'The stock received for an accessory (Managers, Store Manager)',
+    permission: P.accessoriesManage,
+    params: IdParam,
+    response: AccessoryStockEntries,
+    handler: (ctx) => svc.listAccessoryStock(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/stock',
+    operationId: 'addAccessoryStock',
+    summary: 'Add accessories received into stock, or correct it (Managers, Store Manager)',
+    permission: P.accessoriesManage,
+    params: IdParam,
+    body: AccessoryStockCreate,
+    response: AccessoryStockResult,
+    status: 201,
+    handler: (ctx) => svc.addAccessoryStock(ctx, ctx.params.id, ctx.body),
   });
 const customerLookupActions = new ApiRouter('/sales/customer-lookup', 'CustomerLookup').route({
   method: 'get',
@@ -1224,6 +1269,17 @@ const accessoryVoucherActions = new ApiRouter('/sales/accessory-vouchers', 'Acce
     body: AccessoryVoucherUpdate,
     response: AccessoryVoucherSchema,
     handler: (ctx) => svc.updateAccessoryVoucher(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/convert',
+    operationId: 'convertAccessoryEstimate',
+    summary: 'Convert an accessories estimate to a voucher (the deal is confirmed)',
+    permission: [P.accessoriesCreate, P.accessoriesManage],
+    params: IdParam,
+    body: AccessoryConvertBody,
+    response: AccessoryVoucherSchema,
+    handler: (ctx) => svc.convertAccessoryEstimate(ctx, ctx.params.id, ctx.body),
   })
   .route({
     method: 'post',

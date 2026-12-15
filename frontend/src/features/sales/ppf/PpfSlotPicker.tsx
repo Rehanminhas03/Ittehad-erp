@@ -57,28 +57,30 @@ export function PpfSlotPicker({ dealershipId, value, onChange, error, own }: { d
           if (!iso) return <span key={`e${i}`} />;
           const d = byDate.get(iso);
           const sunday = new Date(`${iso}T00:00:00`).getDay() === 0;
-          const free = (!!d && !d.booked && iso >= today) || (!!own && iso === own);
+          // A booked day the PPF team opened for one more car can be picked too.
+          const opened = !!d && d.booked && d.openPlaces > 0 && iso >= today && iso !== own;
+          const free = (!!d && !d.booked && iso >= today) || opened || (!!own && iso === own);
           const on = iso === value;
           const style = {
             height: 40,
             borderRadius: 10,
             fontSize: 14,
             fontWeight: on ? 700 : 500,
-            border: `1px solid ${on ? '#2563eb' : free ? '#bbf7d0' : 'transparent'}`,
-            background: on ? '#2563eb' : free ? '#f0fdf4' : 'transparent',
+            border: `1px solid ${on ? '#2563eb' : opened ? '#fcd34d' : free ? '#bbf7d0' : 'transparent'}`,
+            background: on ? '#2563eb' : opened ? '#fffbeb' : free ? '#f0fdf4' : 'transparent',
             color: on ? '#fff' : free ? '#0f172a' : '#cbd5e1',
-            textDecoration: d?.booked && iso >= today && iso !== own ? 'line-through' : 'none',
+            textDecoration: d?.booked && !opened && iso >= today && iso !== own ? 'line-through' : 'none',
             cursor: free ? 'pointer' : 'not-allowed',
             outline: iso === today && !on ? '2px solid #93c5fd' : 'none',
           } as const;
           return (
-            <button key={iso} type="button" disabled={!free} title={sunday ? 'Closed on Sundays' : d?.booked ? 'Booked' : free ? 'Free' : ''} onClick={() => onChange(on && !own ? '' : iso, on && !own ? undefined : d?.estimateDate)} style={style}>
+            <button key={iso} type="button" disabled={!free} title={sunday ? 'Closed on Sundays' : opened ? 'Opened for one more car by the PPF team' : d?.booked ? 'Booked' : free ? 'Free' : ''} onClick={() => onChange(on && !own ? '' : iso, on && !own ? undefined : d?.estimateDate)} style={style}>
               {Number(iso.slice(8))}
             </button>
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Green days are free; a crossed-out day is booked. {value ? '' : 'Pick the day the car comes.'}</p>
+      <p className="mt-2 text-xs text-slate-500">Green days are free; yellow days are booked but opened for one more car by the PPF team; a crossed-out day is booked. {value ? '' : 'Pick the day the car comes.'}</p>
       {picked && (
         <p className="mt-1 text-sm text-slate-700">
           The car comes on <span className="font-semibold">{formatDate(picked.date)}</span>; the estimated delivery date is <span className="font-semibold">{formatDate(picked.estimateDate)}</span>.

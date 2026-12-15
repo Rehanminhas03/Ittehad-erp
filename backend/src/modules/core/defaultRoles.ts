@@ -94,7 +94,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
     name: 'Sales Manager',
     // A Sales Manager may appoint another Sales Manager at their dealership (a peer: no more rights).
     delegatedBy: SALES_TEAM,
-    description: 'Department head: everything the Assistant Manager sees, the team report and track record, all orders and stock; logs and converts own leads (with quotations and PPF vouchers); reopens exhausted leads; approves orders (draft or submitted), marks their car in transit and schedules the delivery once the car is received; hires, resets and deactivates sales staff.',
+    description: 'Department head: everything the Assistant Manager sees, the team report and track record, all orders and stock; logs and converts own leads and converts any lead for its salesperson (with quotations and PPF vouchers); reopens exhausted leads; approves orders (draft or submitted), marks their car in transit and schedules the delivery once the car is received; hires, resets and deactivates sales staff.',
     patterns: [
       'sales.accessories.view_all', 'sales.accessories.create', 'sales.accessories.manage_prices',
       'master.customers.view',
@@ -102,7 +102,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
       'core.dealerships.view', 'core.branches.view', 'master.models.view', 'master.models.manage_brand', 'core.roles.view',
       'core.users.view', 'core.users.create', 'core.users.update', 'core.users.assign_roles', 'sales.team.manage',
       'core.activity.view_team',
-      'sales.leads.view_all', 'sales.leads.create', 'sales.leads.update_own', 'sales.leads.convert_own', 'sales.leads.reopen',
+      'sales.leads.view_all', 'sales.leads.create', 'sales.leads.update_own', 'sales.leads.convert_own', 'sales.leads.convert_any', 'sales.leads.reopen',
       'sales.leads.reassign', 'sales.leads.appointment', 'sales.leads.correct_conversion', 'sales.orders.view_all', 'sales.orders.update', 'sales.orders.cancel', 'sales.orders.dispatch', 'sales.orders.invoice', 'sales.deliveries.view_all', 'sales.deliveries.schedule', 'sales.stock.view',
       'sales.quotations.view_all', 'sales.quotations.create', 'sales.quotations.update_own', 'sales.ppf.view_all', 'sales.ppf.create', 'sales.ppf.update_own',
       'sales.templates.manage', 'sales.variants.view',
@@ -167,8 +167,8 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
   },
   {
     name: 'Store Manager',
-    description: 'Runs the store: adds parts, changes part numbers and prices, receives and issues parts, approves stock adjustments, sees the store report, and sees and prints the counter sale invoices, creates and submits estimates, issues Jetour accessories vouchers and keeps their price list. Assigned per dealership.',
-    patterns: ['core.dealerships.view', 'core.branches.view', 'parts.*', 'sales.accessories.view_all', 'sales.accessories.create', 'sales.accessories.manage_prices', 'reports.parts.*', 'accounts.invoices.view', 'service.estimates.store_*', 'service.estimates.create', 'service.estimates.update', 'service.estimates.submit'],
+    description: 'Runs the store: adds parts, changes part numbers and prices, receives and issues parts, approves stock adjustments, sees the store report, and sees and prints the counter sale invoices, creates estimates (no submitting for approval), issues Jetour accessories vouchers and keeps their price list. Assigned per dealership.',
+    patterns: ['core.dealerships.view', 'core.branches.view', 'parts.*', 'sales.accessories.view_all', 'sales.accessories.create', 'sales.accessories.manage_prices', 'reports.parts.*', 'accounts.invoices.view', 'service.estimates.store_*', 'service.estimates.create', 'service.estimates.update'],
   },
   {
     name: 'Storekeeper',

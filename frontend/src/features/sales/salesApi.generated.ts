@@ -375,6 +375,14 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["PpfSlot"],
       }),
+      openPpfDay: build.mutation<OpenPpfDayApiResponse, OpenPpfDayApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-slots/open`,
+          method: "POST",
+          body: queryArg.ppfSlotOpen,
+        }),
+        invalidatesTags: ["PpfSlot"],
+      }),
       listPpfDeliveries: build.query<
         ListPpfDeliveriesApiResponse,
         ListPpfDeliveriesApiArg
@@ -663,6 +671,17 @@ const injectedRtkApi = api
             status: queryArg.status,
             group: queryArg.group,
             temperature: queryArg.temperature,
+          },
+        }),
+        providesTags: ["SalesOrder"],
+      }),
+      orderIntake: build.query<OrderIntakeApiResponse, OrderIntakeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/order-intake`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+            from: queryArg["from"],
+            to: queryArg.to,
           },
         }),
         providesTags: ["SalesOrder"],
@@ -1069,6 +1088,26 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Accessory"],
       }),
+      listAccessoryStock: build.query<
+        ListAccessoryStockApiResponse,
+        ListAccessoryStockApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessories/${queryArg.id}/stock`,
+        }),
+        providesTags: ["Accessory"],
+      }),
+      addAccessoryStock: build.mutation<
+        AddAccessoryStockApiResponse,
+        AddAccessoryStockApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessories/${queryArg.id}/stock`,
+          method: "POST",
+          body: queryArg.accessoryStockCreate,
+        }),
+        invalidatesTags: ["Accessory"],
+      }),
       lookupCustomers: build.query<
         LookupCustomersApiResponse,
         LookupCustomersApiArg
@@ -1090,6 +1129,7 @@ const injectedRtkApi = api
           url: `/api/sales/accessory-vouchers`,
           params: {
             dealershipId: queryArg.dealershipId,
+            kind: queryArg.kind,
             q: queryArg.q,
             from: queryArg["from"],
             to: queryArg.to,
@@ -1125,6 +1165,17 @@ const injectedRtkApi = api
           url: `/api/sales/accessory-vouchers/${queryArg.id}`,
           method: "PATCH",
           body: queryArg.accessoryVoucherUpdate,
+        }),
+        invalidatesTags: ["AccessoryVoucher"],
+      }),
+      convertAccessoryEstimate: build.mutation<
+        ConvertAccessoryEstimateApiResponse,
+        ConvertAccessoryEstimateApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/accessory-vouchers/${queryArg.id}/convert`,
+          method: "POST",
+          body: queryArg.accessoryConvert,
         }),
         invalidatesTags: ["AccessoryVoucher"],
       }),
@@ -2724,6 +2775,12 @@ export type BookPpfSlotApiResponse = /** status 201 Success */ PpfSlotBooked;
 export type BookPpfSlotApiArg = {
   ppfSlotBook: PpfSlotBook;
 };
+export type OpenPpfDayApiResponse = /** status 201 Success */ {
+  ok: true;
+};
+export type OpenPpfDayApiArg = {
+  ppfSlotOpen: PpfSlotOpen;
+};
 export type ListPpfDeliveriesApiResponse =
   /** status 200 Success */ PpfDeliveries;
 export type ListPpfDeliveriesApiArg = void;
@@ -2875,6 +2932,12 @@ export type ExportSalesOrdersApiArg = {
   status?: string;
   group?: "social" | "salespeople" | "all";
   temperature?: "hot" | "warm" | "cold";
+};
+export type OrderIntakeApiResponse = /** status 200 Success */ OrderIntake;
+export type OrderIntakeApiArg = {
+  dealershipId: number;
+  from: string;
+  to: string;
 };
 export type ListOrderPaymentsApiResponse =
   /** status 200 Success */ OrderPayments;
@@ -3985,6 +4048,17 @@ export type UpdateAccessoryApiArg = {
   id: number;
   accessoryUpdate: AccessoryUpdate;
 };
+export type ListAccessoryStockApiResponse =
+  /** status 200 Success */ AccessoryStockEntries;
+export type ListAccessoryStockApiArg = {
+  id: number;
+};
+export type AddAccessoryStockApiResponse =
+  /** status 201 Success */ AccessoryStockResult;
+export type AddAccessoryStockApiArg = {
+  id: number;
+  accessoryStockCreate: AccessoryStockCreate;
+};
 export type LookupCustomersApiResponse =
   /** status 200 Success */ CustomerLookup;
 export type LookupCustomersApiArg = {
@@ -3995,6 +4069,7 @@ export type ListAccessoryVouchersApiResponse =
   /** status 200 Success */ AccessoryVouchers;
 export type ListAccessoryVouchersApiArg = {
   dealershipId: number;
+  kind?: "estimate" | "voucher";
   q?: string;
   from?: string;
   to?: string;
@@ -4014,6 +4089,12 @@ export type UpdateAccessoryVoucherApiResponse =
 export type UpdateAccessoryVoucherApiArg = {
   id: number;
   accessoryVoucherUpdate: AccessoryVoucherUpdate;
+};
+export type ConvertAccessoryEstimateApiResponse =
+  /** status 200 Success */ AccessoryVoucher;
+export type ConvertAccessoryEstimateApiArg = {
+  id: number;
+  accessoryConvert: AccessoryConvert;
 };
 export type AddAccessoryPaymentApiResponse =
   /** status 201 Success */ AccessoryVoucher;
@@ -4855,6 +4936,7 @@ export type PpfCar = {
   side: ("sales" | "ppf" | null) | null;
   maxPerSide: number;
   delivery: {
+    id: number;
     deliveredOn: string;
     note: string | null;
     byName: string | null;
@@ -4886,6 +4968,8 @@ export type PpfSlots = {
   days: {
     date: string;
     booked: boolean;
+    openPlaces: number;
+    openingIds: number[];
     mine: boolean;
     estimateDate: string;
     bookingId: number | null;
@@ -4941,6 +5025,10 @@ export type PpfSlotBook = {
   extra?: boolean;
   blocked?: boolean;
 };
+export type PpfSlotOpen = {
+  dealershipId: number;
+  slotDate: string;
+};
 export type PpfDeliveries = {
   waiting: {
     ppfFormId: number | null;
@@ -4950,6 +5038,10 @@ export type PpfDeliveries = {
     customerMobile: string | null;
     vehicle: string | null;
     chassisNo: string | null;
+    coverage: string | null;
+    protectionPackage: string | null;
+    coverageDetails: string | null;
+    filmBrand: string | null;
     receivedOn: string | null;
   }[];
   delivered: {
@@ -4961,6 +5053,10 @@ export type PpfDeliveries = {
     customerMobile: string | null;
     vehicle: string | null;
     chassisNo: string | null;
+    coverage: string | null;
+    protectionPackage: string | null;
+    coverageDetails: string | null;
+    filmBrand: string | null;
     deliveredOn: string;
     note: string | null;
     byName: string | null;
@@ -4980,6 +5076,7 @@ export type PpfDeliverRequest = {
 };
 export type PpfMaintenanceRequest = {
   visit: 1 | 2;
+  doneOn?: string;
 };
 export type PpfSlotUpdate = {
   customerName?: string | null;
@@ -5322,6 +5419,20 @@ export type OrderSummary = {
   byStatus: {
     [key: string]: number;
   };
+};
+export type OrderIntake = {
+  dealershipName: string | null;
+  brand: string | null;
+  from: string;
+  to: string;
+  days: string[];
+  rows: {
+    model: string;
+    variant: string | null;
+    intake: number[];
+    balance: number[];
+    balanceAmount: number;
+  }[];
 };
 export type OrderPayments = {
   total: string;
@@ -5699,9 +5810,13 @@ export type DeliveryReport = {
 export type Accessory = {
   id: number;
   dealershipId: number;
+  partNo: string | null;
   name: string;
+  costPrice: number | null;
   price: number;
   installation: number;
+  stock: number;
+  waiting: number;
   isActive: boolean;
 };
 export type Accessories = {
@@ -5710,15 +5825,38 @@ export type Accessories = {
 };
 export type AccessoryCreate = {
   dealershipId: number;
+  partNo?: string | null;
   name: string;
+  costPrice?: number | null;
   price: number;
   installation?: number;
 };
 export type AccessoryUpdate = {
+  partNo?: string | null;
   name?: string;
+  costPrice?: number | null;
   price?: number;
   installation?: number;
   isActive?: boolean;
+};
+export type AccessoryStockEntries = {
+  items: {
+    id: number;
+    quantity: number;
+    receivedOn: string;
+    note: string | null;
+    byName: string | null;
+    createdAt: string;
+  }[];
+};
+export type AccessoryStockResult = {
+  item: Accessory;
+  filled: number;
+};
+export type AccessoryStockCreate = {
+  quantity: number;
+  receivedOn: string;
+  note?: string | null;
 };
 export type CustomerLookup = {
   items: {
@@ -5746,7 +5884,9 @@ export type CustomerLookup = {
 export type AccessoryVoucher = {
   id: number;
   dealershipId: number;
+  kind: "estimate" | "voucher";
   voucherNo: string;
+  estimateNo: string | null;
   voucherDate: string;
   customerName: string;
   customerMobile: string;
@@ -5760,10 +5900,12 @@ export type AccessoryVoucher = {
   vehicle: string;
   items: {
     accessoryId: number;
+    partNo?: string | null;
     name: string;
     price: number;
     installation: number;
     discount: number;
+    outOfStock?: boolean;
   }[];
   discountPricePct: number;
   discountInstallPct: number;
@@ -5800,6 +5942,7 @@ export type AccessoryVouchers = {
 };
 export type AccessoryVoucherCreate = {
   dealershipId: number;
+  kind?: "estimate" | "voucher";
   customerName: string;
   customerMobile: string;
   customerEmail: string;
@@ -5840,6 +5983,9 @@ export type AccessoryVoucherUpdate = {
   discountAmount?: number;
   advance?: number;
   notes?: string | null;
+};
+export type AccessoryConvert = {
+  advance: number;
 };
 export type AccessoryPaymentCreate = {
   amount: number;
@@ -6265,6 +6411,7 @@ export type SalesOrderUpdate = {
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
   referredBy?: string | null;
+  bookedOn?: string;
 };
 export type Delivery = {
   id: number;
@@ -6608,6 +6755,7 @@ export const {
   useListPpfSlotsQuery,
   useLazyListPpfSlotsQuery,
   useBookPpfSlotMutation,
+  useOpenPpfDayMutation,
   useListPpfDeliveriesQuery,
   useLazyListPpfDeliveriesQuery,
   useDeliverPpfCarMutation,
@@ -6646,6 +6794,8 @@ export const {
   useLazyGetOrderSummaryQuery,
   useExportSalesOrdersQuery,
   useLazyExportSalesOrdersQuery,
+  useOrderIntakeQuery,
+  useLazyOrderIntakeQuery,
   useListOrderPaymentsQuery,
   useLazyListOrderPaymentsQuery,
   useAddOrderPaymentMutation,
@@ -6695,6 +6845,9 @@ export const {
   useLazyListAccessoriesQuery,
   useCreateAccessoryMutation,
   useUpdateAccessoryMutation,
+  useListAccessoryStockQuery,
+  useLazyListAccessoryStockQuery,
+  useAddAccessoryStockMutation,
   useLookupCustomersQuery,
   useLazyLookupCustomersQuery,
   useListAccessoryVouchersQuery,
@@ -6703,6 +6856,7 @@ export const {
   useGetAccessoryVoucherQuery,
   useLazyGetAccessoryVoucherQuery,
   useUpdateAccessoryVoucherMutation,
+  useConvertAccessoryEstimateMutation,
   useAddAccessoryPaymentMutation,
   useRemoveAccessoryPaymentMutation,
   useListLeaveApplicationsQuery,

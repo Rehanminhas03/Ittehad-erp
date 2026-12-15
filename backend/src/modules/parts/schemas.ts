@@ -89,6 +89,8 @@ export const PurchaseOrderSchema = z.object({
   accountingEntityId: Id.nullable(),
   supplierId: Id,
   supplierName: z.string().nullable().optional(),
+  /** The supplier's own PO number (e.g. United Motors' PO no.). */
+  supplierPoNo: z.string().nullable(),
   orderDate: z.string(),
   expectedDate: z.string().nullable(),
   totalAmount: z.string(),
@@ -102,13 +104,14 @@ export const PurchaseOrderCreate = z
     dealershipId: Id,
     branchId: Id,
     supplierId: Id,
+    supplierPoNo: optionalText(60),
     orderDate: z.iso.date().optional(),
     expectedDate: z.iso.date().nullish(),
     notes: optionalText(2000),
   })
   .openapi('PurchaseOrderCreate');
 export const PurchaseOrderUpdate = z
-  .object({ supplierId: Id, expectedDate: z.iso.date().nullish(), notes: optionalText(2000) })
+  .object({ supplierId: Id, supplierPoNo: optionalText(60), expectedDate: z.iso.date().nullish(), notes: optionalText(2000) })
   .partial()
   .openapi('PurchaseOrderUpdate');
 

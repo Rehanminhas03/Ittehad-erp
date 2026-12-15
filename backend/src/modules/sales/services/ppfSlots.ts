@@ -57,10 +57,13 @@ export async function listPpfSlots(ctx: EntityCtx, q: z.output<typeof PpfSlotsQu
   const userName = new Map(users.map((u) => [Number(u.id), u.fullName]));
   const by = new Map(rows.filter((r) => !r.extra).map((r) => [day(r.slotDate), r]));
   const extrasBy = new Map<string, typeof rows>();
-  for (const r of rows.filter((x) => x.extra)) extrasBy.set(day(r.slotDate), [...(extrasBy.get(day(r.slotDate)) ?? []), r]);
+  for (const r of rows.filter((x) => x.extra && !x.opening)) extrasBy.set(day(r.slotDate), [...(extrasBy.get(day(r.slotDate)) ?? []), r]);
+  // Places the PPF team opened for one more car on a booked day: every salesperson can book them with a voucher.
+  const openingsBy = new Map<string, typeof rows>();
+  for (const r of rows.filter((x) => x.opening)) openingsBy.set(day(r.slotDate), [...(openingsBy.get(day(r.slotDate)) ?? []), r]);
   const days = [];
   // Cars that started before today and are still in the bay (the estimate date has not passed).
-  const dates = rows.map((r) => day(r.slotDate)).filter((d) => d < from && d >= earliest);
+  const dates = rows.filter((r) => !r.opening).map((r) => day(r.slotDate)).filter((d) => d < from && d >= earliest);
   for (const d of dates.sort()) {
     const f = by.get(d)?.ppfFormId ? formOf.get(Number(by.get(d)!.ppfFormId)) : undefined;
     if (!canManage && (f?.installationDate ? day(f.installationDate) : ppfEstimateDate(d)) < today) continue;
@@ -86,6 +89,9 @@ export async function listPpfSlots(ctx: EntityCtx, q: z.output<typeof PpfSlotsQu
     return {
       date: d,
       booked: !!r,
+      /** Places opened for one more car (bookable with a voucher although the day is booked). */
+      openPlaces: r && !r.blocked ? (openingsBy.get(d) ?? []).length : 0,
+      openingIds: canManage ? (openingsBy.get(d) ?? []).map((x) => Number(x.id)) : [],
       mine,
       estimateDate: form?.installationDate ? day(form.installationDate) : ppfEstimateDate(d),
       blocked: !!r?.blocked,
@@ -156,7 +162,31 @@ export async function bookPpfDay(
   await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7001}::int, ${0}::int)`;
   // The day's own car (not an extra car added on top, which leaves the day free, as the calendar shows).
   const taken = await ctx.tx.ppfSlot.findFirst({ where: { cancelledAt: null, extra: false, slotDate: new Date(`${asked}T00:00:00Z`) }, select: { id: true } });
-  if (taken && !who.extra) throw conflict('That day is already taken. Choose another free day, or add it as an extra car.');
+  if (taken && !who.extra) {
+    // A place the PPF team opened for one more car on this day: this car takes it.
+    const place = await ctx.tx.ppfSlot.findFirst({ where: { cancelledAt: null, opening: true, slotDate: new Date(`${asked}T00:00:00Z`) }, orderBy: { id: 'asc' }, select: { id: true } });
+    if (!place) throw conflict('That day is already taken. Choose another free day, or add it as an extra car.');
+    await ctx.tx.ppfSlot.update({
+      where: { id: place.id },
+      data: {
+        dealershipId,
+        customerName: who.customerName,
+        customerMobile: who.customerMobile ?? null,
+        vehicle: who.vehicle ?? null,
+        notes: who.notes ?? null,
+        chassisNo: who.chassisNo ?? null,
+        engineNo: who.engineNo ?? null,
+        registrationNo: who.registrationNo ?? null,
+        salespersonName: who.salespersonName ?? null,
+        amount: who.amount ?? null,
+        extra: true,
+        opening: false,
+        createdById: ctx.access.userId,
+      },
+    });
+    await ctx.audit({ entityType: 'sales.ppf_slot', entityId: Number(place.id), action: 'create', dealershipId, branchId: null, changes: { slotDate: asked, customerName: who.customerName, openedPlace: true } });
+    return { id: Number(place.id), slotDate: asked, estimateDate: ppfEstimateDate(asked) };
+  }
   const slot = await ctx.tx.ppfSlot.create({
     data: {
       dealershipId,
@@ -187,6 +217,27 @@ export async function bookPpfSlot(ctx: EntityCtx, input: z.output<typeof PpfSlot
   const model = input.modelId ? await ctx.tx.vehicleModel.findUnique({ where: { id: input.modelId }, select: { name: true } }) : null;
   const vehicle = [model?.name, input.variant].filter(Boolean).join(' ') || input.vehicle || null;
   return bookPpfDay(ctx, input.dealershipId, input.slotDate, { ...input, customerName: input.customerName || (input.blocked ? 'Closed' : 'PPF car'), vehicle, amount: input.amount ?? null }, true);
+}
+
+/**
+ * The PPF team opens a booked day for one more car (the bay can take it): the day shows as open to every salesperson, and
+ * the next voucher (or booking) for that day takes the place. Closing the place again cancels it (cancelPpfSlot).
+ */
+export async function openPpfDay(ctx: EntityCtx, input: { dealershipId: number; slotDate: string }) {
+  if (!ctx.access.canIn(P.ppfSlots, target(input.dealershipId))) throw forbidden('Only the PPF team opens a day for another car');
+  const asked = input.slotDate;
+  if (asked < pakistanToday()) throw validationError([{ in: 'body', path: 'slotDate', message: 'Choose today or a later day' }]);
+  if (isSunday(asked)) throw validationError([{ in: 'body', path: 'slotDate', message: 'The PPF bay is closed on Sundays' }]);
+  await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7001}::int, ${0}::int)`;
+  const at = new Date(`${asked}T00:00:00Z`);
+  const main = await ctx.tx.ppfSlot.findFirst({ where: { cancelledAt: null, extra: false, slotDate: at }, select: { blocked: true } });
+  if (!main) throw validationError([{ in: 'body', path: 'slotDate', message: 'This day is free already: anyone can book it' }]);
+  if (main.blocked) throw validationError([{ in: 'body', path: 'slotDate', message: 'This day is closed: reopen it instead' }]);
+  const place = await ctx.tx.ppfSlot.create({
+    data: { dealershipId: input.dealershipId, slotDate: at, customerName: 'Open for one more car', extra: true, opening: true, createdById: ctx.access.userId },
+  });
+  await ctx.audit({ entityType: 'sales.ppf_slot', entityId: Number(place.id), action: 'open', dealershipId: input.dealershipId, branchId: null, changes: { slotDate: asked } });
+  return { ok: true as const };
 }
 
 /** The PPF team corrects the details of a booking (the car, its numbers, the salesperson, the amount). */

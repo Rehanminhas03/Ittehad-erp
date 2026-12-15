@@ -75,7 +75,7 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
     bayReceivedByName: by(f.bayReceivedById),
     side: team ? ('ppf' as const) : sales ? ('sales' as const) : null,
     maxPerSide: PPF_PHOTOS_PER_SIDE,
-    delivery: delivery ? deliveryView(delivery, by(delivery.createdById)) : null,
+    delivery: delivery ? { id: Number(delivery.id), ...deliveryView(delivery, by(delivery.createdById)) } : null,
     photos: await Promise.all(
       photos.map(async (p) => ({
         id: Number(p.id),

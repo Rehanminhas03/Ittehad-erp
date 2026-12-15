@@ -9,6 +9,7 @@ import { StoreTargetFields, useStoreTarget } from '../../components/StoreTarget'
 import { useSupplierOptions } from '../../hooks';
 import { useAddPurchaseOrderLineMutation, useCreatePurchaseOrderMutation } from '../../partsApi';
 import { P } from '../../permissions';
+import { supplierPoLabel } from '../../components/SupplierPoNo';
 
 interface Line {
   itemType: ItemType;
@@ -20,7 +21,7 @@ interface Line {
 
 /**
  * A new purchase order with its parts and lubricants in one go. Parts cannot be typed in by hand: search the catalogue by part number
- * or name and choose the part (a part not in the list is first added under Parts and prices). Saved as one order, ready to print.
+ * or name and choose the part (a part not in the list is first added under Items and prices). Saved as one order, ready to print.
  */
 export default function NewPurchaseOrderPage() {
   const toast = useToast();
@@ -30,6 +31,7 @@ export default function NewPurchaseOrderPage() {
   const [supplierId, setSupplierId] = useState('');
   const [expectedDate, setExpectedDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [supplierPoNo, setSupplierPoNo] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +52,7 @@ export default function NewPurchaseOrderPage() {
     setBusy(true);
     let id: number | null = null;
     try {
-      const po = await createPo({ purchaseOrderCreate: { dealershipId: t.dealershipId, branchId: t.branchId, supplierId: Number(supplier), expectedDate: expectedDate || null, notes: notes.trim() || null } }).unwrap();
+      const po = await createPo({ purchaseOrderCreate: { dealershipId: t.dealershipId, branchId: t.branchId, supplierId: Number(supplier), supplierPoNo: supplierPoNo.trim() || null, expectedDate: expectedDate || null, notes: notes.trim() || null } }).unwrap();
       id = po.id;
       for (const l of filled) {
         await addLine({ id: po.id, purchaseOrderLineCreate: { partNo: l.partNo.trim(), itemType: l.itemType, description: l.description.trim(), quantity: l.quantity.trim(), unitPrice: l.unitCost.replace(/,/g, '').trim() } }).unwrap();
@@ -70,7 +72,7 @@ export default function NewPurchaseOrderPage() {
     <>
       <PageHeader title="New purchase order" subtitle="The cost is what we pay the supplier per piece, not the customer's selling price. Save it, print it and send it; receive the goods against it when they arrive." />
       <Section className="mb-4 p-3 sm:p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <StoreTargetFields t={t} />
           <Field label="Supplier (company)" htmlFor="po-supplier">
             <Select id="po-supplier" value={supplier} onChange={(e) => setSupplierId(e.target.value)}>
@@ -80,6 +82,9 @@ export default function NewPurchaseOrderPage() {
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field label={supplierPoLabel(suppliers.find((s) => s.value === supplier)?.label)} htmlFor="po-supplier-no" hint="Their PO number for this order, if you have it (can be added later)">
+            <Input id="po-supplier-no" value={supplierPoNo} maxLength={60} onChange={(e) => setSupplierPoNo(e.target.value)} placeholder="Optional" />
           </Field>
           <Field label="Expected delivery" htmlFor="po-expected">
             <Input id="po-expected" type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
@@ -96,7 +101,7 @@ export default function NewPurchaseOrderPage() {
             placeholder="Search the part by number or name, then choose it…"
             onPick={(p) => setLines((ls) => (ls.some((l) => l.partNo === p.partNo) ? ls : [...ls, { itemType: itemTypeOf(p), partNo: p.partNo, description: p.description, quantity: '1', unitCost: p.purchasePrice ? String(Number(p.purchasePrice)) : '' }]))}
           />
-          <p className="mt-1 text-xs text-slate-500">A part that is not in the list cannot be ordered: add it first under Parts and prices.</p>
+          <p className="mt-1 text-xs text-slate-500">A part that is not in the list cannot be ordered: add it first under Items and prices.</p>
         </div>
         <table className="min-w-full text-sm">
           <thead>

@@ -1090,6 +1090,8 @@ model PurchaseOrder {
   accountingEntityId BigInt?             @map("accounting_entity_id")
   poNo               String              @unique(map: "purchase_order_poNo_unique") @map("po_no")
   supplierId         BigInt              @map("supplier_id")
+  /// The supplier's own PO number for this order (e.g. United Motors' PO no.), typed by the store.
+  supplierPoNo       String?             @map("supplier_po_no")
   orderDate          DateTime            @map("order_date") @db.Date
   expectedDate       DateTime?           @map("expected_date") @db.Date
   totalAmount        Decimal             @default(0) @map("total_amount") @db.Decimal(14, 2)
@@ -1589,6 +1591,8 @@ model PpfSlot {
   amount         Decimal?  @db.Decimal(14, 2)
   /// An extra car the PPF team added on a day that was already booked or closed.
   extra          Boolean   @default(false)
+  /// A place the PPF team opened for one more car on a booked day (no car yet, always extra): the next voucher for that day takes it.
+  opening        Boolean   @default(false)
   /// A day the PPF team closed (a holiday, the bay is busy): taken for everyone until reopened.
   blocked        Boolean   @default(false)
   /// The day the work on the car was finished (the PPF team marks it, possibly before the estimate date).
@@ -2416,6 +2420,11 @@ model Accessory {
   id           BigInt   @id @default(autoincrement())
   dealershipId BigInt   @map("dealership_id")
   name         String
+  partNo       String?  @map("part_no")
+  /// What the dealership pays for one (only the price-list keepers see it); price is the customer price.
+  costPrice    Decimal? @map("cost_price") @db.Decimal(14, 2)
+  /// Pieces in hand: added when received, taken when a voucher is issued (never below 0).
+  stock        Int      @default(0)
   price        Decimal  @db.Decimal(14, 2)
   installation Decimal  @default(0) @db.Decimal(14, 2)
   isActive     Boolean  @default(true) @map("is_active")
@@ -2511,10 +2520,30 @@ model AccessoryPayment {
   @@schema("sales")
 }
 
+/// Accessories received into stock (or a correction, negative), by the price-list keepers.
+model AccessoryStockEntry {
+  id           BigInt   @id @default(autoincrement())
+  dealershipId BigInt   @map("dealership_id")
+  accessoryId  BigInt   @map("accessory_id")
+  quantity     Int
+  receivedOn   DateTime @map("received_on") @db.Date
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt   @map("created_by_id")
+
+  @@index([accessoryId], map: "accessory_stock_entry_accessory_id_index")
+  @@map("accessory_stock_entry")
+  @@schema("sales")
+}
+
 /// An accessories voucher given to a customer; its items keep the prices they were issued at.
 model AccessoryVoucher {
   id                 BigInt   @id @default(autoincrement())
   dealershipId       BigInt   @map("dealership_id")
+  /// estimate (a quotation: no payments, no stock taken) or voucher.
+  kind               String   @default("voucher")
+  /// The estimate number it had before it was converted to a voucher.
+  estimateNo         String?  @map("estimate_no")
   voucherNo          String   @unique(map: "accessory_voucher_no_uq") @map("voucher_no")
   voucherDate        DateTime @map("voucher_date") @db.Date
   ownerId            BigInt   @map("owner_id")

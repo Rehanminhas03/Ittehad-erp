@@ -46,7 +46,7 @@ export function EntityListView<T extends { id: number }>({ config }: { config: E
   const { list } = config;
 
   const page = Number(params.get('page') ?? 1) || 1;
-  const sort = params.get('sort') ?? list.defaultSort;
+  const sort = params.get('sort') ?? list.sortFor?.(params) ?? list.defaultSort;
   const q = params.get('q') ?? '';
   const picked = useAppSelector((s) => s.ui.dealershipId);
   const defaults: Record<string, string> = { ...(picked ? { dealershipId: String(picked) } : {}), ...(list.defaults?.(perm) ?? {}) };

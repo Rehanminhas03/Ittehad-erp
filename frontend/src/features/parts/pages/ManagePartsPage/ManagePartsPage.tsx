@@ -39,11 +39,11 @@ export default function ManagePartsPage() {
   return (
     <div>
       <PageHeader
-        title="Parts and prices"
-        subtitle="Add new parts, change a part number or a price. Each change is saved with who made it."
+        title="Items and prices"
+        subtitle="Add new items, change an item number or a price. Each change is saved with who made it."
         actions={
           <div className="flex gap-2">
-            <Button onClick={() => setEditing('new')}>Add part</Button>
+            <Button onClick={() => setEditing('new')}>Add item</Button>
             <Button variant="secondary" onClick={() => setFits(true)}>
               Set the vehicle of parts
             </Button>
@@ -172,7 +172,7 @@ function PartDialog({ part, brand, categories, models, onClose, toast }: { part:
     <Dialog
       open
       onClose={onClose}
-      title={part ? `Edit ${part.partNo}` : `Add a ${brand} part`}
+      title={part ? `Edit ${part.partNo}` : `Add a ${brand} item`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

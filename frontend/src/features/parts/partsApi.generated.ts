@@ -2241,6 +2241,7 @@ export type PurchaseOrder = {
   accountingEntityId: number | null;
   supplierId: number;
   supplierName?: string | null;
+  supplierPoNo: string | null;
   orderDate: string;
   expectedDate: string | null;
   totalAmount: string;
@@ -2266,6 +2267,7 @@ export type PurchaseOrderCreate = {
   dealershipId: number;
   branchId: number;
   supplierId: number;
+  supplierPoNo?: string | null;
   orderDate?: string;
   expectedDate?: string | null;
   notes?: string | null;
@@ -2289,6 +2291,7 @@ export type WorkflowDefinition = {
 };
 export type PurchaseOrderUpdate = {
   supplierId?: number;
+  supplierPoNo?: string | null;
   expectedDate?: string | null;
   notes?: string | null;
 };

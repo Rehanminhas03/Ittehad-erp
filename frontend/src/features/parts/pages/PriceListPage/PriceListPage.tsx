@@ -153,7 +153,7 @@ export default function PriceListPage() {
             {data?.items.length === 0 && (
               <tr>
                 <td colSpan={8} className="py-8 text-center text-slate-500">
-                  {modelId ? 'No part is assigned to this vehicle yet. The store manager assigns vehicles under Parts and prices.' : 'No part matches.'}
+                  {modelId ? 'No part is assigned to this vehicle yet. The store manager assigns vehicles under Items and prices.' : 'No part matches.'}
                 </td>
               </tr>
             )}

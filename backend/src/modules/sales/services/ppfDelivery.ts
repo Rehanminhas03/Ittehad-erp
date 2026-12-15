@@ -1,6 +1,7 @@
 /**
  * The car going back to the customer after PPF, and the two maintenance visits that follow: the first 10 days after the
- * hand-over, the second 30 days after. The PPF team is reminded from the day before each one until it is marked done.
+ * hand-over, the second 20 days after the first was done (30 days after the hand-over while the first is not done). The PPF
+ * team is reminded from the day before each one until it is marked done; the day it was done can be entered later.
  * A car is known by its voucher, its bay booking (a car booked directly has no voucher), or both.
  */
 import type { EntityCtx } from '../../../entity/types';
@@ -11,6 +12,8 @@ import { SalesPerm as P } from '../permissions';
 import type { PpfDeliverBody, PpfMaintenanceBody } from '../schemas';
 
 export const PPF_MAINTENANCE_DAYS = [10, 30] as const;
+/** The 2nd maintenance comes this many days after the 1st was done. */
+export const PPF_SECOND_AFTER_FIRST_DAYS = 20;
 const day = (v: unknown) => String(v).slice(0, 10);
 const asDate = (d: string) => new Date(`${d}T00:00:00Z`);
 const canTeam = (ctx: EntityCtx, dealershipId: number) => ctx.access.canIn(P.ppfSlots, { dealershipId, branchId: null });
@@ -22,9 +25,11 @@ type DeliveryRow = { deliveredOn: unknown; note: string | null; firstDoneOn: unk
 export function deliveryView(r: DeliveryRow, byName: string | null) {
   const today = pakistanToday();
   const deliveredOn = day(r.deliveredOn);
+  const firstDone = r.firstDoneOn ? day(r.firstDoneOn) : null;
   const visits = PPF_MAINTENANCE_DAYS.map((after, i) => {
     const done = i === 0 ? r.firstDoneOn : r.secondDoneOn;
-    const dueOn = addDays(deliveredOn, after);
+    // The 2nd follows the 1st by 20 days once the 1st is done.
+    const dueOn = i === 1 && firstDone ? addDays(firstDone, PPF_SECOND_AFTER_FIRST_DAYS) : addDays(deliveredOn, after);
     return { visit: i + 1, dueOn, doneOn: done ? day(done) : null, remind: !done && today >= addDays(dueOn, -1) };
   });
   return { deliveredOn, note: r.note, byName, visits };
@@ -76,15 +81,23 @@ export async function markPpfMaintenance(ctx: EntityCtx, id: number, input: z.ou
   if (!r) throw notFound('Delivery not found');
   if (!canTeam(ctx, Number(r.dealershipId))) throw forbidden('Only the PPF team records maintenance');
   if (input.visit === 1 ? r.firstDoneOn : r.secondDoneOn) throw conflict('This maintenance is already marked done');
-  const today = asDate(pakistanToday());
-  await ctx.tx.ppfDelivery.update({ where: { id }, data: input.visit === 1 ? { firstDoneOn: today } : { secondDoneOn: today }, select: { id: true } });
+  // The day it was done: today, or an earlier day entered later (never before the delivery, nor the 2nd before the 1st).
+  const today = pakistanToday();
+  const doneOn = input.doneOn ?? today;
+  if (doneOn > today) throw path('The maintenance date cannot be in the future', 'doneOn');
+  if (doneOn < day(r.deliveredOn)) throw path(`The maintenance date cannot be before the delivery (${day(r.deliveredOn)})`, 'doneOn');
+  if (input.visit === 2) {
+    if (!r.firstDoneOn) throw path('Mark the 1st maintenance done first', 'doneOn');
+    if (doneOn < day(r.firstDoneOn)) throw path('The 2nd maintenance cannot be before the 1st', 'doneOn');
+  }
+  await ctx.tx.ppfDelivery.update({ where: { id }, data: input.visit === 1 ? { firstDoneOn: asDate(doneOn) } : { secondDoneOn: asDate(doneOn) }, select: { id: true } });
   await ctx.audit({
     entityType: r.ppfFormId ? 'sales.ppf_form' : 'sales.ppf_slot',
     entityId: Number(r.ppfFormId ?? r.ppfSlotId),
     action: 'maintenance_done',
     dealershipId: Number(r.dealershipId),
     branchId: null,
-    changes: { visit: input.visit },
+    changes: { visit: input.visit, doneOn },
   });
   return { ok: true as const };
 }
@@ -105,7 +118,7 @@ export async function listPpfDeliveries(ctx: EntityCtx) {
   const forms = formIds.length
     ? await ctx.tx.ppfForm.findMany({
         where: { id: { in: formIds } },
-        select: { id: true, dealershipId: true, formNo: true, customerName: true, customerMobile: true, leadId: true, modelId: true, variant: true, chassisNo: true },
+        select: { id: true, dealershipId: true, formNo: true, customerName: true, customerMobile: true, leadId: true, modelId: true, variant: true, chassisNo: true, coverage: true, protectionPackage: true, coverageDetails: true, filmBrand: true },
       })
     : [];
   const formOf = new Map(forms.map((f) => [Number(f.id), f]));
@@ -134,6 +147,10 @@ export async function listPpfDeliveries(ctx: EntityCtx) {
       customerMobile: s?.customerMobile ?? f?.customerMobile ?? (f?.leadId ? (leadMobile.get(Number(f.leadId)) ?? null) : null),
       vehicle: s?.vehicle ?? ([model, f?.variant].filter(Boolean).join(' ') || null),
       chassisNo: f?.chassisNo ?? s?.chassisNo ?? null,
+      coverage: f?.coverage ?? null,
+      protectionPackage: f?.protectionPackage ?? null,
+      coverageDetails: f?.coverageDetails ?? null,
+      filmBrand: f?.filmBrand ?? null,
     };
   };
   const id = (v: unknown) => (v == null ? null : Number(v));

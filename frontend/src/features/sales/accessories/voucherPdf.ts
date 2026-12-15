@@ -29,9 +29,10 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   ADDRESS.forEach((line, i) => doc.text(line, R, 26 + i * 3.6, { align: 'right' }));
 
   doc.setFont('helvetica', 'bold').setFontSize(18).setTextColor(0);
-  doc.text('Accessories Voucher', W / 2, 46, { align: 'center' });
+  const estimate = v.kind === 'estimate';
+  doc.text(estimate ? 'Accessories Estimate' : 'Accessories Voucher', W / 2, 46, { align: 'center' });
   doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(100, 116, 139);
-  doc.text(`Voucher No: ${v.voucherNo}`, L, 53);
+  doc.text(estimate ? `Estimate No: ${v.voucherNo}` : `Voucher No: ${v.voucherNo}${v.estimateNo ? `  (Estimate ${v.estimateNo})` : ''}`, L, 53);
   doc.text(`Date: ${dmy(v.voucherDate)}`, R, 53, { align: 'right' });
 
   // The details, two to a line.
@@ -94,7 +95,8 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
     }
     box(x);
     text(String(i + 1), 0, 'center');
-    const name = item.discount ? `${item.name}  (less ${num(item.discount)})` : item.name;
+    // The part number before the name; an item issued while out of stock says so.
+    const name = [item.partNo ? `[${item.partNo}]` : '', item.name, item.discount ? ` (less ${num(item.discount)})` : '', !estimate && item.outOfStock ? ' - OUT OF STOCK' : ''].filter(Boolean).join(' ');
     doc.setFontSize(doc.getTextWidth(name) > x[2]! - x[1]! - 4 ? 8 : 9.5);
     text(name, 1, 'left');
     doc.setFontSize(9.5);
@@ -129,11 +131,14 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
     y += rowH;
   };
   single('Total Amount after discount (Prices + Installation Charges)', num(v.total), true, 'left', true);
-  const advancePct = v.total ? Math.round((v.advance / v.total) * 100) : 0;
-  single(v.advance && Math.abs(v.advance - Math.round((v.total * advancePct) / 100)) <= 1 ? `Advance (${advancePct}%)` : 'Advance', num(v.advance));
-  const later = v.received - v.advance;
-  if (later > 0) single('Payments received after the advance', num(later));
-  single('Balance', num(v.balance), true, 'left');
+  // An estimate is a price only: no advance and no balance.
+  if (!estimate) {
+    const advancePct = v.total ? Math.round((v.advance / v.total) * 100) : 0;
+    single(v.advance && Math.abs(v.advance - Math.round((v.total * advancePct) / 100)) <= 1 ? `Advance (${advancePct}%)` : 'Advance', num(v.advance));
+    const later = v.received - v.advance;
+    if (later > 0) single('Payments received after the advance', num(later));
+    single('Balance', num(v.balance), true, 'left');
+  }
 
   if (v.notes) {
     doc.setFont('helvetica', 'normal').setFontSize(8.5);
@@ -156,7 +161,7 @@ export async function buildAccessoryVoucherPdf(v: AccessoryVoucher): Promise<Bui
   });
 
   const safe = v.customerName.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'customer';
-  return { doc, fileName: `${safe}_Accessories_Voucher_${v.voucherNo}.pdf` };
+  return { doc, fileName: `${safe}_Accessories_${estimate ? 'Estimate' : 'Voucher'}_${v.voucherNo}.pdf` };
 }
 
 /** The accessories price list on the same letterhead, to print or send to a customer. */

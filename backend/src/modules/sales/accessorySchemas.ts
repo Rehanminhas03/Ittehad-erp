@@ -16,13 +16,43 @@ const optional = (max: number) =>
 
 export const AccessoryListQuery = z.object({ dealershipId: IdQuery });
 export const AccessorySchema = z
-  .object({ id: Id, dealershipId: Id, name: z.string(), price: z.number(), installation: z.number(), isActive: z.boolean() })
+  .object({
+    id: Id,
+    dealershipId: Id,
+    partNo: z.string().nullable(),
+    name: z.string(),
+    /** Only for the price-list keepers (null for everyone else, or when not entered). */
+    costPrice: z.number().nullable(),
+    /** The customer (retail) price. */
+    price: z.number(),
+    installation: z.number(),
+    /** Pieces in hand. */
+    stock: z.number().int(),
+    /** Pieces sold on vouchers while out of stock, taken from the next stock added. */
+    waiting: z.number().int(),
+    isActive: z.boolean(),
+  })
   .openapi('Accessory');
 export const AccessoriesSchema = z.object({ canManagePrices: z.boolean(), items: z.array(AccessorySchema) }).openapi('Accessories');
 export const AccessoryCreate = z
-  .object({ dealershipId: Id, name: text('Item name', 160), price: rupees, installation: rupees.default(0) })
+  .object({ dealershipId: Id, partNo: optional(60), name: text('Item name', 160), costPrice: rupees.nullish().transform((v) => v ?? null), price: rupees, installation: rupees.default(0) })
   .openapi('AccessoryCreate');
-export const AccessoryUpdate = z.object({ name: text('Item name', 160), price: rupees, installation: rupees, isActive: z.boolean() }).partial().openapi('AccessoryUpdate');
+export const AccessoryUpdate = z
+  .object({ partNo: optional(60), name: text('Item name', 160), costPrice: rupees.nullable(), price: rupees, installation: rupees, isActive: z.boolean() })
+  .partial()
+  .openapi('AccessoryUpdate');
+/** Stock received (a positive quantity) or a correction (negative). */
+export const AccessoryStockCreate = z
+  .object({
+    quantity: z.number().int().min(-10_000).max(10_000).refine((n) => n !== 0, 'Enter the quantity'),
+    receivedOn: z.iso.date(),
+    note: optional(300),
+  })
+  .openapi('AccessoryStockCreate');
+export const AccessoryStockResult = z.object({ item: AccessorySchema, filled: z.number().int() }).openapi('AccessoryStockResult');
+export const AccessoryStockEntries = z
+  .object({ items: z.array(z.object({ id: Id, quantity: z.number().int(), receivedOn: z.string(), note: z.string().nullable(), byName: z.string().nullable(), createdAt: Timestamp })) })
+  .openapi('AccessoryStockEntries');
 
 const line = z.object({ accessoryId: Id, discount: rupees.default(0) });
 /** The customer's CNIC (13 digits), when given. */
@@ -63,17 +93,23 @@ const voucherFields = {
   advance: rupees.default(0),
   notes: optional(500),
 };
-/** A voucher needs the customer's CNIC or NTN (or both). */
-const cnicOrNtn = (v: { customerCnic: string | null; customerNtn: string | null }) => v.customerCnic !== null || v.customerNtn !== null;
-const cnicOrNtnMessage = { message: 'Enter the customer\'s CNIC or NTN (at least one is required)', path: ['customerCnic'] };
-export const AccessoryVoucherCreate = z.object({ dealershipId: Id, ...voucherFields }).refine(cnicOrNtn, cnicOrNtnMessage).openapi('AccessoryVoucherCreate');
-export const AccessoryVoucherUpdate = z.object(voucherFields).refine(cnicOrNtn, cnicOrNtnMessage).openapi('AccessoryVoucherUpdate');
+/** estimate: a quotation (no payments, no stock taken, CNIC / NTN not needed); voucher: the sale. */
+export const ACCESSORY_KINDS = ['estimate', 'voucher'] as const;
+// A voucher needs the customer's CNIC or NTN (or both): checked by the service, since an estimate does not.
+export const AccessoryVoucherCreate = z.object({ dealershipId: Id, kind: z.enum(ACCESSORY_KINDS).default('voucher'), ...voucherFields }).openapi('AccessoryVoucherCreate');
+export const AccessoryVoucherUpdate = z.object(voucherFields).openapi('AccessoryVoucherUpdate');
+/** Converting an estimate: the advance the customer pays now (at least half of the total). */
+export const AccessoryConvertBody = z.object({ advance: rupees }).openapi('AccessoryConvert');
 
 export const AccessoryVoucherSchema = z
   .object({
     id: Id,
     dealershipId: Id,
+    kind: z.enum(ACCESSORY_KINDS),
+    /** The voucher (or, for an estimate, the estimate) number. */
     voucherNo: z.string(),
+    /** The estimate number it had, once converted to a voucher. */
+    estimateNo: z.string().nullable(),
     voucherDate: z.string(),
     customerName: z.string(),
     customerMobile: z.string(),
@@ -85,7 +121,9 @@ export const AccessoryVoucherSchema = z
     referredBy: z.string().nullable(),
     pboNo: z.string().nullable(),
     vehicle: z.string(),
-    items: z.array(z.object({ accessoryId: Id, name: z.string(), price: z.number(), installation: z.number(), discount: z.number() })),
+    items: z.array(
+      z.object({ accessoryId: Id, partNo: z.string().nullish(), name: z.string(), price: z.number(), installation: z.number(), discount: z.number(), outOfStock: z.boolean().optional() }),
+    ),
     discountPricePct: z.number(),
     discountInstallPct: z.number(),
     discountAmount: z.number(),
@@ -125,7 +163,13 @@ export const AccessoryPaymentCreate = z
 export const AccessoryPaymentParams = z.object({ id: IdQuery, paymentId: IdQuery });
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date, e.g. 2026-12-31');
 /** from / to: the voucher dates wanted (both days included). */
-export const AccessoryVoucherListQuery = z.object({ dealershipId: IdQuery, q: z.string().trim().max(60).optional(), from: day.optional(), to: day.optional() });
+export const AccessoryVoucherListQuery = z.object({
+  dealershipId: IdQuery,
+  kind: z.enum(ACCESSORY_KINDS).default('voucher'),
+  q: z.string().trim().max(60).optional(),
+  from: day.optional(),
+  to: day.optional(),
+});
 export const AccessoryVouchersSchema = z.object({ items: z.array(AccessoryVoucherSchema) }).openapi('AccessoryVouchers');
 
 /** Finding a customer (from the leads and the sales orders) to fill a voucher with. */

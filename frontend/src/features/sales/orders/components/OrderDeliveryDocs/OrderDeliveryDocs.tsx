@@ -68,7 +68,7 @@ const DOCS: Record<DeliveryDocKind, { title: string; text: string; fields: Field
       ['authority', 'Authority Letter & CNIC', 'Empty: ticked by hand'],
       ['invoiceAttached', 'Invoice Attached', 'Empty: ticked by hand'],
       ['date', 'Date', "Today's date"],
-      ['owner', 'Owner (on behalf of)', 'Printed after "on behalf of" when someone else receives the car'],
+      ['owner', 'Owner (on behalf of)', 'Printed after "on behalf of" when someone else receives the car; "Self" when the customer takes it in person'],
       ['orderNo', 'PBO No'],
       ['model', 'Model'],
       ['variant', 'Variant'],

@@ -75,7 +75,9 @@ export function LeadConversion({ lead }: { lead: Lead }) {
   const asEscalation = !!lead.escalatedAt && perm.canIn(P.leadsConvertEscalated, lead.dealershipId, lead.branchId);
   // The CRO: any social media (Meta ad) lead of the dealership can be converted; it then becomes theirs.
   const asSocial = !asOwner && lead.source === 'social' && perm.canIn(P.leadsViewSocial, lead.dealershipId, lead.branchId) && perm.canIn(P.leadsConvertOwn, lead.dealershipId, lead.branchId);
-  if (!isOpenLead || !(asOwner || asEscalation || asSocial)) return null;
+  // The Sales Manager: any open lead, converted for its salesperson.
+  const asManager = perm.canIn(P.leadsConvertAny, lead.dealershipId, lead.branchId);
+  if (!isOpenLead || !(asOwner || asEscalation || asSocial || asManager)) return null;
 
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
     setV((s) => ({ ...s, [k]: k === 'prospectMobile' ? digitsOnly(e.target.value) : e.target.value }));

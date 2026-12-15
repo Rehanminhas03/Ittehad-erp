@@ -11,6 +11,7 @@ import { P } from './permissions';
 import { stockView } from './stock/stockView';
 
 const LeadsReportPage = lazy(() => import('./reports/LeadsReportPage'));
+const OrderIntakeReportPage = lazy(() => import('./reports/OrderIntakeReportPage'));
 const SalesReportsPage = lazy(() => import('./reports/SalesReportsPage'));
 const TeamReportPage = lazy(() => import('./team/TeamReportPage'));
 const TrackRecordPage = lazy(() => import('./team/TrackRecordPage'));
@@ -19,6 +20,7 @@ const StandaloneDocumentPage = lazy(() => import('./documents/StandaloneDocument
 const PpfCommissionPage = lazy(() => import('./commission/PpfCommissionPage'));
 const PpfSlotsPage = lazy(() => import('./ppf/PpfSlotsPage'));
 const PpfSlotDayPage = lazy(() => import('./ppf/PpfSlotDayPage'));
+const PpfMaintenancePage = lazy(() => import('./ppf/PpfMaintenancePage'));
 const PaymentsPage = lazy(() => import('./payments/PaymentsPage'));
 const CancelledOrdersPage = lazy(() => import('./cancellations/CancelledOrdersPage'));
 const CommissionPage = lazy(() => import('./commission/CommissionPage'));
@@ -102,6 +104,16 @@ export default function SalesRoutes() {
         }
       />
       <Route
+        path="ppf-maintenance"
+        element={
+          <RequirePermission any={[P.ppfSlots]}>
+            <Suspense fallback={<PageSpinner />}>
+              <PpfMaintenancePage />
+            </Suspense>
+          </RequirePermission>
+        }
+      />
+      <Route
         path="commission"
         element={
           <RequirePermission any={[P.commissionView]}>
@@ -177,6 +189,16 @@ export default function SalesRoutes() {
           <RequirePermission any={[P.leaveApply, P.leaveApprove]}>
             <Suspense fallback={<PageSpinner />}>
               <LeaveDetailPage />
+            </Suspense>
+          </RequirePermission>
+        }
+      />
+      <Route
+        path="order-intake"
+        element={
+          <RequirePermission any={[P.ordersViewAll]}>
+            <Suspense fallback={<PageSpinner />}>
+              <OrderIntakeReportPage />
             </Suspense>
           </RequirePermission>
         }

@@ -539,7 +539,7 @@ export const salesOrderEntity: EntityConfig = {
   },
   // Cancelled orders have their own list (Cancelled orders): this one shows the others, unless a status is asked for.
   listDefault: (f) => (f.status !== undefined ? undefined : sql`${salesOrder.status} <> 'cancelled'`),
-  sort: { default: '-createdAt', keys: ['createdAt', 'orderNo', 'totalAmount', 'expectedDeliveryDate', 'status'] },
+  sort: { default: '-createdAt', keys: ['createdAt', 'orderNo', 'totalAmount', 'expectedDeliveryDate', 'status', 'invoiceReceivedOn'] },
   workflow: {
     stateKey: 'status',
     // An order is booked the moment the Sales Admin raises it: there is no Manager approval. (`draft` and `submitted`
@@ -608,6 +608,21 @@ export const salesOrderEntity: EntityConfig = {
     beforeUpdate: async (ctx, row, patch) => {
       const closed = row.status === 'delivered' || row.status === 'cancelled';
       const target = { dealershipId: row.dealershipId as number, branchId: (row.branchId as number | null) ?? null };
+      // The booking date (the day the order was booked, kept as its creation time): the Sales Admin corrects it, at any stage.
+      const bookedOn = patch.bookedOn as string | undefined;
+      delete patch.bookedOn;
+      const moved: Record<string, unknown> = {};
+      if (bookedOn) {
+        const at = new Date(row.createdAt as string | Date);
+        const was = at.toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+        if (bookedOn !== was) {
+          if (!ctx.access.canIn(P.ordersCreate, target)) throw forbidden('Only the Sales Admin changes the booking date');
+          if (bookedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'bookedOn', message: 'The booking date cannot be in the future' }]);
+          // Same time of day, on the new day (Pakistan time).
+          const time = at.toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour12: false });
+          moved.createdAt = new Date(`${bookedOn}T${time}+05:00`);
+        }
+      }
       // A delivered or cancelled order keeps its price and car; only the customer's details can still be corrected (by the Admin or a Manager).
       if (closed && !ctx.access.canIn(P.ordersUpdate, target)) throw conflict(`The order is ${row.status as string} and can no longer be edited`);
       // The customer's and the company's details are not the order's own columns: saved where they belong.
@@ -628,7 +643,7 @@ export const salesOrderEntity: EntityConfig = {
           return n(a) === n(b);
         };
         if (Object.entries(patch).some(([k, v]) => !same(v, row[k]))) throw conflict(`The order is ${row.status as string}: only the customer's details can be changed`);
-        return {};
+        return moved;
       }
       if (patch.salespersonId !== undefined && patch.salespersonId !== row.salespersonId) {
         assertCanAssign(ctx, patch.salespersonId, P.ordersUpdate, target);
@@ -643,7 +658,7 @@ export const salesOrderEntity: EntityConfig = {
         });
         if (same) throw validationError([{ in: 'body', path: 'pboNo', message: `PBO ${patch.pboNo} is already on sales order ${same.orderNo}` }]);
       }
-      return patch.unitPrice !== undefined || patch.discount !== undefined ? priceOrder(patch, row) : patch;
+      return { ...(patch.unitPrice !== undefined || patch.discount !== undefined ? priceOrder(patch, row) : patch), ...moved };
     },
     decorate: async (ctx, rows) => {
       const named = await withNames(ctx.tx, rows, {

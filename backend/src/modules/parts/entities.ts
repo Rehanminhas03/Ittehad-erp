@@ -191,7 +191,9 @@ export const purchaseOrderEntity: EntityConfig = {
       };
     },
     beforeUpdate: async (ctx, row, patch) => {
-      if (row.status !== 'draft') throw conflict('Only draft purchase orders can be edited');
+      // The supplier's PO number can be added or corrected at any stage (it often comes after the order is sent).
+      const onlyPoNo = Object.keys(patch).every((k) => k === 'supplierPoNo' || k === 'updatedById' || k === 'updatedAt');
+      if (row.status !== 'draft' && !onlyPoNo) throw conflict('Only draft purchase orders can be edited');
       if (patch.supplierId) {
         const s = await ctx.tx.supplier.findFirst({ where: { id: patch.supplierId as number } });
         if (!s || s.dealershipId !== row.dealershipId || !s.isActive) {

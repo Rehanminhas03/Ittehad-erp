@@ -511,6 +511,10 @@ export const PpfSlotExtraSchema = z.object({
 export const PpfSlotDaySchema = z.object({
   date: z.string(),
   booked: z.boolean(),
+  /** Places the PPF team opened for one more car on this booked day: a voucher can book the day while one is left. */
+  openPlaces: z.number().int(),
+  /** The opened places (the PPF team, to close one again). */
+  openingIds: z.array(Id),
   /** Booked by the caller (a salesperson sees their own bookings). */
   mine: z.boolean(),
   /** The estimate date of a car starting that day. */
@@ -541,6 +545,7 @@ export const PpfSlotDaySchema = z.object({
 });
 export const PpfSlotsSchema = z.object({ canManage: z.boolean(), days: z.array(PpfSlotDaySchema) }).openapi('PpfSlots');
 /** The PPF team books a car into the bay directly (a car from our own reference). */
+export const PpfSlotOpenBody = z.object({ dealershipId: Id, slotDate: z.iso.date() }).openapi('PpfSlotOpen');
 export const PpfSlotBookBody = z
   .object({
     dealershipId: Id,
@@ -586,7 +591,8 @@ export const PpfSlotBookedSchema = z.object({ id: Id, slotDate: z.string(), esti
 export const PpfDeliverBody = z
   .object({ ppfFormId: Id.optional(), bookingId: Id.optional(), deliveredOn: isoDate.optional(), note: optionalText(1000) })
   .openapi('PpfDeliverRequest');
-export const PpfMaintenanceBody = z.object({ visit: z.union([z.literal(1), z.literal(2)]) }).openapi('PpfMaintenanceRequest');
+/** doneOn: the day it was done (default today; an earlier day when entered later). */
+export const PpfMaintenanceBody = z.object({ visit: z.union([z.literal(1), z.literal(2)]), doneOn: isoDate.optional() }).openapi('PpfMaintenanceRequest');
 const ppfDeliveryFields = {
   deliveredOn: z.string(),
   note: z.string().nullable(),
@@ -601,6 +607,11 @@ const ppfCarFields = {
   customerMobile: z.string().nullable(),
   vehicle: z.string().nullable(),
   chassisNo: z.string().nullable(),
+  /** The PPF done on the car (from its voucher): coverage, film brand and package. */
+  coverage: z.string().nullable(),
+  protectionPackage: z.string().nullable(),
+  coverageDetails: z.string().nullable(),
+  filmBrand: z.string().nullable(),
 };
 export const PpfDeliveriesSchema = z
   .object({
@@ -647,7 +658,7 @@ export const PpfCarSchema = z
     side: z.enum(['sales', 'ppf']).nullable(),
     maxPerSide: z.number().int(),
     /** The car handed back to the customer (null: not yet). */
-    delivery: z.object(ppfDeliveryFields).nullable(),
+    delivery: z.object({ id: Id, ...ppfDeliveryFields }).nullable(),
     photos: z.array(
       z.object({ id: Id, side: z.enum(['sales', 'ppf']), thumb: z.string().nullable(), createdByName: z.string().nullable(), createdAt: Timestamp, canRemove: z.boolean() }),
     ),
@@ -1514,6 +1525,35 @@ export const ExportQuery = z.object({
 /** One row per record, every detail as named columns (orders: with their payments). */
 export const ExportRowsSchema = z.array(z.record(z.string(), z.any())).openapi('ExportRows');
 
+// ---- Order intake report -------------------------------------------------------------------
+/** One dealership and a period of Pakistan days (at most about three months). */
+export const OrderIntakeQuery = z.object({
+  dealershipId: z.coerce.number().int().positive(),
+  from: isoDate,
+  to: isoDate,
+});
+export const OrderIntakeSchema = z
+  .object({
+    dealershipName: z.string().nullable(),
+    brand: z.string().nullable(),
+    from: z.string(),
+    to: z.string(),
+    days: z.array(z.string()),
+    rows: z.array(
+      z.object({
+        model: z.string(),
+        variant: z.string().nullable(),
+        /** Orders booked on each day of the period (cancelled orders left out). */
+        intake: z.array(z.number().int()),
+        /** Orders whose balance (final) payment was received on each day. */
+        balance: z.array(z.number().int()),
+        /** The balance payments received in the period, in rupees. */
+        balanceAmount: z.number(),
+      }),
+    ),
+  })
+  .openapi('OrderIntake');
+
 // ---- Today at a glance (dashboard) ------------------------------------------------------------
 const TodayAppointment = z.object({
   leadId: Id,
@@ -1633,6 +1673,8 @@ export const SalesOrderUpdate = z
     contactDesignation: optionalText(80),
     purchaseOrderNo: optionalText(60),
     referredBy: optionalText(120),
+    /** The booking date (Sales Admin): the day the order counts as booked in every list and report. */
+    bookedOn: z.iso.date(),
   })
   .partial()
   .openapi('SalesOrderUpdate');

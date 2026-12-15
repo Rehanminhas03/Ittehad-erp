@@ -28,6 +28,7 @@ const ICONS: Record<string, string> = {
   delivery: 'M4 19V9m5 10V5m5 14v-7m5 7V8',
   leads: 'M16 11a3 3 0 1 0-6 0 3 3 0 0 0 6 0ZM6 20a6 6 0 0 1 12 0M20 8v4m2-2h-4',
   track: 'M3 17l6-6 4 4 8-8M21 7h-5m5 0v5',
+  intake: 'M4 4h16v16H4zM4 9h16M9 9v11M13 13h4M13 16h4',
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 0a2.5 2.5 0 1 0 0-5M3 19a6 6 0 0 1 12 0M16 14a5 5 0 0 1 5 5',
 };
 
@@ -184,6 +185,7 @@ export default function SalesReportsPage() {
             periodLabel={periodText}
             trigger={card({ icon: 'bookings', tone: 'blue', title: 'Bookings report', text: 'Every booked order: customer, car, payment, balance, salesperson, reference, invoice, engine and chassis, delivery date.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />
+          <ReportCard icon="intake" tone="sky" title="Order intake report" text="The daily intake order / balance payment report: cars booked per variant, today, a month day by day or chosen dates." tags={['Daily', 'Monthly', 'PDF', 'Excel']} to="/sales/order-intake" />
           <DeliveredReportButton
             period={period}
             periodLabel={periodText}

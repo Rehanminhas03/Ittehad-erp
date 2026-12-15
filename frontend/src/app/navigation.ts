@@ -68,6 +68,8 @@ const ALL_SECTIONS: NavSection[] = [
       // Not for the Sales Admin: they raise orders and only look at PPF vouchers (still reachable by link), so no PPF menu.
       { label: 'PPF slots', to: '/sales/ppf-slots', any: ['sales.ppf.slots', 'sales.ppf.create', 'sales.ppf.view_all', 'sales.ppf.view_own'], hideIf: ['sales.orders.create'], unlessAlso: ['sales.ppf.slots', 'sales.ppf.create'] },
       { label: 'PPF cars & vouchers', to: '/sales/ppf-forms', any: ['sales.ppf.view_all', 'sales.ppf.view_own'], hideIf: ['sales.orders.create'], unlessAlso: ['sales.ppf.slots', 'sales.ppf.create'] },
+      // The PPF team: delivered cars and their 1st / 2nd maintenance dates.
+      { label: 'Maintenance schedule', to: '/sales/ppf-maintenance', any: ['sales.ppf.slots'] },
       // Jetour only, for the sales team (not the Sales Admin); the store has them in its own section.
       { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_own', 'sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.orders.create'], unlessAlso: ['sales.accessories.manage_prices'], notIf: ['parts.catalog.manage'] },
       { label: 'Document formats', to: '/sales/document-formats', any: ['sales.templates.manage'] },
@@ -82,6 +84,7 @@ const ALL_SECTIONS: NavSection[] = [
     module: 'sales',
     items: [
       { label: 'All reports', to: '/sales/reports', any: ['sales.orders.view_all', 'sales.stock.view', 'sales.deliveries.view_all', 'sales.reports.view', 'sales.leads.view_all'] },
+      { label: 'Order intake report', to: '/sales/order-intake', any: ['sales.orders.view_all'] },
       { label: 'Leads report', to: '/sales/leads-report', any: ['sales.leads.view_social', 'sales.leads.view_team', 'sales.leads.view_all'] },
       { label: 'Delivery report', to: '/sales/delivery-report', any: ['sales.deliveries.view_all'] },
       { label: 'Commission', to: '/sales/commission', any: ['sales.commission.view'] },
@@ -110,8 +113,6 @@ const ALL_SECTIONS: NavSection[] = [
     label: 'Store (parts)',
     module: 'parts',
     items: [
-      // Jetour's accessories vouchers, for the store: the Store Manager issues them and keeps the price list; other store staff look at them.
-      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.accessories.create'], unlessAlso: ['parts.catalog.manage'] },
       { label: 'Store stock', to: '/parts/inventory', any: ['parts.stock.view'] },
       { label: 'Estimates', to: '/service/estimates', any: ['service.estimates.store_view'] },
       { label: 'Receive parts', to: '/parts/receive', any: ['parts.receipts.create'] },
@@ -120,9 +121,11 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Issue parts (RO / job card)', to: '/parts/issue', any: ['parts.issues.create'] },
       { label: 'Counter sale', to: '/parts/issue?for=counter', any: ['parts.issues.create'] },
       { label: 'Counter sale invoices', to: '/accounts/invoices?sourceType=counter_sale', any: ['parts.issues.create'] },
+      // Jetour's accessories vouchers, for the store: the Store Manager issues them and keeps the price list; other store staff look at them.
+      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.accessories.create'], unlessAlso: ['parts.catalog.manage'] },
       { label: 'Reports', to: '/parts/reports', any: ['parts.receipts.view'] },
       { label: 'Price list', to: '/parts/prices', any: ['parts.catalog.view'] },
-      { label: 'Parts and prices', to: '/parts/manage', any: ['parts.catalog.manage'] },
+      { label: 'Items and prices', to: '/parts/manage', any: ['parts.catalog.manage'] },
       { label: 'Purchase orders', to: '/parts/purchase-orders', any: ['parts.purchase_orders.view'] },
       { label: 'Goods receipts', to: '/parts/goods-receipts', any: ['parts.receipts.view'] },
       { label: 'Adjustments', to: '/parts/adjustments', any: ['parts.adjustments.view'] },

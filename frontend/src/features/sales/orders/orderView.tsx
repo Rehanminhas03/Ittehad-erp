@@ -79,10 +79,12 @@ const commercial = {
   companyName: optionalText(160),
   contactDesignation: optionalText(80),
   purchaseOrderNo: optionalText(60),
+  /** The booking date (Sales Admin): the day the order counts as booked. */
+  bookedOn: z.string().optional(),
 };
 
 /** A delivered or cancelled order keeps its price and car: only the customer's details are left to correct. */
-const CUSTOMER_FIELDS = ['customerName', 'customerMobile', 'customerCnic', 'customerNtn', 'customerEmail', 'customerAddress', 'customerOccupation', 'companyName', 'contactDesignation', 'purchaseOrderNo', 'filerStatus'];
+const CUSTOMER_FIELDS = ['customerName', 'customerMobile', 'customerCnic', 'customerNtn', 'customerEmail', 'customerAddress', 'customerOccupation', 'companyName', 'contactDesignation', 'purchaseOrderNo', 'filerStatus', 'bookedOn'];
 const lockWhenClosed = (fields: FormField[]): FormField[] =>
   fields.map((f) =>
     CUSTOMER_FIELDS.includes(f.name)
@@ -101,6 +103,8 @@ export const orderView: EntityViewConfig<SalesOrder> = {
   ownerKey: 'salespersonId',
   list: {
     defaultSort: '-createdAt',
+    // Invoices received: the invoice received most recently first.
+    sortFor: (p) => (p.get('invoice') === 'received' ? '-invoiceReceivedOn' : undefined),
     searchPlaceholder: 'Search PBO / order no., customer name, phone, CNIC or chassis',
     // Booked between two days; the last 30 days unless another range (or custom dates) is picked.
     dateRange: { label: 'Booked', fromParam: 'bookedFrom', toParam: 'bookedTo', defaultPreset: '30d' },
@@ -214,6 +218,13 @@ export const orderView: EntityViewConfig<SalesOrder> = {
   },
   form: {
     fields: lockWhenClosed([
+      {
+        name: 'bookedOn',
+        label: 'Booking date',
+        type: 'date',
+        hint: 'The day the order counts as booked in every list and report (Sales Admin)',
+        visible: (perm, row) => !!row && perm.canIn(P.ordersCreate, (row as SalesOrder).dealershipId, (row as SalesOrder).branchId ?? null),
+      },
       { name: 'pboNo', label: 'PBO number', type: 'text', hint: 'From the head-office system' },
       { name: 'orderType', label: 'Order type', type: 'select', required: true, options: ORDER_TYPES },
       { name: 'customerName', label: 'Customer name', type: 'text', hint: "Changes the customer's record" },
@@ -263,7 +274,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ]),
     defaults: { discount: '0', bookingAmount: '0', expectedDelivery: { date: '', byMonth: true } },
-    toFormValues: (o) => ({ ...o, filerStatus: o.customerFilerStatus ?? '', expectedDelivery: { date: o.expectedDeliveryDate ?? '', byMonth: o.expectedDeliveryByMonth } }),
+    toFormValues: (o) => ({ ...o, bookedOn: new Date(o.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), filerStatus: o.customerFilerStatus ?? '', expectedDelivery: { date: o.expectedDeliveryDate ?? '', byMonth: o.expectedDeliveryByMonth } }),
     createSchema: z.object(commercial),
     // A delivered order's form carries only the customer's details.
     updateSchema: z.object(commercial).partial(),

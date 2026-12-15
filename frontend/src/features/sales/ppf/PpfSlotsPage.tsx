@@ -8,7 +8,7 @@ import { P } from '../permissions';
 import { PpfDayList } from './PpfDayList';
 import { BookingDelivery } from './PpfDelivery';
 import { ReceiveCarButton } from './PpfReceive';
-import { useBookPpfSlotMutation, useCancelPpfSlotMutation, useListPpfSlotsQuery } from '../salesApi';
+import { useBookPpfSlotMutation, useCancelPpfSlotMutation, useListPpfSlotsQuery, useOpenPpfDayMutation } from '../salesApi';
 
 const dayLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -39,6 +39,28 @@ export default function PpfSlotsPage() {
       toast.error(e);
     }
   };
+  // "+ Add another car": first asked how (open the day for the salespeople, or add the car here).
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const [openDay, { isLoading: opening }] = useOpenPpfDayMutation();
+  const openForSales = async (date: string) => {
+    try {
+      await openPpfDayFor(date);
+      toast.success(`${dayLabel(date)} is open for one more car: salespeople can book it with their voucher`);
+      setChoosing(null);
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+  const openPpfDayFor = (date: string) => openDay({ ppfSlotOpen: { dealershipId, slotDate: date } }).unwrap();
+  const closePlace = async (id: number) => {
+    if (!window.confirm('Close the place opened for one more car? Salespeople can no longer book this day.')) return;
+    try {
+      await cancel({ id }).unwrap();
+      toast.success('Opened place closed');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
   // The day being booked; `extra`: another car on a day that is already booked or closed.
   const [slot, setSlot] = useState<{ date: string; extra: boolean } | null>(null);
   const dialog = slot?.date ?? null;
@@ -51,7 +73,8 @@ export default function PpfSlotsPage() {
   useEffect(() => {
     const add = params.get('add');
     if (!add || !canManage) return;
-    setDialog(add, params.get('extra') === '1');
+    if (params.get('extra') === '1') setChoosing(add);
+    else setDialog(add);
     setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, [params, canManage]);
@@ -120,10 +143,15 @@ export default function PpfSlotsPage() {
                     </Button>
                   )}
                   {d.booked && !d.blocked && (
-                    <Button size="sm" variant="secondary" onClick={() => setDialog(d.date, true)}>
+                    <Button size="sm" variant="secondary" onClick={() => setChoosing(d.date)}>
                       + Add another car
                     </Button>
                   )}
+                  {d.openingIds.map((id) => (
+                    <Button key={id} size="sm" variant="secondary" onClick={() => void closePlace(id)}>
+                      Close opened place
+                    </Button>
+                  ))}
                   {d.booked && !d.blocked && !d.finishedOn && !d.receivedOn && d.bookingId && <ReceiveCarButton size="sm" day={d} />}
                   {d.booked && !d.blocked && d.bookingId && <BookingDelivery size="sm" bookingId={d.bookingId} ppfFormId={d.ppfFormId} received={!!d.receivedOn} who={d.customerName} />}
                   {d.booked && !d.blocked && !d.finishedOn && !d.receivedOn && d.bookingId && (
@@ -148,6 +176,41 @@ export default function PpfSlotsPage() {
           </>
         )}
       </div>
+      {choosing && (
+        <Dialog
+          open
+          onClose={() => setChoosing(null)}
+          title={`Another car on ${dayLabel(choosing)}`}
+          footer={
+            <Button variant="secondary" onClick={() => setChoosing(null)}>
+              Back
+            </Button>
+          }
+        >
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={opening || choosing < new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)}
+              onClick={() => void openForSales(choosing)}
+              className="w-full rounded-xl p-3 text-left ring-1 ring-slate-200 hover:bg-brand-50 disabled:opacity-50"
+            >
+              <span className="block text-sm font-semibold text-slate-900">Open this day for one more car</span>
+              <span className="block text-sm text-slate-600">The bay can take another car: the day shows as open to every salesperson, and the first one to issue a PPF voucher for it gets the place.</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setChoosing(null);
+                setDialog(choosing, true);
+              }}
+              className="w-full rounded-xl p-3 text-left ring-1 ring-slate-200 hover:bg-brand-50"
+            >
+              <span className="block text-sm font-semibold text-slate-900">Add the car myself</span>
+              <span className="block text-sm text-slate-600">Type the customer and car now (a car from our own reference, no voucher yet).</span>
+            </button>
+          </div>
+        </Dialog>
+      )}
       <Dialog
         open={!!dialog}
         onClose={() => setDialog(null)}

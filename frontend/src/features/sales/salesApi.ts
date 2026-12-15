@@ -28,6 +28,11 @@ export const salesApi = enhancedApi
       // Delivering a car also shows on its voucher.
       deliverPpfCar: { invalidatesTags: ['PPF form', 'PpfSlot'] },
       markPpfMaintenance: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      // Vouchers take stock and stock added fills the vouchers waiting for it: both lists follow either change.
+      addAccessoryStock: { invalidatesTags: ['Accessory', 'AccessoryVoucher'] },
+      createAccessoryVoucher: { invalidatesTags: ['AccessoryVoucher', 'Accessory'] },
+      updateAccessoryVoucher: { invalidatesTags: ['AccessoryVoucher', 'Accessory'] },
+      convertAccessoryEstimate: { invalidatesTags: ['AccessoryVoucher', 'Accessory'] },
       // A payment changes the voucher's paid / un-paid everywhere, and the track record.
       addPpfPayment: { invalidatesTags: ['PPF form', 'SalesTeam'] },
       removePpfPayment: { invalidatesTags: ['PPF form', 'SalesTeam'] },

@@ -23,6 +23,7 @@ export const P = {
   leadsRecordVisit: 'sales.leads.record_visit',
   leadsConvertOwn: 'sales.leads.convert_own',
   leadsConvertEscalated: 'sales.leads.convert_escalated',
+  leadsConvertAny: 'sales.leads.convert_any',
   leadsReassign: 'sales.leads.reassign',
   leadsCorrectConversion: 'sales.leads.correct_conversion',
   leadsViewSocial: 'sales.leads.view_social',

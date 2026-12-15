@@ -9,6 +9,7 @@ import { GoodsReceiptPrintButton, GoodsReceiptPrintIcon } from '../components/Go
 import { PurchaseReportButton } from '../components/PurchaseReportButton';
 import { PurchaseOrderReceipts } from '../components/PurchaseOrderReceipts';
 import { ReceiveGoods } from '../components/ReceiveGoods';
+import { SupplierPoNo } from '../components/SupplierPoNo';
 import {
   type GoodsReceipt,
   type PurchaseOrder,
@@ -57,6 +58,7 @@ export const purchaseOrderView: EntityViewConfig<PurchaseOrder> = {
     actions: (p) => <PurchaseOrderPrintButton po={p} />,
     fields: [
       { label: 'Supplier', value: (p) => p.supplierName },
+      { label: 'Supplier PO no. (e.g. United Motors)', value: (p) => <SupplierPoNo po={p} /> },
       { label: 'Receive at', value: (p) => p.branchName },
       { label: 'Order date', value: (p) => formatDate(p.orderDate) },
       { label: 'Expected', value: (p) => formatDate(p.expectedDate) },
@@ -76,6 +78,7 @@ export const purchaseOrderView: EntityViewConfig<PurchaseOrder> = {
       { name: 'dealershipId', label: 'Dealership', type: 'dealership', required: true, mode: 'create', scopePermission: P.purchaseOrdersCreate },
       { name: 'branchId', label: 'Receive at branch', type: 'branch', required: true, mode: 'create', dealershipField: 'dealershipId', scopePermission: P.purchaseOrdersCreate },
       { name: 'supplierId', label: 'Supplier', type: 'select', required: true, useOptions: useSupplierOptions },
+      { name: 'supplierPoNo', label: 'Supplier PO no. (e.g. United Motors)', type: 'text' },
       { name: 'expectedDate', label: 'Expected delivery', type: 'date' },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ],
@@ -83,10 +86,11 @@ export const purchaseOrderView: EntityViewConfig<PurchaseOrder> = {
       dealershipId: idField('Dealership'),
       branchId: idField('Branch'),
       supplierId: idField('Supplier'),
+      supplierPoNo: optionalText(60),
       expectedDate: optionalDate(),
       notes: optionalText(2000),
     }),
-    updateSchema: z.object({ supplierId: idField('Supplier'), expectedDate: optionalDate(), notes: optionalText(2000) }),
+    updateSchema: z.object({ supplierId: idField('Supplier'), supplierPoNo: optionalText(60), expectedDate: optionalDate(), notes: optionalText(2000) }),
   },
   api: {
     useList: useListPurchaseOrdersQuery,

@@ -165,6 +165,8 @@ export interface EntityViewConfig<T extends { id: number }> {
     columns: ColumnDef<T>[];
     filters?: FilterDef[];
     defaultSort: string;
+    /** A different default sort for some filters (e.g. the newest invoice first on the invoices received list). */
+    sortFor?: (params: URLSearchParams) => string | undefined;
     searchPlaceholder?: string;
     /** Custom create screen (instead of the generated form), shown to holders of `permissions.create`. */
     createPath?: string;

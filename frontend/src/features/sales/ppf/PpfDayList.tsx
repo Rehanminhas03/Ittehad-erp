@@ -135,6 +135,11 @@ export function PpfDayList({
                         </>
                       )}
                       {d.booked && !details && !d.mine && <span style={{ color: '#94a3b8', fontSize: 13 }}>Taken</span>}
+                      {d.openPlaces > 0 && (
+                        <span title="The PPF team opened this day for one more car: book it with a PPF voucher" style={{ background: '#fef3c7', color: '#92400e', borderRadius: 999, padding: '3px 12px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          Open for {d.openPlaces === 1 ? 'one more car' : `${d.openPlaces} more cars`}
+                        </span>
+                      )}
                       {!d.blocked && (
                         <span style={{ marginLeft: 'auto', color: '#64748b', fontSize: 13, whiteSpace: 'nowrap' }}>
                           {d.finishedOn ? `Done ${formatDate(d.finishedOn)}` : `Ready ${formatDate(d.estimateDate)}`}

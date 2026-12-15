@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
-import { Button, Dialog, Field, Input, Textarea } from '@/shared/components/ui';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { Button, Dialog, Field, Input, Section, Textarea } from '@/shared/components/ui';
 import { useAuth, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { Panel } from '../dashboard/components';
@@ -56,7 +56,7 @@ export function DeliverCarButton({ ppfFormId, bookingId, who, variant, size }: {
             <Field label="Notes" htmlFor="ppf-delivery-note" hint="Anything to remember or show about this delivery (optional)">
               <Textarea id="ppf-delivery-note" rows={4} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
-            <p className="text-xs text-slate-500">Maintenance reminders: the 1st after 10 days and the 2nd after 30 days, each shown from the day before.</p>
+            <p className="text-xs text-slate-500">Maintenance reminders: the 1st 10 days after delivery and the 2nd 20 days after the 1st, each shown from the day before.</p>
           </div>
         </Dialog>
       )}
@@ -64,30 +64,78 @@ export function DeliverCarButton({ ppfFormId, bookingId, who, variant, size }: {
   );
 }
 
-function DoneButton({ delivery, visit }: { delivery: { id: number }; visit: number }) {
-  const toast = useToast();
-  const [mark, { isLoading }] = useMarkPpfMaintenanceMutation();
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      loading={isLoading}
-      onClick={async () => {
-        if (!window.confirm(`Mark the ${ORDINAL[visit - 1]} maintenance of this car as done today?`)) return;
-        try {
-          await mark({ id: delivery.id, ppfMaintenanceRequest: { visit: visit as 1 | 2 } }).unwrap();
-          toast.success(`${ORDINAL[visit - 1]} maintenance done`);
-        } catch (e) {
-          toast.error(e);
-        }
-      }}
-    >
-      {ORDINAL[visit - 1]} maintenance done
-    </Button>
-  );
+type Visit = Delivered['visits'][number];
+type DeliveryLike = { id: number; deliveredOn: string; visits: Visit[] };
+const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Where a maintenance visit stands: done, overdue, due today or tomorrow (shown from the day before), or coming. */
+export function visitStatus(v: Visit): { text: string; tone: 'green' | 'red' | 'amber' | 'gray' } {
+  const today = todayPk();
+  if (v.doneOn) return { text: `Done ${formatDate(v.doneOn)}`, tone: 'green' };
+  if (v.dueOn < today) return { text: `Overdue since ${formatDate(v.dueOn)}`, tone: 'red' };
+  if (v.dueOn === today) return { text: 'Due today', tone: 'amber' };
+  if (v.dueOn === plusDays(today, 1)) return { text: `Due tomorrow (${formatDate(v.dueOn)})`, tone: 'amber' };
+  return { text: `Due ${formatDate(v.dueOn)}`, tone: 'gray' };
+}
+const TONE = { green: 'text-emerald-700', red: 'font-medium text-red-700', amber: 'font-medium text-amber-700', gray: 'text-slate-600' };
+export function VisitStatus({ v }: { v: Visit }) {
+  const s = visitStatus(v);
+  return <span className={TONE[s.tone]}>{s.text}</span>;
 }
 
-const visitText = (v: Delivered['visits'][number]) => (v.doneOn ? `Done ${formatDate(v.doneOn)}` : `${v.dueOn < todayPk() ? 'Overdue since' : 'Due'} ${formatDate(v.dueOn)}`);
+/**
+ * "1st / 2nd maintenance done": opens a calendar set to today. Saved as is, it is done today; an earlier day can be picked
+ * when it was done before and not entered then (never before the delivery, nor the 2nd before the 1st).
+ */
+export function MaintenanceDoneButton({ delivery, visit, size = 'sm', variant = 'secondary' }: { delivery: DeliveryLike; visit: 1 | 2; size?: 'sm'; variant?: 'secondary' }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [doneOn, setDoneOn] = useState(todayPk);
+  const [mark, { isLoading }] = useMarkPpfMaintenanceMutation();
+  const firstDone = delivery.visits[0]?.doneOn ?? null;
+  const earliest = visit === 2 && firstDone ? firstDone : delivery.deliveredOn;
+  const blocked = visit === 2 && !firstDone;
+  const save = async () => {
+    try {
+      await mark({ id: delivery.id, ppfMaintenanceRequest: { visit, doneOn } }).unwrap();
+      toast.success(`${ORDINAL[visit - 1]} maintenance done on ${formatDate(doneOn)}`);
+      setOpen(false);
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+  return (
+    <>
+      <Button size={size} variant={variant} disabled={blocked} title={blocked ? 'Mark the 1st maintenance done first' : undefined} onClick={() => { setDoneOn(todayPk()); setOpen(true); }}>
+        {ORDINAL[visit - 1]} maintenance done
+      </Button>
+      {open && (
+        <Dialog
+          open
+          onClose={() => setOpen(false)}
+          title={`${ORDINAL[visit - 1]} maintenance done`}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                Back
+              </Button>
+              <Button loading={isLoading} disabled={!doneOn} onClick={() => void save()}>
+                Mark as done
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <Field label="Done on" htmlFor={`ppf-maint-${delivery.id}-${visit}`} hint="Today by default. Pick the day it was done if it is entered later">
+              <Input id={`ppf-maint-${delivery.id}-${visit}`} type="date" min={earliest} max={todayPk()} value={doneOn} onChange={(e) => setDoneOn(e.target.value)} />
+            </Field>
+            {visit === 1 && <p className="text-xs text-slate-500">The 2nd maintenance is then due 20 days after this day.</p>}
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 /** The visits to remind about now (from the day before each is due), the earliest first. */
 const dueNow = (list: Delivered[]) =>
@@ -103,7 +151,7 @@ function DueList({ items }: { items: ReturnType<typeof dueNow> }) {
               {d.customerName ?? 'Customer'} {d.customerMobile ? `· ${d.customerMobile}` : ''}
             </p>
             <p className="text-slate-600">
-              {carName(d)} · {ORDINAL[v.visit - 1]} maintenance · <span className={v.dueOn < todayPk() ? 'font-medium text-red-700' : 'font-medium text-amber-700'}>{visitText(v)}</span>
+              {carName(d)} · {ORDINAL[v.visit - 1]} maintenance · <VisitStatus v={v} />
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -112,7 +160,7 @@ function DueList({ items }: { items: ReturnType<typeof dueNow> }) {
                 Voucher
               </Link>
             )}
-            <DoneButton delivery={d} visit={v.visit} />
+            <MaintenanceDoneButton delivery={d} visit={v.visit as 1 | 2} />
           </div>
         </li>
       ))}
@@ -193,7 +241,7 @@ export function PpfDeliveryPanels() {
           </ul>
         )}
       </Panel>
-      <Panel title="Delivered cars and maintenance" subtitle="1st maintenance 10 days after delivery, 2nd after 30 days">
+      <Panel title="Delivered cars and maintenance" subtitle="1st maintenance 10 days after delivery, 2nd 20 days after the 1st">
         {!delivered.length ? (
           empty('No car has been delivered yet.')
         ) : (
@@ -227,7 +275,7 @@ export function PpfDeliveryPanels() {
                     <td className="py-1.5 pr-3 text-slate-600">{d.note ?? '—'}</td>
                     {d.visits.map((v) => (
                       <td key={v.visit} className="py-1.5 pr-3 whitespace-nowrap text-slate-600">
-                        {visitText(v)}
+                        <VisitStatus v={v} />
                       </td>
                     ))}
                   </tr>
@@ -254,4 +302,56 @@ export function BookingDelivery({ bookingId, ppfFormId, received, who, size }: {
     );
   if (!data || !received) return null;
   return <DeliverCarButton size={size} bookingId={bookingId} ppfFormId={ppfFormId} who={who} />;
+}
+
+/**
+ * The voucher's "PPF maintenance" part, under the car received and pictures. Once the car is delivered it shows the 1st
+ * maintenance (10 days after delivery) and the 2nd (20 days after the 1st), each with its date and a button to mark it done.
+ * The Maintenance schedule links here as #ppf-maintenance-1 / -2: the page scrolls to that visit and marks it out.
+ */
+export function PpfMaintenanceSection({ delivery, canMark }: { delivery: DeliveryLike | null; canMark: boolean }) {
+  const { hash } = useLocation();
+  const target = hash.startsWith('#ppf-maintenance') ? hash.slice(1) : null;
+  useEffect(() => {
+    if (!target) return;
+    const t = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    return () => window.clearTimeout(t);
+  }, [target]);
+
+  return (
+    <div id="ppf-maintenance" className="scroll-mt-24">
+      <Section compact title="PPF maintenance">
+        {!delivery ? (
+          <p className="text-sm text-slate-600">The maintenance dates start once the car is delivered to the customer ("Car delivered to the customer" above): the 1st 10 days after delivery, the 2nd 20 days after the 1st.</p>
+        ) : (
+          <>
+            <p className="mb-2 text-sm text-slate-600">Delivered to the customer on {formatDate(delivery.deliveredOn)}.</p>
+            <ul className="space-y-2">
+              {delivery.visits.map((v) => {
+                const id = `ppf-maintenance-${v.visit}`;
+                return (
+                  <li
+                    key={v.visit}
+                    id={id}
+                    className={`flex scroll-mt-24 flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-sm ${target === id ? 'border-brand-400 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200'}`}
+                  >
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        {ORDINAL[v.visit - 1]} maintenance <span className="font-normal text-slate-500">({v.visit === 1 ? '10 days after delivery' : '20 days after the 1st'})</span>
+                      </p>
+                      <p>
+                        {!v.doneOn && <span className="text-slate-600">Due on {formatDate(v.dueOn)} · </span>}
+                        <VisitStatus v={v} />
+                      </p>
+                    </div>
+                    {canMark && !v.doneOn && <MaintenanceDoneButton delivery={delivery} visit={v.visit as 1 | 2} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </Section>
+    </div>
+  );
 }

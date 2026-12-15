@@ -21,6 +21,7 @@ export const DocType = {
   leaveApplication: 'LV',
   lead: 'LD',
   accessoryVoucher: 'AC',
+  accessoryEstimate: 'AE',
   receipt: 'RC',
   disbursement: 'PV',
 } as const;

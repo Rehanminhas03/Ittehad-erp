@@ -47,6 +47,11 @@ export async function buildPurchaseOrderPdf(d: PurchaseOrderDocument): Promise<{
   y += 6;
   left('Email :', supplier?.email ?? '', y);
   right('Payment :', supplier ? `${supplier.paymentTermsDays} days` : '', y);
+  // The supplier's own PO number (e.g. United Motors), when the store has it.
+  if (po.supplierPoNo) {
+    y += 6;
+    right('Supplier PO :', po.supplierPoNo, y);
+  }
   y += 10;
 
   const cols = [

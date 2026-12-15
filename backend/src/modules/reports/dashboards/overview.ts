@@ -73,7 +73,7 @@ async function periodStats(ctx: EntityCtx, scope: ReportScope, service: ReportSc
     await query<{ d: number; accessories: number }>(
       ctx.tx,
       sql`select av.dealership_id as "d", count(*)::int as "accessories"
-            from sales.accessory_voucher av where ${and(scope.where({ dealership: sql`av.dealership_id` }), scope.inPeriod(sql`av.created_at`))} group by av.dealership_id`,
+            from sales.accessory_voucher av where av.kind = 'voucher' and ${and(scope.where({ dealership: sql`av.dealership_id` }), scope.inPeriod(sql`av.created_at`))} group by av.dealership_id`,
     ),
   );
   stats.put(
@@ -135,7 +135,7 @@ async function nowStats(ctx: EntityCtx, stats: StatsByDealership, scope: ReportS
     await query<{ d: number; ppfBooked: number }>(
       ctx.tx,
       sql`select ps.dealership_id as "d", count(*)::int as "ppfBooked"
-            from sales.ppf_slot ps where ${and(scope.where({ dealership: sql`ps.dealership_id` }), sql`ps.cancelled_at is null and ps.blocked = false and ps.finished_on is null and ps.slot_date >= ${today}::date`)} group by ps.dealership_id`,
+            from sales.ppf_slot ps where ${and(scope.where({ dealership: sql`ps.dealership_id` }), sql`ps.cancelled_at is null and ps.opening = false and ps.blocked = false and ps.finished_on is null and ps.slot_date >= ${today}::date`)} group by ps.dealership_id`,
     ),
   );
   if (service) {

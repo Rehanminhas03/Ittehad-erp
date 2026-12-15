@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
-import { Button, Dialog } from '@/shared/components/ui';
+import { DateRangePicker, karachiToday, lastDays, rangeLabel, shiftDays, type DateRange, type RangePreset } from '@/shared/components/DateRangePicker';
+import { Button, Dialog, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
 import { useLazyExportSalesOrdersQuery, useLazyExportStockSheetQuery, useUpdateStockVehicleMutation } from '../salesApi';
 import { P } from '../permissions';
@@ -76,7 +77,8 @@ export const fmt = (c: Col, r: Row) => {
 
 // ---- Excel (.xlsx), written by hand: widths, a styled header, borders, a filter and a frozen header row ----
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const colName = (i: number) => String.fromCharCode(65 + i);
+/** A, B … Z, AA, AB … (a month of days needs more than 26 columns). */
+const colName = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : colName(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)));
 
 export async function buildBookingsXlsx(rows: Row[], cols: Col[] = BOOKING_COLUMNS, sheetName = 'Bookings') {
   const { default: JSZip } = await import('jszip');
@@ -238,6 +240,7 @@ export function ReportDialog({
   sheetName,
   summary,
   onClose,
+  filter,
 }: {
   title: string;
   periodLabel: string;
@@ -247,6 +250,8 @@ export function ReportDialog({
   sheetName: string;
   summary: string;
   onClose: () => void;
+  /** Extra controls beside the search (e.g. the booking period). */
+  filter?: ReactNode;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState<'pdf' | 'print' | 'xlsx' | null>(null);
@@ -321,6 +326,7 @@ export function ReportDialog({
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
           style={{ width: 340, maxWidth: '100%' }}
         />
+        {filter}
         <p className="text-xs text-slate-500">{needle ? `${count} of ${all.filter((x) => !x.__group).length} rows match. ` : ''}{summary} Look it over, then print or download.</p>
       </div>
       <div className="overflow-auto rounded-lg ring-1 ring-slate-300" style={{ maxHeight: 'calc(100vh - 150px)' }}>
@@ -359,16 +365,58 @@ export function ReportDialog({
   );
 }
 
+/** The periods offered inside a report (plus Custom dates). */
+const REPORT_RANGES: RangePreset[] = [
+  { key: 'today', label: 'Today', range: () => ({ from: karachiToday(), to: karachiToday() }) },
+  { key: 'yesterday', label: 'Yesterday', range: () => ({ from: shiftDays(karachiToday(), -1), to: shiftDays(karachiToday(), -1) }) },
+  { key: 'month', label: 'This month', range: () => ({ from: `${karachiToday().slice(0, 8)}01`, to: karachiToday() }) },
+  { key: '30d', label: 'Last 30 days', range: () => lastDays(30) },
+  { key: 'all', label: 'All time', range: () => ({}) },
+];
+
+/** A day (YYYY-MM-DD) inside a period; with no limits every row is in, dated or not. */
+const within = (d: string, p: DateRange) => (!p.from && !p.to) || (!!d && (!p.from || d >= p.from) && (!p.to || d <= p.to));
+
+/**
+ * The period chosen inside a report. It starts as the period of the page the report was opened from ('page'); Today,
+ * Yesterday, This month, Last 30 days, All time or Custom dates then change it without closing the report.
+ */
+function useReportPeriod(pagePeriod: DateRange, pageLabel: string) {
+  const [key, setKey] = useState('page');
+  const [custom, setCustom] = useState<DateRange>({});
+  const preset = REPORT_RANGES.find((r) => r.key === key);
+  const period: DateRange = key === 'page' ? pagePeriod : key === 'custom' ? custom : (preset?.range() ?? {});
+  const label = key === 'page' ? pageLabel : key === 'custom' ? rangeLabel(custom) : (preset?.label.toLowerCase() ?? pageLabel);
+  const picker = (what: string, onPick?: (r: DateRange) => void, busy?: boolean) => (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-medium text-slate-600">{what}</span>
+      <DateRangePicker
+        presets={REPORT_RANGES}
+        value={key}
+        custom={key === 'custom' ? custom : undefined}
+        onChange={(k, r) => {
+          setKey(k);
+          if (k === 'custom') setCustom(r);
+          onPick?.(r);
+        }}
+      />
+      {busy && <Spinner className="size-4 text-slate-400" />}
+    </span>
+  );
+  return { period, label, reset: () => setKey('page'), picker };
+}
+
 export function BookingsReportButton({ query, periodLabel, trigger }: { query: { from?: string; to?: string; dealershipId?: number; status?: string }; periodLabel: string; trigger?: ReportTrigger }) {
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const when = useReportPeriod({ from: query.from, to: query.to }, periodLabel);
   if (!perm.can([P.ordersViewAll])) return null;
-  const open = async () => {
+  // The booking period goes to the server (picked in the report, or the page's own).
+  const open = async (period?: DateRange) => {
     try {
-      const data = (await load(query).unwrap()) as Row[];
-      if (!data.length) return toast.error(`No orders booked ${periodLabel}`);
+      const data = (await load(period ? { ...query, from: period.from, to: period.to } : query).unwrap()) as Row[];
       // Newest booking first.
       const newest = [...data].sort((a, b) => text(b.bookedOn).localeCompare(text(a.bookedOn)) || num(b.orderId) - num(a.orderId));
       setRows(newest.map((r, i) => ({ ...r, sr: i + 1 })));
@@ -376,25 +424,30 @@ export function BookingsReportButton({ query, periodLabel, trigger }: { query: {
       toast.error(e);
     }
   };
+  const start = () => {
+    when.reset();
+    void open();
+  };
   const paid = rows?.reduce((n, r) => n + num(r.received), 0) ?? 0;
   const due = rows?.reduce((n, r) => n + num(r.balance), 0) ?? 0;
   return (
     <>
       {trigger ? (
-        trigger(() => void open(), isFetching)
+        trigger(start, isFetching)
       ) : (
-        <Button size="sm" variant="secondary" loading={isFetching} onClick={() => void open()} title="The booking sheet: one row per order, to view, print or download">
+        <Button size="sm" variant="secondary" loading={isFetching} onClick={start} title="The booking sheet: one row per order, to view, print or download">
           Bookings report
         </Button>
       )}
       {rows && (
         <ReportDialog
           title="Bookings report"
-          periodLabel={periodLabel}
+          periodLabel={when.label}
           rows={rows}
           cols={BOOKING_COLUMNS}
           format="a3"
           sheetName="Bookings"
+          filter={when.picker('Booked', (r) => void open(r), isFetching)}
           summary={`${rows.length} orders · Payment received Rs ${paid.toLocaleString('en-PK')} · Balance Rs ${due.toLocaleString('en-PK')}.`}
           onClose={() => setRows(null)}
         />
@@ -402,7 +455,6 @@ export function BookingsReportButton({ query, periodLabel, trigger }: { query: {
     </>
   );
 }
-
 // ---- The delivered cars (the "VEHICLE DELIVERED" sheet) ----
 export const DELIVERED_COLUMNS: Col[] = [
   { header: 'SR NO', value: (r) => num(r.sr), w: 6, num: true },
@@ -441,20 +493,24 @@ export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [all, setAll] = useState<Row[] | null>(null);
+  const when = useReportPeriod(period, periodLabel);
   if (!perm.can([P.ordersViewAll])) return null;
+  // The period is the day the invoice was received, or (given to the customer) the day it was handed over.
+  const dateOf = (r: Row) => text(which === 'given' ? r.invoiceGivenOn : r.invoiceReceivedOn);
   const open = async () => {
+    when.reset();
     try {
-      const all = (await load({ from: period.from, to: period.to, dealershipId }).unwrap()) as Row[];
-      const got = all
-        .filter((r) => !!text(r.invoiceNo) && (which === 'all' || (which === 'given' ? !!r.invoiceDeliveredAt : !r.invoiceDeliveredAt)))
-        .sort((a, b) => text(b.invoiceReceivedOn).localeCompare(text(a.invoiceReceivedOn)) || num(b.orderId) - num(a.orderId));
-      if (!got.length) return toast.error(which === 'not_given' ? `No received invoices waiting to be given to the customer ${periodLabel}` : which === 'given' ? `No invoices given to the customers ${periodLabel}` : `No invoices received ${periodLabel}`);
-      setRows(got.map((r, i) => ({ ...r, sr: i + 1 })));
+      const data = (await load({ dealershipId }).unwrap()) as Row[];
+      setAll(data.filter((r) => !!text(r.invoiceNo) && (which === 'all' || (which === 'given' ? !!r.invoiceDeliveredAt : !r.invoiceDeliveredAt))));
     } catch (e) {
       toast.error(e);
     }
   };
+  const rows = all
+    ?.filter((r) => within(dateOf(r), when.period))
+    .sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || num(b.orderId) - num(a.orderId))
+    .map((r, i) => ({ ...r, sr: i + 1 }));
   return (
     <>
       {trigger ? (
@@ -467,42 +523,44 @@ export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger
       {rows && (
         <ReportDialog
           title={title}
-          periodLabel={periodLabel}
+          periodLabel={when.label}
           rows={rows}
           cols={INVOICE_COLUMNS}
           format="a4"
           sheetName="Invoice"
-          summary={which === 'not_given' ? `${rows.length} invoices received and not yet given to the customer.` : which === 'given' ? `${rows.length} invoices received and given to the customer.` : `${rows.length} invoices received.`}
-          onClose={() => setRows(null)}
+          filter={when.picker(which === 'given' ? 'Given to the customer' : 'Invoice received')}
+          summary={which === 'not_given' ? `${rows.length} invoices received and not yet given to the customer.` : which === 'given' ? `${rows.length} invoices given to the customer.` : `${rows.length} invoices received.`}
+          onClose={() => setAll(null)}
         />
       )}
     </>
   );
 }
-
-/** "Delivered cars report" for the Deliveries page: only delivered cars, narrowed to the page's period (delivered then). */
 export function DeliveredReportButton({ period, periodLabel, dealershipId, by = 'deliveredOn', trigger }: {
-  trigger?: ReportTrigger; period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; /** The date the period applies to: when the car was delivered (default), or when the order was booked. */ by?: 'deliveredOn' | 'bookedOn' }) {
+  trigger?: ReportTrigger; period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; /** The date the page's period applies to: when the car was delivered (default), or when the order was booked. */ by?: 'deliveredOn' | 'bookedOn' }) {
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [all, setAll] = useState<Row[] | null>(null);
+  // A period picked inside the report is always the delivery date.
+  const [picked, setPicked] = useState(false);
+  const when = useReportPeriod(period, periodLabel);
   if (!perm.can([P.ordersViewAll])) return null;
   const open = async () => {
+    when.reset();
+    setPicked(false);
     try {
-      const all = (await load({ status: 'delivered', dealershipId }).unwrap()) as Row[];
-      const inPeriod = all
-        .filter((r) => {
-          const d = text(r[by]);
-          return !!d && !!text(r.deliveredOn) && (!period.from || d >= period.from) && (!period.to || d <= period.to);
-        })
-        .sort((a, b) => text(b.deliveredOn).localeCompare(text(a.deliveredOn)) || num(b.orderId) - num(a.orderId));
-      if (!inPeriod.length) return toast.error(`No cars delivered ${periodLabel}`);
-      setRows(inPeriod.map((r, i) => ({ ...r, sr: i + 1 })));
+      const data = (await load({ status: 'delivered', dealershipId }).unwrap()) as Row[];
+      setAll(data.filter((r) => !!text(r.deliveredOn)));
     } catch (e) {
       toast.error(e);
     }
   };
+  const key = picked ? 'deliveredOn' : by;
+  const rows = all
+    ?.filter((r) => within(text(r[key]), when.period))
+    .sort((a, b) => text(b.deliveredOn).localeCompare(text(a.deliveredOn)) || num(b.orderId) - num(a.orderId))
+    .map((r, i) => ({ ...r, sr: i + 1 }));
   return (
     <>
       {trigger ? (
@@ -515,13 +573,14 @@ export function DeliveredReportButton({ period, periodLabel, dealershipId, by = 
       {rows && (
         <ReportDialog
           title="Delivered cars report"
-          periodLabel={periodLabel}
+          periodLabel={when.label}
           rows={rows}
           cols={DELIVERED_COLUMNS}
           format="a4"
           sheetName="Vehicle delivered"
+          filter={when.picker('Delivered', () => setPicked(true))}
           summary={`${rows.length} cars delivered.`}
-          onClose={() => setRows(null)}
+          onClose={() => setAll(null)}
         />
       )}
     </>

@@ -11,7 +11,7 @@ import {
   useMarkPpfHandoverReceivedMutation,
   useRemovePpfPhotoMutation,
 } from '../salesApi';
-import { DeliverCarButton } from './PpfDelivery';
+import { DeliverCarButton, PpfMaintenanceSection } from './PpfDelivery';
 import { PpfPaymentButton } from './PpfPayments';
 
 type Photo = PpfCar['photos'][number];
@@ -151,15 +151,11 @@ export function PpfCarPanel({ formId }: { formId: number }) {
     ['Received by the salesperson', car.salesReceivedAt ? `${formatDateTime(car.salesReceivedAt)}${car.salesReceivedByName ? ` · ${car.salesReceivedByName}` : ''}` : 'Not yet'],
     ['Received by the PPF team', car.bayReceivedOn ? `${formatDate(car.bayReceivedOn)}${car.bayReceivedByName ? ` · ${car.bayReceivedByName}` : ''}` : 'Not yet'],
     ['Delivered to the customer', car.delivery ? `${formatDate(car.delivery.deliveredOn)}${car.delivery.byName ? ` · ${car.delivery.byName}` : ''}` : 'Not yet'],
-    ...(car.delivery
-      ? [
-          ['Delivery notes', car.delivery.note ?? '—'] as [string, string],
-          ...car.delivery.visits.map((v) => [`${v.visit === 1 ? '1st' : '2nd'} maintenance`, v.doneOn ? `Done ${formatDate(v.doneOn)}` : `Due ${formatDate(v.dueOn)}`] as [string, string]),
-        ]
-      : []),
+    ...(car.delivery ? [['Delivery notes', car.delivery.note ?? '—'] as [string, string]] : []),
   ];
 
   return (
+    <>
     <Section compact title="Car received and pictures">
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {rows.map(([label, value]) => (
@@ -235,5 +231,7 @@ export function PpfCarPanel({ formId }: { formId: number }) {
       <p className="mt-3 text-xs text-slate-500">For information only: none of this is printed on the voucher.</p>
       {opened && <PhotoDialog formId={formId} photo={opened} onClose={() => setOpened(null)} />}
     </Section>
+    <PpfMaintenanceSection delivery={car.delivery} canMark={car.side === 'ppf'} />
+    </>
   );
 }

@@ -33,6 +33,7 @@ export const SalesPerm = definePermissions('sales', {
   leadsViewSocial: ['sales.leads.view_social', 'View every social media (Meta ad) lead of the dealership (the CRO calls them)'],
   leadsViewTeam: ['sales.leads.view_team', "View every lead of the dealership, read-only (the CRO sees the salespeople's leads)"],
   leadsTransfer: ['sales.leads.transfer', 'Transfer an own or social media lead to another salesperson / CRO'],
+  leadsConvertAny: ['sales.leads.convert_any', "Convert any open lead of the dealership on its salesperson's behalf (Sales Manager); the lead stays with its salesperson"],
   leadsConvertEscalated: ['sales.leads.convert_escalated', 'Convert a duplicate customer a salesperson sent to the Assistant Manager (its salesperson unavailable)'],
   teamManage: ['sales.team.manage', 'Manage the sales team: create staff in sales roles, reset passwords, deactivate leavers'],
   reportsView: ['sales.reports.view', 'Sales team report: track record per person, walk-ins, orders'],
