@@ -82,7 +82,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
       }
       return next;
     });
-  const sections = NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => (!i.any.length || perm.can(i.any)) && (!i.brand || i.any.some((c) => perm.dealershipsFor(c).some((d) => d.brand === i.brand))) && !(i.hideIf && perm.can(i.hideIf) && !(i.unlessAlso && perm.can(i.unlessAlso)))) })).filter(
+  const sections = NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => (!i.any.length || perm.can(i.any)) && (!i.brand || i.any.some((c) => perm.dealershipsFor(c).some((d) => d.brand === i.brand))) && !(i.hideIf && perm.can(i.hideIf) && !(i.unlessAlso && perm.can(i.unlessAlso))) && !(i.notIf && perm.can(i.notIf))) })).filter(
     (s) => s.items.length,
   );
   // The administrator's Sales menu: the leads, orders, deliveries and delivered cars first, then the rest; no separate salesperson leads.

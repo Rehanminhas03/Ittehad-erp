@@ -14,6 +14,8 @@ export interface NavItem {
   hideIf?: readonly string[];
   /** Unless they also hold any of these (e.g. hidden for the Sales Admin, shown to whoever also books PPF). */
   unlessAlso?: readonly string[];
+  /** Never shown to whoever holds any of these (they have it in another section). */
+  notIf?: readonly string[];
   /** Only for those who hold one of `any` at a dealership of this brand. */
   brand?: string;
 }
@@ -66,8 +68,8 @@ const ALL_SECTIONS: NavSection[] = [
       // Not for the Sales Admin: they raise orders and only look at PPF vouchers (still reachable by link), so no PPF menu.
       { label: 'PPF slots', to: '/sales/ppf-slots', any: ['sales.ppf.slots', 'sales.ppf.create', 'sales.ppf.view_all', 'sales.ppf.view_own'], hideIf: ['sales.orders.create'], unlessAlso: ['sales.ppf.slots', 'sales.ppf.create'] },
       { label: 'PPF cars & vouchers', to: '/sales/ppf-forms', any: ['sales.ppf.view_all', 'sales.ppf.view_own'], hideIf: ['sales.orders.create'], unlessAlso: ['sales.ppf.slots', 'sales.ppf.create'] },
-      // Jetour only, for the sales team (not the Sales Admin).
-      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_own', 'sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.orders.create'], unlessAlso: ['sales.accessories.manage_prices'] },
+      // Jetour only, for the sales team (not the Sales Admin); the store has them in its own section.
+      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_own', 'sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.orders.create'], unlessAlso: ['sales.accessories.manage_prices'], notIf: ['parts.catalog.manage'] },
       { label: 'Document formats', to: '/sales/document-formats', any: ['sales.templates.manage'] },
       { label: 'Variant codes', to: '/sales/variants', any: ['sales.templates.manage'] },
       // Every member of the sales department applies; the Assistant Manager / Manager approve.
@@ -108,8 +110,8 @@ const ALL_SECTIONS: NavSection[] = [
     label: 'Store (parts)',
     module: 'parts',
     items: [
-      // Jetour's accessories vouchers, for the store (who only look at them; the sales team has them under Sales).
-      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.accessories.create'] },
+      // Jetour's accessories vouchers, for the store: the Store Manager issues them and keeps the price list; other store staff look at them.
+      { label: 'Accessories vouchers', to: '/sales/accessories', any: ['sales.accessories.view_all'], brand: 'Jetour', hideIf: ['sales.accessories.create'], unlessAlso: ['parts.catalog.manage'] },
       { label: 'Store stock', to: '/parts/inventory', any: ['parts.stock.view'] },
       { label: 'Estimates', to: '/service/estimates', any: ['service.estimates.store_view'] },
       { label: 'Receive parts', to: '/parts/receive', any: ['parts.receipts.create'] },

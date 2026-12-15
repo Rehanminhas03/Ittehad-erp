@@ -1193,6 +1193,8 @@ export const ppfFormEntity: EntityConfig = {
     create: P.ppfCreate,
     update: P.ppfUpdate,
     updateOwn: P.ppfUpdateOwn,
+    // Only the PPF portal (the PPF team; managers and admins hold the same right) deletes a voucher made by mistake.
+    delete: P.ppfSlots,
   },
   tenant: { dealershipKey: 'dealershipId', branchKey: 'branchId' },
   ownerKey: 'ownerId',
@@ -1209,6 +1211,15 @@ export const ppfFormEntity: EntityConfig = {
   filters: docFilters(ppfForm),
   sort: { default: '-createdAt', keys: ['createdAt', 'updatedAt', 'formNo', 'installationDate', 'totalAmount'] },
   hooks: {
+    // Deleting a voucher frees its PPF bay day (the booking is cancelled); its payments, photos and delivery go with it.
+    beforeDelete: async (ctx, row) => {
+      const slots = await ctx.tx.ppfSlot.findMany({ where: { ppfFormId: row.id as number, cancelledAt: null }, select: { id: true, slotDate: true, dealershipId: true } });
+      if (!slots.length) return;
+      await ctx.tx.ppfSlot.updateMany({ where: { id: { in: slots.map((s) => s.id) } }, data: { cancelledAt: new Date() } });
+      for (const s of slots) {
+        await ctx.audit({ entityType: 'sales.ppf_slot', entityId: Number(s.id), action: 'cancel', dealershipId: Number(s.dealershipId), branchId: null, changes: { slotDate: String(s.slotDate).slice(0, 10), reason: `PPF voucher ${row.formNo as string} deleted` } });
+      }
+    },
     beforeUpdate: async (ctx, row, patch) => {
       // PBO, chassis and engine stay filled in once the lead has a sales order (before, they may be blank).
       const blank = (['pboNo', 'chassisNo', 'engineNo'] as const).filter((k) => k in patch && !patch[k]);

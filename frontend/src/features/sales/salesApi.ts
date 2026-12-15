@@ -33,6 +33,8 @@ export const salesApi = enhancedApi
       removePpfPayment: { invalidatesTags: ['PPF form', 'SalesTeam'] },
       updateQuotation: { invalidatesTags: ['Quotation', 'SalesTeam'] },
       updatePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam'] },
+      // Its bay day is freed.
+      deletePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam', 'PpfSlot'] },
       // A new format changes how every quotation prints.
       saveDocumentTemplate: { invalidatesTags: ['DocumentTemplate', 'Quotation', 'PPF form'] },
       importVariantCodes: { invalidatesTags: ['Variant code'] },

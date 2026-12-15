@@ -1598,6 +1598,16 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["PPF form"],
       }),
+      deletePpfForm: build.mutation<
+        DeletePpfFormApiResponse,
+        DeletePpfFormApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
       getPpfFormHistory: build.query<
         GetPpfFormHistoryApiResponse,
         GetPpfFormHistoryApiArg
@@ -4318,6 +4328,10 @@ export type UpdatePpfFormApiArg = {
   id: number;
   ppfFormUpdate: PpfFormUpdate;
 };
+export type DeletePpfFormApiResponse = unknown;
+export type DeletePpfFormApiArg = {
+  id: number;
+};
 export type GetPpfFormHistoryApiResponse =
   /** status 200 Success */ EntityHistory;
 export type GetPpfFormHistoryApiArg = {
@@ -6754,6 +6768,7 @@ export const {
   useGetPpfFormQuery,
   useLazyGetPpfFormQuery,
   useUpdatePpfFormMutation,
+  useDeletePpfFormMutation,
   useGetPpfFormHistoryQuery,
   useLazyGetPpfFormHistoryQuery,
   useListVariantCodesQuery,

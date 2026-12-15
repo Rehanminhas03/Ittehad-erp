@@ -167,8 +167,8 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
   },
   {
     name: 'Store Manager',
-    description: 'Runs the store: adds parts, changes part numbers and prices, receives and issues parts, approves stock adjustments, sees the store report, and sees and prints the counter sale invoices. Assigned per dealership.',
-    patterns: ['core.dealerships.view', 'core.branches.view', 'parts.*', 'sales.accessories.view_all', 'reports.parts.*', 'accounts.invoices.view', 'service.estimates.store_*'],
+    description: 'Runs the store: adds parts, changes part numbers and prices, receives and issues parts, approves stock adjustments, sees the store report, and sees and prints the counter sale invoices, creates and submits estimates, issues Jetour accessories vouchers and keeps their price list. Assigned per dealership.',
+    patterns: ['core.dealerships.view', 'core.branches.view', 'parts.*', 'sales.accessories.view_all', 'sales.accessories.create', 'sales.accessories.manage_prices', 'reports.parts.*', 'accounts.invoices.view', 'service.estimates.store_*', 'service.estimates.create', 'service.estimates.update', 'service.estimates.submit'],
   },
   {
     name: 'Storekeeper',

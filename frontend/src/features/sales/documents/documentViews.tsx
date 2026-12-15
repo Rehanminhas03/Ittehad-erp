@@ -9,6 +9,7 @@ import { usePermission } from '@/shared/hooks';
 import { useVehicleModelOptions } from '@/features/crm';
 import { PpfCarPanel } from '../ppf/PpfCarPanel';
 import { PpfPaymentButton } from '../ppf/PpfPayments';
+import { PpfDeleteVoucher } from '../ppf/PpfDeleteVoucher';
 import { type CustomFieldProps, dealershipFilter, type EntityViewConfig, type FilterDef, idField, mono, money, muted, optionalDate, optionalText, requiredText, strong } from '@/shared/entity';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
 import { P } from '../permissions';
@@ -463,6 +464,9 @@ export const ppfView: EntityViewConfig<PpfForm> = {
     sections: (f) => (
       <>
         <DocumentActions kind="ppf" id={f.id} />
+        <div className="flex justify-end">
+          <PpfDeleteVoucher form={f} />
+        </div>
         <PpfCarPanel formId={f.id} />
       </>
     ),
