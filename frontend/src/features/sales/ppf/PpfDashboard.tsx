@@ -22,7 +22,7 @@ export function usePpfBay(back = 0, days = 21) {
   return useListPpfSlotsQuery({ dealershipId, days, back }, { skip: !dealershipId, refetchOnMountOrArgChange: true });
 }
 
-/** A car in the bay (or booked): the day, the salesperson, the car, its numbers and the estimate date. */
+/** A car in the bay (or booked): the day, the salesperson, the car, its numbers and the estimated delivery date. */
 function BayTable({ rows, empty, loading }: { rows: PpfSlotDay[]; empty: string; loading?: boolean }) {
   if (!rows.length) return <p className="px-1 py-3 text-sm text-slate-500">{loading ? 'Loading…' : empty}</p>;
   return (
@@ -37,7 +37,7 @@ function BayTable({ rows, empty, loading }: { rows: PpfSlotDay[]; empty: string;
             <th className="py-1.5 pr-3 font-medium">Customer</th>
             <th className="py-1.5 pr-3 font-medium">Salesperson</th>
             <th className="py-1.5 pr-3 font-medium">Dealership</th>
-            <th className="py-1.5 pr-3 font-medium">Estimate date</th>
+            <th className="py-1.5 pr-3 font-medium">Estimated delivery date</th>
             <th className="py-1.5 font-medium">Voucher</th>
           </tr>
         </thead>

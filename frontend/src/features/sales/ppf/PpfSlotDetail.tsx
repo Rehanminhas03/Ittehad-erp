@@ -141,7 +141,7 @@ export function PpfSlotDetail({ day, onClose, onAddExtra, startEditing = false }
                 <Row label="Dealership" value={day.dealershipName} />
                 <Row label="Voucher" value={day.formNo} />
                 <Row label="Amount" value={day.amount ? `PKR ${Number(day.amount).toLocaleString('en-GB')}` : null} />
-                <Row label="Estimate date" value={formatDate(day.estimateDate)} />
+                <Row label="Estimated delivery date" value={formatDate(day.estimateDate)} />
                 <Row label="Salesperson" value={day.salespersonName ?? day.bookedByName} />
               </>
             )}

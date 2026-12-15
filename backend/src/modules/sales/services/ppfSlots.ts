@@ -154,7 +154,8 @@ export async function bookPpfDay(
   if (isSunday(asked)) throw validationError([{ in: 'body', path: 'slotDate', message: 'The PPF bay is closed on Sundays' }]);
   // One booking at a time for the whole bay, so two people cannot take the same day.
   await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7001}::int, ${0}::int)`;
-  const taken = await ctx.tx.ppfSlot.findFirst({ where: { cancelledAt: null, slotDate: new Date(`${asked}T00:00:00Z`) }, select: { id: true } });
+  // The day's own car (not an extra car added on top, which leaves the day free, as the calendar shows).
+  const taken = await ctx.tx.ppfSlot.findFirst({ where: { cancelledAt: null, extra: false, slotDate: new Date(`${asked}T00:00:00Z`) }, select: { id: true } });
   if (taken && !who.extra) throw conflict('That day is already taken. Choose another free day, or add it as an extra car.');
   const slot = await ctx.tx.ppfSlot.create({
     data: {
@@ -249,4 +250,44 @@ export async function cancelPpfSlot(ctx: EntityCtx, id: number) {
   await ctx.tx.ppfSlot.update({ where: { id }, data: { cancelledAt: new Date() } });
   await ctx.audit({ entityType: 'sales.ppf_slot', entityId: id, action: 'cancel', dealershipId: Number(slot.dealershipId), branchId: null, changes: { slotDate: day(slot.slotDate), customerName: slot.customerName } });
   return { ok: true as const };
+}
+
+/**
+ * The PPF team moves a voucher's car to another bay day (from the voucher's edit form): its booking is cancelled and the
+ * new day booked with the same car details (a day already taken is refused, and nothing changes). Null when the day is
+ * the one already booked.
+ */
+export async function movePpfFormDay(ctx: EntityCtx, form: Record<string, unknown>, asked: string) {
+  const dealershipId = Number(form.dealershipId);
+  if (!ctx.access.canIn(P.ppfSlots, target(dealershipId))) throw forbidden('Only the PPF team changes the bay day of a car');
+  const old = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: Number(form.id), cancelledAt: null } });
+  if (old && day(old.slotDate) === asked) return null;
+  if (form.bayStatus === 'received' || form.bayStatus === 'done') {
+    throw validationError([{ in: 'body', path: 'slotDate', message: 'The car is already in the PPF bay: its bay day cannot be changed' }]);
+  }
+  if (old) {
+    await ctx.tx.ppfSlot.update({ where: { id: old.id }, data: { cancelledAt: new Date() } });
+    await ctx.audit({ entityType: 'sales.ppf_slot', entityId: Number(old.id), action: 'cancel', dealershipId: Number(old.dealershipId), branchId: null, changes: { slotDate: day(old.slotDate), customerName: old.customerName, movedTo: asked } });
+  }
+  const text = (v: unknown) => (v == null || v === '' ? null : String(v));
+  const slot = await bookPpfDay(
+    ctx,
+    dealershipId,
+    asked,
+    {
+      customerName: old?.customerName ?? String(form.customerName ?? 'PPF car'),
+      customerMobile: old?.customerMobile ?? text(form.customerMobile),
+      vehicle: old?.vehicle ?? null,
+      notes: old?.notes ?? null,
+      chassisNo: old?.chassisNo ?? text(form.chassisNo),
+      engineNo: old?.engineNo ?? text(form.engineNo),
+      registrationNo: old?.registrationNo ?? null,
+      salespersonName: old?.salespersonName ?? text(form.salespersonName),
+      amount: old?.amount != null ? String(old.amount) : null,
+    },
+    // The PPF team may book a day up to a week back, as when booking directly.
+    true,
+  );
+  await ctx.tx.ppfSlot.update({ where: { id: slot.id }, data: { ppfFormId: Number(form.id) } });
+  return slot;
 }

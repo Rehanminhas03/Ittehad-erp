@@ -674,6 +674,8 @@ export const PpfFormUpdate = z
     modelId: Id.nullable(),
     variant: optionalText(160),
     color: optionalText(40),
+    /** The PPF team moves the car to another bay day (the old booking is cancelled, the new day booked). */
+    slotDate: isoDate.nullish(),
   })
   .partial()
   .openapi('PpfFormUpdate');

@@ -6505,6 +6505,7 @@ export type PpfFormUpdate = {
   modelId?: number | null;
   variant?: string | null;
   color?: string | null;
+  slotDate?: string | null;
 };
 export type VariantCode = {
   id: number;

@@ -33,7 +33,7 @@ export const PPF_VOUCHER_FIELDS = [
   { key: 'vehicle', label: 'Vehicle', hideable: true },
   { key: 'salesExecutive', label: 'Sales Executive', hideable: true },
   { key: 'startDate', label: 'Car Comes On', hideable: true },
-  { key: 'promiseDate', label: 'Estimate Date', hideable: true },
+  { key: 'promiseDate', label: 'Estimated Delivery Date', hideable: true },
   { key: 'ppf', label: 'PPF', hideable: true },
   { key: 'price', label: 'Price', hideable: false },
   { key: 'paid', label: 'Paid', hideable: false },

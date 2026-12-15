@@ -9,10 +9,10 @@ const HEAD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
  * The PPF bay as a month calendar, to pick the day the car comes: the next free day is chosen by default and any other free
- * day can be clicked. A booked day is taken for every dealership (greyed out); Sundays are closed. The estimate date of the
+ * day can be clicked. A booked day is taken for every dealership (greyed out); Sundays are closed. The estimated delivery date of the
  * chosen day (4 working days after it) is shown under the calendar.
  */
-export function PpfSlotPicker({ dealershipId, value, onChange, error }: { dealershipId: number; value: string; onChange: (date: string) => void; error?: string }) {
+export function PpfSlotPicker({ dealershipId, value, onChange, error, own }: { dealershipId: number; value: string; onChange: (date: string, estimateDate?: string) => void; error?: string; /** Editing a voucher: the day its car is booked on now (shown booked, but it can be picked again). */ own?: string }) {
   const { data, isFetching } = useListPpfSlotsQuery({ dealershipId, days: 90 }, { skip: !dealershipId, refetchOnMountOrArgChange: true });
   const today = todayPk();
   const byDate = new Map((data?.days ?? []).map((d) => [d.date, d]));
@@ -20,7 +20,7 @@ export function PpfSlotPicker({ dealershipId, value, onChange, error }: { dealer
 
   // The next free day is chosen at once (until a day is picked by hand).
   useEffect(() => {
-    if (!value && firstFree) onChange(firstFree);
+    if (!value && !own && firstFree) onChange(firstFree, byDate.get(firstFree)?.estimateDate);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the days arrive
   }, [firstFree]);
 
@@ -57,7 +57,7 @@ export function PpfSlotPicker({ dealershipId, value, onChange, error }: { dealer
           if (!iso) return <span key={`e${i}`} />;
           const d = byDate.get(iso);
           const sunday = new Date(`${iso}T00:00:00`).getDay() === 0;
-          const free = !!d && !d.booked && iso >= today;
+          const free = (!!d && !d.booked && iso >= today) || (!!own && iso === own);
           const on = iso === value;
           const style = {
             height: 40,
@@ -67,12 +67,12 @@ export function PpfSlotPicker({ dealershipId, value, onChange, error }: { dealer
             border: `1px solid ${on ? '#2563eb' : free ? '#bbf7d0' : 'transparent'}`,
             background: on ? '#2563eb' : free ? '#f0fdf4' : 'transparent',
             color: on ? '#fff' : free ? '#0f172a' : '#cbd5e1',
-            textDecoration: d?.booked && iso >= today ? 'line-through' : 'none',
+            textDecoration: d?.booked && iso >= today && iso !== own ? 'line-through' : 'none',
             cursor: free ? 'pointer' : 'not-allowed',
             outline: iso === today && !on ? '2px solid #93c5fd' : 'none',
           } as const;
           return (
-            <button key={iso} type="button" disabled={!free} title={sunday ? 'Closed on Sundays' : d?.booked ? 'Booked' : free ? 'Free' : ''} onClick={() => onChange(on ? '' : iso)} style={style}>
+            <button key={iso} type="button" disabled={!free} title={sunday ? 'Closed on Sundays' : d?.booked ? 'Booked' : free ? 'Free' : ''} onClick={() => onChange(on && !own ? '' : iso, on && !own ? undefined : d?.estimateDate)} style={style}>
               {Number(iso.slice(8))}
             </button>
           );
@@ -81,7 +81,7 @@ export function PpfSlotPicker({ dealershipId, value, onChange, error }: { dealer
       <p className="mt-2 text-xs text-slate-500">Green days are free; a crossed-out day is booked. {value ? '' : 'Pick the day the car comes.'}</p>
       {picked && (
         <p className="mt-1 text-sm text-slate-700">
-          The car comes on <span className="font-semibold">{formatDate(picked.date)}</span>; the estimate date (delivery) is <span className="font-semibold">{formatDate(picked.estimateDate)}</span>.
+          The car comes on <span className="font-semibold">{formatDate(picked.date)}</span>; the estimated delivery date is <span className="font-semibold">{formatDate(picked.estimateDate)}</span>.
         </p>
       )}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}

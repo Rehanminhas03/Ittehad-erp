@@ -1221,6 +1221,23 @@ export const ppfFormEntity: EntityConfig = {
       }
     },
     beforeUpdate: async (ctx, row, patch) => {
+      // A new bay day (the PPF team): the booking moves, the car's day and the estimated delivery date follow (unless
+      // the delivery date was changed by hand in the same edit).
+      if ('slotDate' in patch) {
+        const asked = patch.slotDate as string | null | undefined;
+        delete patch.slotDate;
+        // Unchanged (the form sends the day it shows): nothing moves, and no PPF-team right is needed.
+        if (asked && asked !== (row.startDate ? String(row.startDate).slice(0, 10) : '')) {
+          const { movePpfFormDay } = await import('./services/ppfSlots');
+          const moved = await movePpfFormDay(ctx, row, asked);
+          if (moved) {
+            patch.startDate = asked;
+            patch.bayStatus = 'booked';
+            const deliveryWas = row.installationDate ? String(row.installationDate).slice(0, 10) : '';
+            if (patch.installationDate === undefined || String(patch.installationDate ?? '') === deliveryWas) patch.installationDate = moved.estimateDate;
+          }
+        }
+      }
       // PBO, chassis and engine stay filled in once the lead has a sales order (before, they may be blank).
       const blank = (['pboNo', 'chassisNo', 'engineNo'] as const).filter((k) => k in patch && !patch[k]);
       const owning = blank.length && row.leadId ? await ctx.tx.lead.findUnique({ where: { id: row.leadId as number }, select: { salesOrderId: true } }) : null;

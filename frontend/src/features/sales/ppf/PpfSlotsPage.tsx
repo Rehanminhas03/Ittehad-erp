@@ -91,7 +91,7 @@ export default function PpfSlotsPage() {
     <div>
       <PageHeader
         title="PPF slots"
-        subtitle={`One car starts in the PPF bay each day (Sundays off), shared by every dealership. A car takes 4 to 5 days, so the estimate date is 4 working days after the day it comes.${data ? ` ${free} free day${free === 1 ? '' : 's'} in the next 4 weeks.` : ''}`}
+        subtitle={`One car starts in the PPF bay each day (Sundays off), shared by every dealership. A car takes 4 to 5 days, so the estimated delivery date is 4 working days after the day it comes.${data ? ` ${free} free day${free === 1 ? '' : 's'} in the next 4 weeks.` : ''}`}
         actions={
           <Link to="/sales/ppf-forms" className="text-sm font-medium text-brand-700 hover:underline">
             PPF vouchers

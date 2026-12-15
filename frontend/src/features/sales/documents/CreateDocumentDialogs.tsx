@@ -438,6 +438,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     extraAmount: '',
     advancePaid: '',
     slotDate: '',
+    // 4 working days after the bay day by default; can be changed.
+    installationDate: '',
     notes: '',
   });
   // Processing / vehicle received / delivered: the sales order already has these.
@@ -520,6 +522,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     if (typedAgain) missing[ppfTeam ? 'salespersonName' : 'referredBy'] = 'This name is already in the list. Select it from the list';
     if (filledAddOns(addOns).some((a) => !a.name || !a.amount)) missing.addOns = 'Give each add-on a name and a price';
     if (!v.slotDate) missing.slotDate = 'Pick the day the car comes to the PPF bay';
+    else if (v.installationDate && v.installationDate < v.slotDate) missing.installationDate = 'The estimated delivery date cannot be before the bay day';
     if (!lead && standalone.mobile.replace(/\D/g, '').length < 10) missing.customerMobile = 'Enter a valid phone number, e.g. 03001234567';
     if (!lead && (typingModel ? !typedModel.trim() : !standalone.modelId)) missing.modelId = 'Choose the model, or type it';
     if (Object.keys(missing).length) return setErrors(missing);
@@ -548,8 +551,9 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             extraAmount: v.extraAmount.trim() || '0',
             addOns: filledAddOns(addOns),
             advancePaid: v.advancePaid.trim() || '0',
-            // The bay day: booked for everyone with the voucher; the estimate date follows 4 working days later.
+            // The bay day: booked for everyone with the voucher; the estimated delivery date follows 4 working days later.
             slotDate: v.slotDate,
+            installationDate: v.installationDate || undefined,
             notes: blank(v.notes),
             extraFields: extra,
           };
@@ -820,8 +824,11 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             </Field>
           </>
         )}
-        <Field label="PPF bay day" htmlFor="ppf-slot" required className="sm:col-span-2" hint="One car starts per day, shared by Hyundai, Jetour and CSM. A booked day is taken for everyone; the estimate date is set 4 working days after the day you pick.">
-          <PpfSlotPicker dealershipId={dealershipId} value={v.slotDate} onChange={(slotDate) => setV((s) => ({ ...s, slotDate }))} error={errors.slotDate ?? errors.installationDate} />
+        <Field label="PPF bay day" htmlFor="ppf-slot" required className="sm:col-span-2" hint="One car starts per day, shared by Hyundai, Jetour and CSM. A booked day is taken for everyone; the estimated delivery date is set 4 working days after the day you pick.">
+          <PpfSlotPicker dealershipId={dealershipId} value={v.slotDate} onChange={(slotDate, estimateDate) => setV((s) => ({ ...s, slotDate, installationDate: slotDate ? (estimateDate ?? s.installationDate) : '' }))} error={errors.slotDate} />
+        </Field>
+        <Field label="Estimated delivery date" htmlFor="ppf-delivery" error={errors.installationDate} hint="Set to 4 working days after the bay day. Change it if the car will be ready on another day">
+          <Input id="ppf-delivery" type="date" value={v.installationDate} min={v.slotDate || undefined} disabled={!v.slotDate} onChange={set('installationDate')} invalid={!!errors.installationDate} />
         </Field>
         <Field label="Notes" htmlFor="ppf-notes" className="sm:col-span-2">
           <Textarea id="ppf-notes" rows={2} value={v.notes} onChange={set('notes')} />

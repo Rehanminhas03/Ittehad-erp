@@ -36,6 +36,7 @@ import { isCnicOrNtn } from './labels';
 import { filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
 import { PPF_FILMS, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
 import { SelectOrType } from '../components/SelectOrType';
+import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 
 /** Jetour staff: their quotations print a delivery period sentence instead of a number of days. */
 const isJetourStaff = (perm: ReturnType<typeof usePermission>) =>
@@ -352,6 +353,26 @@ function PpfNameChoice({ id, value, onChange, invalid, placeholder, typePlacehol
   const options = (data?.names ?? []).map((n) => ({ value: n, label: n }));
   return <SelectOrType id={id} value={String(value ?? '')} onChange={onChange} options={options} invalid={invalid} upper placeholder={placeholder} typePlaceholder={typePlaceholder} maxLength={120} />;
 }
+/** The PPF team moves the car to another bay day; once the car is in the bay (received or done) its day stays. */
+type BayDay = { date: string; was: string; status: string | null; dealershipId: number };
+function PpfBayDayChoice({ value, onChange, setValues }: CustomFieldProps) {
+  const v = value as BayDay;
+  if (v.status === 'received' || v.status === 'done') {
+    return <p className="text-sm text-slate-600">The car is already in the PPF bay{v.was ? ` (since ${formatDate(v.was)})` : ''}: its bay day cannot be changed.</p>;
+  }
+  return (
+    <PpfSlotPicker
+      dealershipId={v.dealershipId}
+      value={v.date}
+      own={v.was || undefined}
+      onChange={(date, estimateDate) => {
+        onChange({ ...v, date });
+        // The estimated delivery date moves with the day at once (4 working days after it).
+        if (date && estimateDate) setValues({ installationDate: estimateDate });
+      }}
+    />
+  );
+}
 const filmsOf = (pkg: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg] : Object.values(PPF_FILMS).flat()).map((f) => ({ value: f.name, label: f.name }));
 
 /** Where the car is in the PPF bay: waiting for the day, received by the PPF team, or done. */
@@ -407,7 +428,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { key: 'createdAt', header: 'Sold on (date and time)', sortKey: 'createdAt', render: (f) => formatDateTime(f.createdAt) },
       { key: 'bayStatus', header: 'PPF status', render: (f) => bayStatusBadge(f.bayStatus) },
       { key: 'startDate', header: 'Car comes on', render: (f) => formatDate(f.startDate) },
-      { key: 'installationDate', header: 'Estimate date', sortKey: 'installationDate', render: (f) => formatDate(f.installationDate) },
+      { key: 'installationDate', header: 'Estimated delivery date', sortKey: 'installationDate', render: (f) => formatDate(f.installationDate) },
       { key: 'payment', header: 'Payment', render: (f) => <PpfPaymentButton formId={f.id} due={Number(f.balanceAmount ?? 0)} showDue /> },
       { key: 'pdf', header: 'PDF', className: 'w-px text-right', render: (f) => <PreviewIcon kind="ppf" id={f.id} label={f.formNo} /> },
       { key: 'edit', header: 'Edit', className: 'w-px text-right', render: (f) => <EditDocumentLink kind="ppf" doc={f} text /> },
@@ -450,7 +471,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Car comes on (PPF bay day)', value: (f) => formatDate(f.startDate) },
       { label: 'Received by the PPF team', value: (f) => formatDate(f.receivedOn) },
       { label: 'PPF done on', value: (f) => formatDate(f.finishedOn) },
-      { label: 'Estimate date', value: (f) => formatDate(f.installationDate) },
+      { label: 'Estimated delivery date', value: (f) => formatDate(f.installationDate) },
       {
         label: 'Other fields',
         value: (f) => {
@@ -500,10 +521,13 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'extraAmount', label: 'Extra above price (PKR)', type: 'money', hint: 'Sold higher than the price. Not together with a discount' },
       { name: 'addOns', label: 'Add-ons', type: 'custom', span: 2, render: (p) => <PpfAddOnsInput id={p.id} value={(p.value as PpfAddOn[] | undefined) ?? []} onChange={p.onChange} /> },
       { name: 'advancePaid', label: 'Paid with the voucher (PKR)', type: 'money', hint: 'The first payment. Add later payments with the Add payment button' },
-      { name: 'installationDate', label: 'Estimate date', type: 'date' },
+      { name: 'slotDate', label: 'PPF bay day', type: 'custom', span: 2, hint: 'Pick another free day to move the car: its booking moves with it and the estimated delivery date follows', visible: (perm) => perm.can(P.ppfSlots), render: (p) => <PpfBayDayChoice {...p} /> },
+      { name: 'installationDate', label: 'Estimated delivery date', type: 'date' },
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ],
     createSchema: z.object({}),
+    // The bay day on the calendar, with what the calendar needs (the form keeps only its own fields' values).
+    toFormValues: (f) => ({ ...f, slotDate: { date: f.startDate?.slice(0, 10) ?? '', was: f.startDate?.slice(0, 10) ?? '', status: f.bayStatus ?? null, dealershipId: f.dealershipId } }),
     updateSchema: z.object({
       pboNo: optionalText(40),
       chassisNo: z.string().trim().min(1, 'Enter the chassis number').max(40),
@@ -536,6 +560,8 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       color: optionalText(40),
       advancePaid: money('Advance'),
       installationDate: optionalDate(),
+      // Sent only when another day was picked.
+      slotDate: z.preprocess((v) => { const b = v as BayDay | undefined; return b?.date && b.date !== b.was ? b.date : undefined; }, z.string().optional()),
       notes: optionalText(1000),
     }),
   },

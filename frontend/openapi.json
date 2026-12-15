@@ -13812,6 +13812,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 40
+          },
+          "slotDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
           }
         }
       },

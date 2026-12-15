@@ -98,7 +98,7 @@ export default function PpfSlotDayPage() {
                 <Row label="Salesperson" value={day.salespersonName ?? day.bookedByName} />
                 <Row label="Dealership" value={day.dealershipName} />
                 <Row label="Amount" value={day.amount ? `PKR ${Number(day.amount).toLocaleString('en-GB')}` : form ? `PKR ${Number(form.totalAmount).toLocaleString('en-GB')}` : null} />
-                <Row label="Estimate date" value={formatDate(day.estimateDate)} />
+                <Row label="Estimated delivery date" value={formatDate(day.estimateDate)} />
               </dl>
             ) : (
               <p className="text-sm text-slate-600">This day is taken. Only the PPF team and the salesperson who booked it see the car's details.</p>
@@ -174,7 +174,7 @@ export default function PpfSlotDayPage() {
                   <Button
                     variant="secondary"
                     loading={finishing}
-                    onClick={() => window.confirm('Mark the work on this car as done today? Its salesperson is told, and the estimate date becomes today.') && void run(() => finish({ id: day.bookingId! }).unwrap(), 'Marked as done')}
+                    onClick={() => window.confirm('Mark the work on this car as done today? Its salesperson is told, and the estimated delivery date becomes today.') && void run(() => finish({ id: day.bookingId! }).unwrap(), 'Marked as done')}
                   >
                     Mark done
                   </Button>

@@ -1142,7 +1142,7 @@ const PPF_STANDARD_TERMS = [
   'WITH REGARDS TO WINDOWFILM, 10% MARGIN OF CONTAMINATION IS ACCEPTED. THIS PRIMARILY INCLUDES DUST BUBBLES.',
 ];
 
-/** The PPF voucher: customer, vehicle, sales executive, estimate date, price / paid / un-paid, manager sign. */
+/** The PPF voucher: customer, vehicle, sales executive, estimated delivery date, price / paid / un-paid, manager sign. */
 export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   const p = await newPage();
   const { doc } = p;
@@ -1214,7 +1214,10 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   const labelW = 46;
   const field = (text: string, value: string | null | undefined, bold = false) => {
     p.ensure(11);
-    p.font(10.5, 'bold');
+    // A long label (e.g. "Estimated Delivery Date") is printed a little smaller so it fits in full.
+    let labelSize = 10.5;
+    p.font(labelSize, 'bold');
+    while (labelSize > 8 && doc.getTextWidth(text) > labelW - 3) p.font((labelSize -= 0.5), 'bold');
     const labelLines = doc.splitTextToSize(text, labelW - 3) as string[];
     doc.text(labelLines[0] ?? '', M, p.y);
     p.font(10.5, bold ? 'bold' : 'normal');
