@@ -27,7 +27,7 @@ export default function LeadsReportPage() {
   const [group, setGroup] = useState<Group>('');
   const [status, setStatus] = useState('');
   const [temperature, setTemperature] = useState('');
-  const [rangeKey, setRangeKey] = useState('28d');
+  const [rangeKey, setRangeKey] = useState('month');
   const [custom, setCustom] = useState<{ from?: string; to?: string }>({});
   const period = rangeKey === 'custom' ? custom : (LIST_RANGES.find((r) => r.key === rangeKey) ?? LIST_RANGES[0]!).range();
   const periodText = rangeKey === 'custom' ? rangeLabel({ from: custom.from, to: custom.to }) || 'the chosen dates' : (LIST_RANGES.find((r) => r.key === rangeKey)?.label.toLowerCase() ?? '');

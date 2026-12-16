@@ -1208,34 +1208,67 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
     const [value, bold] = values[key];
     rows.push({ label: label(key), value, bold, gapBefore: key === 'customerName' ? 2 : key === 'price' ? 3 : 0 });
   }
-  // Many fields: tighter rows, so the voucher stays on one page.
-  const step = rows.length + t.signOff.length > 17 ? 6.6 : 8.5;
-
+  // The sign lines are the first page's footer; the rows above them get tighter (and a little smaller) when there is a lot
+  // to print (e.g. long notes), so the whole voucher and its signatures stay on page 1.
   const labelW = 46;
+  // The sign rows sit at the foot of the page, the last one just above the page number.
+  const SIGN_STEP = 11;
+  const firstSign = 280 - (t.signOff.length - 1) * SIGN_STEP;
+  const rowsEnd = t.signOff.length ? firstSign - 12 : 280;
+  const valueW = CW - labelW - 2;
+  const styles = [
+    { size: 10.5, lh: 5, step: 8.5 },
+    { size: 10.5, lh: 5, step: 6.6 },
+    { size: 10, lh: 4.6, step: 5.4 },
+    { size: 9.5, lh: 4.3, step: 4.6 },
+    { size: 9, lh: 4, step: 3.9 },
+    { size: 8.5, lh: 3.7, step: 3.3 },
+  ];
+  const heightWith = (st: (typeof styles)[number]) => {
+    let y = p.y;
+    for (const r of rows) {
+      p.font(st.size, r.bold ? 'bold' : 'normal');
+      const n = r.value ? (doc.splitTextToSize(r.value, valueW) as string[]).length : 1;
+      y += (r.gapBefore ?? 0) + (n - 1) * st.lh + 1.8 + st.step;
+    }
+    return y - st.step;
+  };
+  const style = styles.find((st) => heightWith(st) <= rowsEnd) ?? styles[styles.length - 1]!;
+
   const field = (text: string, value: string | null | undefined, bold = false) => {
     p.ensure(11);
     // A long label (e.g. "Estimated Delivery Date") is printed a little smaller so it fits in full.
-    let labelSize = 10.5;
+    let labelSize = Math.min(10.5, style.size);
     p.font(labelSize, 'bold');
     while (labelSize > 8 && doc.getTextWidth(text) > labelW - 3) p.font((labelSize -= 0.5), 'bold');
     const labelLines = doc.splitTextToSize(text, labelW - 3) as string[];
     doc.text(labelLines[0] ?? '', M, p.y);
-    p.font(10.5, bold ? 'bold' : 'normal');
-    const lines = (value ? doc.splitTextToSize(value, CW - labelW - 2) : ['']) as string[];
-    lines.forEach((l, i) => doc.text(l, M + labelW + 1, p.y + i * 5));
-    const bottom = p.y + (lines.length - 1) * 5 + 1.8;
+    p.font(style.size, bold ? 'bold' : 'normal');
+    const lines = (value ? doc.splitTextToSize(value, valueW) : ['']) as string[];
+    lines.forEach((l, i) => doc.text(l, M + labelW + 1, p.y + i * style.lh));
+    const bottom = p.y + (lines.length - 1) * style.lh + 1.8;
     doc.setDrawColor(...rule);
     doc.line(M + labelW, bottom, W - M, bottom);
-    p.y = bottom + step;
+    p.y = bottom + style.step;
   };
   for (const r of rows) {
     p.y += r.gapBefore ?? 0;
     field(r.label, r.value, r.bold);
   }
 
-  // The manager's signature at the foot of the first page.
-  p.y = Math.max(p.y + 10, 284 - t.signOff.length * (step + 3));
-  for (const sign of t.signOff) field(sign, null);
+  // The footer of page 1: each sign line (e.g. Manager Sign) with its label on the left and the line to sign on beside it.
+  if (t.signOff.length) {
+    const now = doc.getCurrentPageInfo().pageNumber;
+    doc.setPage(1);
+    t.signOff.forEach((sign, i) => {
+      const y = firstSign + i * SIGN_STEP;
+      p.font(10.5, 'bold');
+      doc.text(sign, M, y);
+      doc.setDrawColor(...rule);
+      doc.line(M + labelW, y + 1.8, W - M, y + 1.8);
+    });
+    doc.setPage(now);
+  }
 
   // Page 2: the customer, the car, the PPF and the price agreed (after discount), then the terms and conditions
   // (the format's own, else the standard PPF ones) and the signatures.

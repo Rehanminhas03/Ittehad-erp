@@ -134,7 +134,7 @@ function Group({ title, hint, children }: { title: string; hint: string; childre
  */
 export default function SalesReportsPage() {
   const perm = usePermission();
-  const [rangeKey, setRangeKey] = useState('all');
+  const [rangeKey, setRangeKey] = useState('month');
   const [custom, setCustom] = useState<DateRange>({});
   const [dealerId, setDealerId] = useState('');
   const dealerships = [P.ordersViewAll, P.stockView, P.deliveriesViewAll].flatMap((c) => perm.dealershipsFor(c)).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
@@ -183,18 +183,21 @@ export default function SalesReportsPage() {
           <BookingsReportButton
             query={{ from: period.from, to: period.to, dealershipId }}
             periodLabel={periodText}
+            followPage
             trigger={card({ icon: 'bookings', tone: 'blue', title: 'Bookings report', text: 'Every booked order: customer, car, payment, balance, salesperson, reference, invoice, engine and chassis, delivery date.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />
           <ReportCard icon="intake" tone="sky" title="Order intake report" text="The daily intake order / balance payment report: cars booked per variant, today, a month day by day or chosen dates." tags={['Daily', 'Monthly', 'PDF', 'Excel']} to="/sales/order-intake" />
           <DeliveredReportButton
             period={period}
             periodLabel={periodText}
+            followPage
             dealershipId={dealershipId}
             trigger={card({ icon: 'delivered', tone: 'green', title: 'Delivered cars report', text: 'Only the cars handed over to customers, with the day each was received and the day it was delivered.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />
           <InvoiceReportButton
             period={period}
             periodLabel={periodText}
+            followPage
             dealershipId={dealershipId}
             trigger={card({ icon: 'invoice', tone: 'violet', title: 'Invoices received report', text: 'The vehicle invoices received: number, invoice date, day received and whether it was handed to the customer.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />
@@ -202,6 +205,7 @@ export default function SalesReportsPage() {
             which="not_given"
             period={period}
             periodLabel={periodText}
+            followPage
             dealershipId={dealershipId}
             trigger={card({ icon: 'invoice', tone: 'amber', title: 'Invoices received, not given to the customer', text: 'The vehicle invoices that arrived and are still with us: the customer has not been given the invoice yet.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />
@@ -209,6 +213,7 @@ export default function SalesReportsPage() {
             which="given"
             period={period}
             periodLabel={periodText}
+            followPage
             dealershipId={dealershipId}
             trigger={card({ icon: 'invoice', tone: 'green', title: 'Invoices received and given to the customer', text: 'The vehicle invoices already handed to the customer: the day, and who took it.', tags: ['Preview', 'Print', 'PDF', 'Excel'] })}
           />

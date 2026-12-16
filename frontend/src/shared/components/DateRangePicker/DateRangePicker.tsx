@@ -127,6 +127,7 @@ export function DateRangePicker({
 export const LIST_RANGES: RangePreset[] = [
   { key: 'today', label: 'Today', range: () => ({ from: karachiToday(), to: karachiToday() }) },
   { key: 'yesterday', label: 'Yesterday', range: () => ({ from: shiftDays(karachiToday(), -1), to: shiftDays(karachiToday(), -1) }) },
+  { key: 'month', label: 'This month', range: () => ({ from: `${karachiToday().slice(0, 8)}01`, to: karachiToday() }) },
   { key: '7d', label: '1 week', range: () => lastDays(7) },
   { key: '14d', label: '2 weeks', range: () => lastDays(14) },
   { key: '21d', label: '3 weeks', range: () => lastDays(21) },

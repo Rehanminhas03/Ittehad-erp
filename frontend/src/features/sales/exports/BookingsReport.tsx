@@ -381,8 +381,10 @@ const within = (d: string, p: DateRange) => (!p.from && !p.to) || (!!d && (!p.fr
  * The period chosen inside a report. It starts as the period of the page the report was opened from ('page'); Today,
  * Yesterday, This month, Last 30 days, All time or Custom dates then change it without closing the report.
  */
-function useReportPeriod(pagePeriod: DateRange, pageLabel: string) {
-  const [key, setKey] = useState('page');
+function useReportPeriod(pagePeriod: DateRange, pageLabel: string, followPage = false) {
+  // This month unless the page's own period is followed (the All reports page, where it is chosen for every report).
+  const start = followPage ? 'page' : 'month';
+  const [key, setKey] = useState(start);
   const [custom, setCustom] = useState<DateRange>({});
   const preset = REPORT_RANGES.find((r) => r.key === key);
   const period: DateRange = key === 'page' ? pagePeriod : key === 'custom' ? custom : (preset?.range() ?? {});
@@ -403,15 +405,15 @@ function useReportPeriod(pagePeriod: DateRange, pageLabel: string) {
       {busy && <Spinner className="size-4 text-slate-400" />}
     </span>
   );
-  return { period, label, reset: () => setKey('page'), picker };
+  return { period, label, reset: () => setKey(start), picker };
 }
 
-export function BookingsReportButton({ query, periodLabel, trigger }: { query: { from?: string; to?: string; dealershipId?: number; status?: string }; periodLabel: string; trigger?: ReportTrigger }) {
+export function BookingsReportButton({ query, periodLabel, trigger, followPage }: { query: { from?: string; to?: string; dealershipId?: number; status?: string }; periodLabel: string; trigger?: ReportTrigger; /** Open on the page's period (else this month). */ followPage?: boolean }) {
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
   const [rows, setRows] = useState<Row[] | null>(null);
-  const when = useReportPeriod({ from: query.from, to: query.to }, periodLabel);
+  const when = useReportPeriod({ from: query.from, to: query.to }, periodLabel, followPage);
   if (!perm.can([P.ordersViewAll])) return null;
   // The booking period goes to the server (picked in the report, or the page's own).
   const open = async (period?: DateRange) => {
@@ -426,7 +428,7 @@ export function BookingsReportButton({ query, periodLabel, trigger }: { query: {
   };
   const start = () => {
     when.reset();
-    void open();
+    void open(followPage ? undefined : REPORT_RANGES.find((r) => r.key === 'month')!.range());
   };
   const paid = rows?.reduce((n, r) => n + num(r.received), 0) ?? 0;
   const due = rows?.reduce((n, r) => n + num(r.balance), 0) ?? 0;
@@ -488,13 +490,13 @@ export const INVOICE_COLUMNS: Col[] = [
 ];
 
 /** "Invoices received report" for the Invoices received page: the cars whose invoice is recorded, the latest invoice received first. */
-export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger, which = 'all' }: { period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; trigger?: ReportTrigger; /** All the invoices received, only those not yet given to the customer, or only those given. */ which?: 'all' | 'not_given' | 'given' }) {
+export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger, which = 'all', followPage }: { period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; trigger?: ReportTrigger; followPage?: boolean; /** All the invoices received, only those not yet given to the customer, or only those given. */ which?: 'all' | 'not_given' | 'given' }) {
   const title = which === 'not_given' ? 'Invoices received, not given to the customer' : which === 'given' ? 'Invoices received and given to the customer' : 'Invoices received report';
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
   const [all, setAll] = useState<Row[] | null>(null);
-  const when = useReportPeriod(period, periodLabel);
+  const when = useReportPeriod(period, periodLabel, followPage);
   if (!perm.can([P.ordersViewAll])) return null;
   // The period is the day the invoice was received, or (given to the customer) the day it was handed over.
   const dateOf = (r: Row) => text(which === 'given' ? r.invoiceGivenOn : r.invoiceReceivedOn);
@@ -536,19 +538,20 @@ export function InvoiceReportButton({ period, periodLabel, dealershipId, trigger
     </>
   );
 }
-export function DeliveredReportButton({ period, periodLabel, dealershipId, by = 'deliveredOn', trigger }: {
-  trigger?: ReportTrigger; period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; /** The date the page's period applies to: when the car was delivered (default), or when the order was booked. */ by?: 'deliveredOn' | 'bookedOn' }) {
+export function DeliveredReportButton({ period, periodLabel, dealershipId, by = 'deliveredOn', trigger, followPage }: {
+  followPage?: boolean; trigger?: ReportTrigger; period: { from?: string; to?: string }; periodLabel: string; dealershipId?: number; /** The date the page's period applies to: when the car was delivered (default), or when the order was booked. */ by?: 'deliveredOn' | 'bookedOn' }) {
   const perm = usePermission();
   const toast = useToast();
   const [load, { isFetching }] = useLazyExportSalesOrdersQuery();
   const [all, setAll] = useState<Row[] | null>(null);
   // A period picked inside the report is always the delivery date.
   const [picked, setPicked] = useState(false);
-  const when = useReportPeriod(period, periodLabel);
+  const when = useReportPeriod(period, periodLabel, followPage);
   if (!perm.can([P.ordersViewAll])) return null;
   const open = async () => {
     when.reset();
-    setPicked(false);
+    // This month counts by the delivery date; the page's period by its own date.
+    setPicked(!followPage);
     try {
       const data = (await load({ status: 'delivered', dealershipId }).unwrap()) as Row[];
       setAll(data.filter((r) => !!text(r.deliveredOn)));
