@@ -673,6 +673,10 @@ export const salesOrderEntity: EntityConfig = {
         });
         if (same) throw validationError([{ in: 'body', path: 'pboNo', message: `PBO ${patch.pboNo} is already on sales order ${same.orderNo}` }]);
       }
+      // EMI: the price is the plan's car money (change the plan in the EMI section, not the price).
+      if (row.emiMonths && patch.unitPrice !== undefined && String(patch.unitPrice) !== String(row.unitPrice) && Number(patch.unitPrice) !== Number(row.unitPrice)) {
+        throw conflict('This order is on EMI: its price comes from the EMI plan');
+      }
       return { ...(patch.unitPrice !== undefined || patch.discount !== undefined ? priceOrder(patch, row) : patch), ...moved };
     },
     decorate: async (ctx, rows) => {
@@ -737,7 +741,7 @@ export const salesOrderEntity: EntityConfig = {
           // Who referred the customer (entered at conversion): the order list's Reference.
           referredBy: (r.referredBy as string | null | undefined) ?? l?.referredBy ?? null,
           // Partial or full payment, as recorded at conversion; once everything is received it is a full payment.
-          paymentType: cmpMoney(received, '0') > 0 && cmpMoney(subMoney(money2(r.totalAmount), received), '0') <= 0 ? 'full' : (l?.paymentType ?? null),
+          paymentType: r.emiMonths ? 'emi' : cmpMoney(received, '0') > 0 && cmpMoney(subMoney(money2(r.totalAmount), received), '0') <= 0 ? 'full' : (l?.paymentType ?? null),
         };
       });
     },

@@ -18,6 +18,7 @@ import { salesOrder, VEHICLE_PIPELINE } from '../models';
 import { SalesPerm as P } from '../permissions';
 import type { AdvanceVehicleStatusBody, OrderVehicleBody, RaiseOrderBody } from '../schemas';
 import { recordBookingPayment } from './orderPayments';
+import { activePlan, applyEmiPlan } from './emi';
 import { savePdi, setReceivedOn } from './pdi';
 
 /**
@@ -100,6 +101,12 @@ export async function raiseOrder(ctx: EntityCtx, leadId: number, input: z.output
   });
   await ctx.tx.salesOrder.update({ where: { id: order.id as number }, data: { leadId } });
   await ctx.tx.lead.update({ where: { id: leadId }, data: { salesOrderId: order.id as number } });
+  // EMI (chosen at conversion): the order takes the plan's terms, its total, the TPL pay orders and the cheques.
+  const emi = l.paymentType === 'emi' && l.emiPlanId != null;
+  if (emi) {
+    const plan = await activePlan(ctx, Number(l.emiPlanId), dealershipId, Number(l.interestedModelId));
+    await applyEmiPlan(ctx, await orders.findVisible(ctx, order.id as number), plan as unknown as Record<string, unknown>);
+  }
   // The booking amount is the order's first payment (more are recorded until the balance is clear).
   await recordBookingPayment(ctx, { id: order.id as number, dealershipId }, {
     amount: String(order.bookingAmount ?? '0'),
@@ -107,6 +114,7 @@ export async function raiseOrder(ctx: EntityCtx, leadId: number, input: z.output
     reference: (order.paymentReference as string | null) ?? null,
     bank: (l.paymentInstrumentBank as string | null) ?? null,
     full: l.paymentType === 'full',
+    emi,
   });
   await leads.transition(ctx, leadId, 'raise_order', `Sales order ${order.orderNo as string}`, { system: true });
   return orders.get(ctx, order.id);

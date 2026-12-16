@@ -4365,7 +4365,8 @@
             "type": "string",
             "enum": [
               "partial",
-              "full"
+              "full",
+              "emi"
             ]
           },
           "paymentInstrument": {
@@ -4906,8 +4907,15 @@
             "type": "string",
             "enum": [
               "partial",
-              "full"
+              "full",
+              "emi"
             ]
+          },
+          "emiPlanId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
           },
           "paymentInstrument": {
             "type": "string",
@@ -8635,7 +8643,9 @@
                   "enum": [
                     "booking",
                     "partial",
-                    "final"
+                    "final",
+                    "down_payment",
+                    "installment"
                   ]
                 },
                 "amount": {
@@ -8705,7 +8715,9 @@
             "enum": [
               "booking",
               "partial",
-              "final"
+              "final",
+              "down_payment",
+              "installment"
             ]
           },
           "amount": {
@@ -8747,6 +8759,394 @@
           "amount",
           "instrument",
           "receivedOn"
+        ]
+      },
+      "OrderEmi": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/EmiTerms"
+          },
+          "downPaymentReceived": {
+            "type": "number"
+          },
+          "payOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmiPaymentRow"
+            }
+          },
+          "installments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmiPaymentRow"
+            }
+          },
+          "realizedAmount": {
+            "type": "number"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canManage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNo",
+          "terms",
+          "downPaymentReceived",
+          "payOrders",
+          "installments",
+          "realizedAmount",
+          "ready",
+          "missing",
+          "canManage"
+        ]
+      },
+      "EmiTerms": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "modelName": {
+            "type": "string"
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "exDealershipPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "downPaymentPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "advanceAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "wht": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "freight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "adminCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "monthlyInstallment": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "deferredAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "vehicleInsurance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "trackerCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "insuranceGuarantee": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "cashMargin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "downPaymentTotal": {
+            "type": "number"
+          },
+          "carTotal": {
+            "type": "number"
+          },
+          "tplInsuranceTotal": {
+            "type": "number"
+          },
+          "tplGuaranteeTotal": {
+            "type": "number"
+          },
+          "lastInstallment": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "planId",
+          "modelName",
+          "months",
+          "exDealershipPrice",
+          "downPaymentPct",
+          "advanceAmount",
+          "wht",
+          "freight",
+          "adminCharges",
+          "monthlyInstallment",
+          "deferredAmount",
+          "vehicleInsurance",
+          "trackerCharges",
+          "insuranceGuarantee",
+          "cashMargin",
+          "downPaymentTotal",
+          "carTotal",
+          "tplInsuranceTotal",
+          "tplGuaranteeTotal",
+          "lastInstallment"
+        ]
+      },
+      "EmiPaymentRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tpl_insurance",
+              "tpl_guarantee",
+              "installment"
+            ]
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "dueOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "instrument": {
+            "type": "string",
+            "nullable": true
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "bank": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "realized",
+              "bounced"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "seq",
+          "amount",
+          "dueOn",
+          "instrument",
+          "reference",
+          "bank",
+          "receivedOn",
+          "status",
+          "note"
+        ]
+      },
+      "SetOrderEmiRequest": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "planId"
+        ]
+      },
+      "EmiPayOrderRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tpl_insurance",
+              "tpl_guarantee"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 1000000000
+          },
+          "instrument": {
+            "type": "string",
+            "enum": [
+              "pay_order",
+              "bank_draft",
+              "cheque",
+              "online_transfer",
+              "cash"
+            ],
+            "default": "pay_order"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "bank": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "kind",
+          "amount",
+          "reference",
+          "receivedOn"
+        ]
+      },
+      "EmiScheduleRequest": {
+        "type": "object",
+        "properties": {
+          "firstDueOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "firstDueOn"
+        ]
+      },
+      "EmiInstallmentsRequest": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "reference": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 40
+                },
+                "bank": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 80
+                },
+                "dueOn": {
+                  "type": "string",
+                  "nullable": true,
+                  "format": "date"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 120
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "EmiChequeStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "realized",
+              "bounced"
+            ]
+          },
+          "realizedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "Cancellation": {
@@ -9016,7 +9416,9 @@
             "enum": [
               "booking",
               "partial",
-              "final"
+              "final",
+              "down_payment",
+              "installment"
             ]
           },
           "amount": {
@@ -11677,6 +12079,563 @@
           "receivedOn"
         ]
       },
+      "EmiPlans": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmiPlan"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "EmiPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "modelId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "modelName": {
+            "type": "string"
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "exDealershipPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "downPaymentPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "advanceAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "wht": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "freight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "adminCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "monthlyInstallment": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "deferredAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "vehicleInsurance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "trackerCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "insuranceGuarantee": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "cashMargin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "downPaymentTotal": {
+            "type": "number"
+          },
+          "carTotal": {
+            "type": "number"
+          },
+          "tplInsuranceTotal": {
+            "type": "number"
+          },
+          "tplGuaranteeTotal": {
+            "type": "number"
+          },
+          "lastInstallment": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "dealershipId",
+          "modelId",
+          "modelName",
+          "months",
+          "exDealershipPrice",
+          "downPaymentPct",
+          "advanceAmount",
+          "wht",
+          "freight",
+          "adminCharges",
+          "monthlyInstallment",
+          "deferredAmount",
+          "vehicleInsurance",
+          "trackerCharges",
+          "insuranceGuarantee",
+          "cashMargin",
+          "downPaymentTotal",
+          "carTotal",
+          "tplInsuranceTotal",
+          "tplGuaranteeTotal",
+          "lastInstallment",
+          "isActive"
+        ]
+      },
+      "EmiPlanCreate": {
+        "type": "object",
+        "properties": {
+          "dealershipId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "modelId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "exDealershipPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "downPaymentPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "advanceAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "wht": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "freight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "adminCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "monthlyInstallment": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "deferredAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "vehicleInsurance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "trackerCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "insuranceGuarantee": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "cashMargin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "dealershipId",
+          "modelId",
+          "months",
+          "exDealershipPrice",
+          "downPaymentPct",
+          "advanceAmount",
+          "wht",
+          "freight",
+          "adminCharges",
+          "monthlyInstallment",
+          "deferredAmount",
+          "vehicleInsurance",
+          "trackerCharges",
+          "insuranceGuarantee",
+          "cashMargin"
+        ]
+      },
+      "EmiPlanUpdate": {
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "exDealershipPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "downPaymentPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "advanceAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "wht": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "freight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "adminCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "monthlyInstallment": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "deferredAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "vehicleInsurance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "trackerCharges": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "insuranceGuarantee": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "cashMargin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmiOrders": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "orderNo": {
+                  "type": "string"
+                },
+                "pboNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "customerName": {
+                  "type": "string"
+                },
+                "customerMobile": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "salespersonName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "modelName": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "months": {
+                  "type": "integer"
+                },
+                "monthlyInstallment": {
+                  "type": "number"
+                },
+                "carTotal": {
+                  "type": "number"
+                },
+                "downPaymentTotal": {
+                  "type": "number"
+                },
+                "received": {
+                  "type": "number"
+                },
+                "balance": {
+                  "type": "number"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "vehicleStatus": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "bookedOn": {
+                  "type": "string"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "chequesRealized": {
+                  "type": "integer"
+                },
+                "chequesPending": {
+                  "type": "integer"
+                },
+                "chequesBounced": {
+                  "type": "integer"
+                },
+                "chequesWithoutNo": {
+                  "type": "integer"
+                },
+                "nextDueOn": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "nextDueAmount": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "overdue": {
+                  "type": "integer"
+                },
+                "installments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "seq": {
+                        "type": "integer"
+                      },
+                      "dueOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "reference": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "realized",
+                          "bounced"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "seq",
+                      "dueOn",
+                      "amount",
+                      "reference",
+                      "status"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "orderId",
+                "orderNo",
+                "pboNo",
+                "customerName",
+                "customerMobile",
+                "salespersonName",
+                "modelName",
+                "variant",
+                "months",
+                "monthlyInstallment",
+                "carTotal",
+                "downPaymentTotal",
+                "received",
+                "balance",
+                "status",
+                "vehicleStatus",
+                "bookedOn",
+                "ready",
+                "chequesRealized",
+                "chequesPending",
+                "chequesBounced",
+                "chequesWithoutNo",
+                "nextDueOn",
+                "nextDueAmount",
+                "overdue",
+                "installments"
+              ]
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "orders": {
+                "type": "integer"
+              },
+              "byPlan": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "modelName": {
+                      "type": "string"
+                    },
+                    "months": {
+                      "type": "integer"
+                    },
+                    "orders": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "modelName",
+                    "months",
+                    "orders"
+                  ]
+                }
+              },
+              "carTotal": {
+                "type": "number"
+              },
+              "received": {
+                "type": "number"
+              },
+              "outstanding": {
+                "type": "number"
+              },
+              "dueThisMonth": {
+                "type": "integer"
+              },
+              "dueThisMonthAmount": {
+                "type": "number"
+              },
+              "realizedThisMonth": {
+                "type": "integer"
+              },
+              "overdue": {
+                "type": "integer"
+              },
+              "bounced": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "orders",
+              "byPlan",
+              "carTotal",
+              "received",
+              "outstanding",
+              "dueThisMonth",
+              "dueThisMonthAmount",
+              "realizedThisMonth",
+              "overdue",
+              "bounced"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "summary"
+        ]
+      },
       "CancellationList": {
         "type": "object",
         "properties": {
@@ -11852,8 +12811,15 @@
             "enum": [
               "partial",
               "full",
+              "emi",
               null
             ]
+          },
+          "emiPlanId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
           },
           "vehiclePrice": {
             "type": "string",
@@ -12702,8 +13668,19 @@
             "enum": [
               "partial",
               "full",
+              "emi",
               null
             ]
+          },
+          "emiPlanId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "emiMonths": {
+            "type": "integer",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
@@ -31022,8 +31999,15 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
                     },
                     "vehiclePrice": {
                       "type": "string",
@@ -31671,8 +32655,15 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
                     },
                     "vehiclePrice": {
                       "type": "string",
@@ -32148,8 +33139,15 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
                     },
                     "vehiclePrice": {
                       "type": "string",
@@ -33345,8 +34343,15 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
                     },
                     "vehiclePrice": {
                       "type": "string",
@@ -33888,8 +34893,15 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
                     },
                     "vehiclePrice": {
                       "type": "string",
@@ -34365,8 +35377,15 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
                     },
                     "vehiclePrice": {
                       "type": "string",
@@ -35044,8 +36063,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -39315,6 +40345,554 @@
         }
       }
     },
+    "/api/sales/orders/{id}/emi": {
+      "get": {
+        "operationId": "getOrderEmi",
+        "summary": "EMI order: its plan, the down payment, the TPL pay orders, the cheques and what is missing for delivery",
+        "description": "Requires: sales.orders.view_all | sales.orders.view_own",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "setOrderEmi",
+        "summary": "Sales Admin / Manager: put the order on an EMI plan (its total becomes the plan's car money)",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderEmiRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/emi/pay-orders": {
+      "post": {
+        "operationId": "recordEmiPayOrder",
+        "summary": "Sales Admin / Manager: record a TPL pay order (Step 3 insurance & tracker, Step 4 guarantee & security)",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmiPayOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/emi/pay-orders/{kind}": {
+      "delete": {
+        "operationId": "clearEmiPayOrder",
+        "summary": "Sales Admin / Manager: a TPL pay order recorded by mistake goes back to not received",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tpl_insurance",
+                "tpl_guarantee"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/emi/schedule": {
+      "post": {
+        "operationId": "setEmiSchedule",
+        "summary": "Sales Admin / Manager: the first cheque date (the others fall on the same day of each following month)",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmiScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/emi/installments": {
+      "put": {
+        "operationId": "updateEmiInstallments",
+        "summary": "Sales Admin / Manager: the cheque numbers and banks (or a moved date) of the instalments",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmiInstallmentsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/emi/installments/{installmentId}/status": {
+      "post": {
+        "operationId": "setEmiChequeStatus",
+        "summary": "Sales Admin / Manager: a cheque realized (recorded as a payment), pending, or bounced",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "SalesOrder"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "installmentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmiChequeStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEmi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/orders/{id}/cancel-order": {
       "post": {
         "operationId": "cancelOrder",
@@ -40368,8 +41946,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -40806,8 +42395,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -41255,8 +42855,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -41782,8 +43393,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -42231,8 +43853,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -42680,8 +44313,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -43201,8 +44845,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -43639,8 +45294,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -44088,8 +45754,19 @@
                       "enum": [
                         "partial",
                         "full",
+                        "emi",
                         null
                       ]
+                    },
+                    "emiPlanId": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "emiMonths": {
+                      "type": "integer",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string",
@@ -47385,6 +49062,308 @@
                   "required": [
                     "id"
                   ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/emi/plans": {
+      "get": {
+        "operationId": "listEmiPlans",
+        "summary": "The EMI (Easy Drive) plans of the dealership, per model",
+        "description": "Requires: sales.leads.view_all | sales.leads.view_own | sales.leads.view_converted | sales.leads.view_social | sales.leads.view_team | sales.orders.view_all | sales.emi.manage",
+        "tags": [
+          "EMI"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "dealershipId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "modelId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "activeOnly",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmiPlans"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEmiPlan",
+        "summary": "Sales Admin / Manager: add an EMI plan",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "EMI"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmiPlanCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmiPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/emi/plans/{id}": {
+      "patch": {
+        "operationId": "updateEmiPlan",
+        "summary": "Sales Admin / Manager: change an EMI plan (orders already on it keep their terms)",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "EMI"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmiPlanUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmiPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/emi/orders": {
+      "get": {
+        "operationId": "listEmiOrders",
+        "summary": "Every EMI order with its cheques, and the EMI report (orders per plan, received, outstanding, due this month)",
+        "description": "Requires: sales.emi.manage",
+        "tags": [
+          "EMI"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "dealershipId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmiOrders"
                 }
               }
             }

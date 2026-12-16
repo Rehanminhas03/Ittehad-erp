@@ -21,6 +21,7 @@ export const addTagTypes = [
   "AccessoryVoucher",
   "LeaveApplication",
   "Commission",
+  "EMI",
   "Cancellation",
 ] as const;
 const injectedRtkApi = api
@@ -716,6 +717,72 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["SalesOrder"],
       }),
+      getOrderEmi: build.query<GetOrderEmiApiResponse, GetOrderEmiApiArg>({
+        query: (queryArg) => ({ url: `/api/sales/orders/${queryArg.id}/emi` }),
+        providesTags: ["SalesOrder"],
+      }),
+      setOrderEmi: build.mutation<SetOrderEmiApiResponse, SetOrderEmiApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/emi`,
+          method: "POST",
+          body: queryArg.setOrderEmiRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      recordEmiPayOrder: build.mutation<
+        RecordEmiPayOrderApiResponse,
+        RecordEmiPayOrderApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/emi/pay-orders`,
+          method: "POST",
+          body: queryArg.emiPayOrderRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      clearEmiPayOrder: build.mutation<
+        ClearEmiPayOrderApiResponse,
+        ClearEmiPayOrderApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/emi/pay-orders/${queryArg.kind}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      setEmiSchedule: build.mutation<
+        SetEmiScheduleApiResponse,
+        SetEmiScheduleApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/emi/schedule`,
+          method: "POST",
+          body: queryArg.emiScheduleRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      updateEmiInstallments: build.mutation<
+        UpdateEmiInstallmentsApiResponse,
+        UpdateEmiInstallmentsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/emi/installments`,
+          method: "PUT",
+          body: queryArg.emiInstallmentsRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
+      setEmiChequeStatus: build.mutation<
+        SetEmiChequeStatusApiResponse,
+        SetEmiChequeStatusApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/orders/${queryArg.id}/emi/installments/${queryArg.installmentId}/status`,
+          method: "POST",
+          body: queryArg.emiChequeStatusRequest,
+        }),
+        invalidatesTags: ["SalesOrder"],
+      }),
       cancelOrder: build.mutation<CancelOrderApiResponse, CancelOrderApiArg>({
         query: (queryArg) => ({
           url: `/api/sales/orders/${queryArg.id}/cancel-order`,
@@ -1311,6 +1378,50 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Commission"],
       }),
+      listEmiPlans: build.query<ListEmiPlansApiResponse, ListEmiPlansApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/emi/plans`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+            modelId: queryArg.modelId,
+            activeOnly: queryArg.activeOnly,
+          },
+        }),
+        providesTags: ["EMI"],
+      }),
+      createEmiPlan: build.mutation<
+        CreateEmiPlanApiResponse,
+        CreateEmiPlanApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/emi/plans`,
+          method: "POST",
+          body: queryArg.emiPlanCreate,
+        }),
+        invalidatesTags: ["EMI"],
+      }),
+      updateEmiPlan: build.mutation<
+        UpdateEmiPlanApiResponse,
+        UpdateEmiPlanApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/emi/plans/${queryArg.id}`,
+          method: "PATCH",
+          body: queryArg.emiPlanUpdate,
+        }),
+        invalidatesTags: ["EMI"],
+      }),
+      listEmiOrders: build.query<ListEmiOrdersApiResponse, ListEmiOrdersApiArg>(
+        {
+          query: (queryArg) => ({
+            url: `/api/sales/emi/orders`,
+            params: {
+              dealershipId: queryArg.dealershipId,
+            },
+          }),
+          providesTags: ["EMI"],
+        },
+      ),
       listCancellations: build.query<
         ListCancellationsApiResponse,
         ListCancellationsApiArg
@@ -1791,7 +1902,8 @@ export type RecordLeadFollowUpApiResponse = /** status 201 Success */ {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -1903,7 +2015,8 @@ export type CorrectLeadDetailsApiResponse = /** status 200 Success */ {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -2002,7 +2115,8 @@ export type CorrectLeadConversionApiResponse = /** status 200 Success */ {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -2222,7 +2336,8 @@ export type SetLeadAppointmentApiResponse = /** status 200 Success */ {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -2326,7 +2441,8 @@ export type ReassignLeadApiResponse = /** status 200 Success */ {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -2425,7 +2541,8 @@ export type ConvertLeadApiResponse = /** status 200 Success */ {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -2574,7 +2691,9 @@ export type RaiseSalesOrderApiResponse = /** status 201 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -2955,6 +3074,42 @@ export type ClearOrderBalanceApiResponse =
 export type ClearOrderBalanceApiArg = {
   id: number;
 };
+export type GetOrderEmiApiResponse = /** status 200 Success */ OrderEmi;
+export type GetOrderEmiApiArg = {
+  id: number;
+};
+export type SetOrderEmiApiResponse = /** status 200 Success */ OrderEmi;
+export type SetOrderEmiApiArg = {
+  id: number;
+  setOrderEmiRequest: SetOrderEmiRequest;
+};
+export type RecordEmiPayOrderApiResponse = /** status 200 Success */ OrderEmi;
+export type RecordEmiPayOrderApiArg = {
+  id: number;
+  emiPayOrderRequest: EmiPayOrderRequest;
+};
+export type ClearEmiPayOrderApiResponse = /** status 200 Success */ OrderEmi;
+export type ClearEmiPayOrderApiArg = {
+  id: number;
+  kind: "tpl_insurance" | "tpl_guarantee";
+};
+export type SetEmiScheduleApiResponse = /** status 200 Success */ OrderEmi;
+export type SetEmiScheduleApiArg = {
+  id: number;
+  emiScheduleRequest: EmiScheduleRequest;
+};
+export type UpdateEmiInstallmentsApiResponse =
+  /** status 200 Success */ OrderEmi;
+export type UpdateEmiInstallmentsApiArg = {
+  id: number;
+  emiInstallmentsRequest: EmiInstallmentsRequest;
+};
+export type SetEmiChequeStatusApiResponse = /** status 200 Success */ OrderEmi;
+export type SetEmiChequeStatusApiArg = {
+  id: number;
+  installmentId: number;
+  emiChequeStatusRequest: EmiChequeStatusRequest;
+};
 export type CancelOrderApiResponse = /** status 201 Success */ Cancellation;
 export type CancelOrderApiArg = {
   id: number;
@@ -3088,7 +3243,9 @@ export type RecordVehicleInvoiceApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3181,7 +3338,9 @@ export type ClearVehicleInvoiceApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3273,7 +3432,9 @@ export type SetInvoiceDeliveredApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3371,7 +3532,9 @@ export type RequestDeliveryClearanceApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3464,7 +3627,9 @@ export type DecideDeliveryClearanceApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3557,7 +3722,9 @@ export type SetOrderVehicleApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3655,7 +3822,9 @@ export type AllocateVehicleApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3748,7 +3917,9 @@ export type ReleaseVehicleApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -3840,7 +4011,9 @@ export type AdvanceVehicleStatusApiResponse = /** status 200 Success */ {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -4167,6 +4340,25 @@ export type UndoCommissionReceivedApiResponse = /** status 200 Success */ {
 };
 export type UndoCommissionReceivedApiArg = {
   id: number;
+};
+export type ListEmiPlansApiResponse = /** status 200 Success */ EmiPlans;
+export type ListEmiPlansApiArg = {
+  dealershipId: number;
+  modelId?: number;
+  activeOnly?: "true" | "false";
+};
+export type CreateEmiPlanApiResponse = /** status 201 Success */ EmiPlan;
+export type CreateEmiPlanApiArg = {
+  emiPlanCreate: EmiPlanCreate;
+};
+export type UpdateEmiPlanApiResponse = /** status 200 Success */ EmiPlan;
+export type UpdateEmiPlanApiArg = {
+  id: number;
+  emiPlanUpdate: EmiPlanUpdate;
+};
+export type ListEmiOrdersApiResponse = /** status 200 Success */ EmiOrders;
+export type ListEmiOrdersApiArg = {
+  dealershipId: number;
 };
 export type ListCancellationsApiResponse =
   /** status 200 Success */ CancellationList;
@@ -4528,7 +4720,7 @@ export type ConversionCorrectionRequest = {
   interestedModelId?: number;
   variant?: string;
   preferredColor?: string;
-  paymentType?: "partial" | "full";
+  paymentType?: "partial" | "full" | "emi";
   paymentInstrument?:
     "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
   paymentInstrumentRef?: string | null;
@@ -4639,7 +4831,8 @@ export type ConvertLeadRequest = {
   preferredColor: string;
   variant: string;
   email?: (string | null) | "" | (any | null);
-  paymentType: "partial" | "full";
+  paymentType: "partial" | "full" | "emi";
+  emiPlanId?: number | null;
   paymentInstrument:
     "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
   paymentInstrumentRef?: string | null;
@@ -5440,7 +5633,7 @@ export type OrderPayments = {
   balance: string;
   items: {
     id: number;
-    kind: "booking" | "partial" | "final";
+    kind: "booking" | "partial" | "final" | "down_payment" | "installment";
     amount: string;
     instrument:
       "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
@@ -5453,13 +5646,89 @@ export type OrderPayments = {
   }[];
 };
 export type OrderPaymentCreate = {
-  kind: "booking" | "partial" | "final";
+  kind: "booking" | "partial" | "final" | "down_payment" | "installment";
   amount: string;
   instrument:
     "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
   reference?: string | null;
   bank?: string | null;
   receivedOn: string;
+  note?: string | null;
+};
+export type EmiTerms = {
+  planId: number;
+  modelName: string;
+  months: number;
+  exDealershipPrice: number;
+  downPaymentPct: number;
+  advanceAmount: number;
+  wht: number;
+  freight: number;
+  adminCharges: number;
+  monthlyInstallment: number;
+  deferredAmount: number;
+  vehicleInsurance: number;
+  trackerCharges: number;
+  insuranceGuarantee: number;
+  cashMargin: number;
+  downPaymentTotal: number;
+  carTotal: number;
+  tplInsuranceTotal: number;
+  tplGuaranteeTotal: number;
+  lastInstallment: number;
+};
+export type EmiPaymentRow = {
+  id: number;
+  kind: "tpl_insurance" | "tpl_guarantee" | "installment";
+  seq: number;
+  amount: number;
+  dueOn: string | null;
+  instrument: string | null;
+  reference: string | null;
+  bank: string | null;
+  receivedOn: string | null;
+  status: "pending" | "realized" | "bounced";
+  note: string | null;
+};
+export type OrderEmi = {
+  orderId: number;
+  orderNo: string;
+  terms: EmiTerms;
+  downPaymentReceived: number;
+  payOrders: EmiPaymentRow[];
+  installments: EmiPaymentRow[];
+  realizedAmount: number;
+  ready: boolean;
+  missing: string[];
+  canManage: boolean;
+};
+export type SetOrderEmiRequest = {
+  planId: number;
+};
+export type EmiPayOrderRequest = {
+  kind: "tpl_insurance" | "tpl_guarantee";
+  amount: number;
+  instrument?:
+    "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+  reference: string;
+  bank?: string | null;
+  receivedOn: string;
+  note?: string | null;
+};
+export type EmiScheduleRequest = {
+  firstDueOn: string;
+};
+export type EmiInstallmentsRequest = {
+  items: {
+    id: number;
+    reference?: string | null;
+    bank?: string | null;
+    dueOn?: string | null;
+  }[];
+};
+export type EmiChequeStatusRequest = {
+  status: "pending" | "realized" | "bounced";
+  realizedOn?: string | null;
   note?: string | null;
 };
 export type Cancellation = {
@@ -5514,7 +5783,7 @@ export type ChequeGivenRequest = {
   note?: string | null;
 };
 export type OrderPaymentUpdate = {
-  kind: "booking" | "partial" | "final";
+  kind: "booking" | "partial" | "final" | "down_payment" | "installment";
   amount: string;
   instrument:
     "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
@@ -6084,6 +6353,121 @@ export type CommissionReceiveRequest = {
   amount?: string;
   reference?: string | null;
 };
+export type EmiPlan = {
+  id: number;
+  dealershipId: number;
+  modelId: number;
+  modelName: string;
+  months: number;
+  exDealershipPrice: number;
+  downPaymentPct: number;
+  advanceAmount: number;
+  wht: number;
+  freight: number;
+  adminCharges: number;
+  monthlyInstallment: number;
+  deferredAmount: number;
+  vehicleInsurance: number;
+  trackerCharges: number;
+  insuranceGuarantee: number;
+  cashMargin: number;
+  downPaymentTotal: number;
+  carTotal: number;
+  tplInsuranceTotal: number;
+  tplGuaranteeTotal: number;
+  lastInstallment: number;
+  isActive: boolean;
+};
+export type EmiPlans = {
+  items: EmiPlan[];
+};
+export type EmiPlanCreate = {
+  dealershipId: number;
+  modelId: number;
+  months: number;
+  exDealershipPrice: number;
+  downPaymentPct: number;
+  advanceAmount: number;
+  wht: number;
+  freight: number;
+  adminCharges: number;
+  monthlyInstallment: number;
+  deferredAmount: number;
+  vehicleInsurance: number;
+  trackerCharges: number;
+  insuranceGuarantee: number;
+  cashMargin: number;
+  isActive?: boolean;
+};
+export type EmiPlanUpdate = {
+  months?: number;
+  exDealershipPrice?: number;
+  downPaymentPct?: number;
+  advanceAmount?: number;
+  wht?: number;
+  freight?: number;
+  adminCharges?: number;
+  monthlyInstallment?: number;
+  deferredAmount?: number;
+  vehicleInsurance?: number;
+  trackerCharges?: number;
+  insuranceGuarantee?: number;
+  cashMargin?: number;
+  isActive?: boolean;
+};
+export type EmiOrders = {
+  items: {
+    orderId: number;
+    orderNo: string;
+    pboNo: string | null;
+    customerName: string;
+    customerMobile: string | null;
+    salespersonName: string | null;
+    modelName: string;
+    variant: string | null;
+    months: number;
+    monthlyInstallment: number;
+    carTotal: number;
+    downPaymentTotal: number;
+    received: number;
+    balance: number;
+    status: string;
+    vehicleStatus: string | null;
+    bookedOn: string;
+    ready: boolean;
+    chequesRealized: number;
+    chequesPending: number;
+    chequesBounced: number;
+    chequesWithoutNo: number;
+    nextDueOn: string | null;
+    nextDueAmount: number | null;
+    overdue: number;
+    installments: {
+      id: number;
+      seq: number;
+      dueOn: string | null;
+      amount: number;
+      reference: string | null;
+      status: "pending" | "realized" | "bounced";
+    }[];
+  }[];
+  summary: {
+    orders: number;
+    byPlan: {
+      modelName: string;
+      months: number;
+      orders: number;
+    }[];
+    carTotal: number;
+    received: number;
+    outstanding: number;
+    dueThisMonth: number;
+    dueThisMonthAmount: number;
+    realizedThisMonth: number;
+    overdue: number;
+    bounced: number;
+  };
+};
 export type CancellationList = {
   items: Cancellation[];
   total: number;
@@ -6124,7 +6508,8 @@ export type Lead = {
   paymentInstrumentRef: string | null;
   paymentInstrumentBank: string | null;
   paymentAmount: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
   vehiclePrice?: string | null;
   followUpCount: number;
   lastFollowUpAt: string | null;
@@ -6352,7 +6737,9 @@ export type SalesOrder = {
   companyName?: string | null;
   contactDesignation?: string | null;
   purchaseOrderNo?: string | null;
-  paymentType?: ("partial" | "full" | null) | null;
+  paymentType?: ("partial" | "full" | "emi" | null) | null;
+  emiPlanId?: number | null;
+  emiMonths?: number | null;
   createdAt: string;
   updatedAt: string;
   availableActions: string[];
@@ -6801,6 +7188,14 @@ export const {
   useLazyListOrderPaymentsQuery,
   useAddOrderPaymentMutation,
   useClearOrderBalanceMutation,
+  useGetOrderEmiQuery,
+  useLazyGetOrderEmiQuery,
+  useSetOrderEmiMutation,
+  useRecordEmiPayOrderMutation,
+  useClearEmiPayOrderMutation,
+  useSetEmiScheduleMutation,
+  useUpdateEmiInstallmentsMutation,
+  useSetEmiChequeStatusMutation,
   useCancelOrderMutation,
   useGetOrderCancellationQuery,
   useLazyGetOrderCancellationQuery,
@@ -6874,6 +7269,12 @@ export const {
   useSetCommissionRateMutation,
   useReceiveCommissionMutation,
   useUndoCommissionReceivedMutation,
+  useListEmiPlansQuery,
+  useLazyListEmiPlansQuery,
+  useCreateEmiPlanMutation,
+  useUpdateEmiPlanMutation,
+  useListEmiOrdersQuery,
+  useLazyListEmiOrdersQuery,
   useListCancellationsQuery,
   useLazyListCancellationsQuery,
   useListLeadsQuery,

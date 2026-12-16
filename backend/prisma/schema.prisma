@@ -1439,6 +1439,8 @@ model Lead {
   paymentType              String?        @map("payment_type")
   /// Partial payment: the total price of the car (the balance = this minus the amount paid).
   vehiclePrice             Decimal?       @map("vehicle_price") @db.Decimal(14, 2)
+  /// EMI (paymentType emi): the Easy Drive plan chosen at conversion.
+  emiPlanId                BigInt?        @map("emi_plan_id")
   followUpCount            Int            @default(0) @map("follow_up_count")
   lastFollowUpAt           DateTime?      @map("last_follow_up_at") @db.Timestamptz(6)
   escalatedAt              DateTime?      @map("escalated_at") @db.Timestamptz(6)
@@ -1814,6 +1816,10 @@ model SalesOrder {
   referredBy              String?             @map("referred_by")
   invoiceReceivedById     BigInt?           @map("invoice_received_by_id")
   invoiceNotes            String?           @map("invoice_notes")
+  /// EMI (Easy Drive): the plan, its months, and its terms as they were when the order went on EMI.
+  emiPlanId               BigInt?           @map("emi_plan_id")
+  emiMonths               Int?              @map("emi_months")
+  emiTerms                Json?             @map("emi_terms")
   payments                OrderPayment[]
   paymentReference        String?           @map("payment_reference")
   notes                   String?
@@ -2571,5 +2577,66 @@ model AccessoryVoucher {
 
   @@index([dealershipId, ownerId], map: "accessory_voucher_dealership_owner_index")
   @@map("accessory_voucher")
+  @@schema("sales")
+}
+
+/// An EMI (Easy Drive) plan of a model: the down payment (advance, WHT, freight, admin charges), the monthly instalment
+/// and the TPL pay orders (vehicle insurance & tracker; guarantee & cash margin).
+model EmiPlan {
+  id                 BigInt   @id @default(autoincrement())
+  dealershipId       BigInt   @map("dealership_id")
+  modelId            BigInt   @map("model_id")
+  months             Int
+  exDealershipPrice  Decimal  @map("ex_dealership_price") @db.Decimal(14, 2)
+  downPaymentPct     Decimal  @map("down_payment_pct") @db.Decimal(5, 2)
+  advanceAmount      Decimal  @map("advance_amount") @db.Decimal(14, 2)
+  wht                Decimal  @default(0) @db.Decimal(14, 2)
+  freight            Decimal  @default(0) @db.Decimal(14, 2)
+  adminCharges       Decimal  @default(0) @map("admin_charges") @db.Decimal(14, 2)
+  monthlyInstallment Decimal  @map("monthly_installment") @db.Decimal(14, 2)
+  deferredAmount     Decimal  @map("deferred_amount") @db.Decimal(14, 2)
+  vehicleInsurance   Decimal  @default(0) @map("vehicle_insurance") @db.Decimal(14, 2)
+  trackerCharges     Decimal  @default(0) @map("tracker_charges") @db.Decimal(14, 2)
+  insuranceGuarantee Decimal  @default(0) @map("insurance_guarantee") @db.Decimal(14, 2)
+  cashMargin         Decimal  @default(0) @map("cash_margin") @db.Decimal(14, 2)
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById        BigInt?  @map("created_by_id")
+  updatedById        BigInt?  @map("updated_by_id")
+
+  @@unique([dealershipId, modelId, months], map: "emi_plan_dealership_model_months_uq")
+  @@map("emi_plan")
+  @@schema("sales")
+}
+
+/// On an EMI order: the two TPL pay orders (tpl_insurance, tpl_guarantee) and the instalment cheques (installment, seq 1..n).
+/// A realized cheque is also an order payment (order_payment_id), so the order's balance comes down.
+model EmiPayment {
+  id             BigInt    @id @default(autoincrement())
+  dealershipId   BigInt    @map("dealership_id")
+  salesOrderId   BigInt    @map("sales_order_id")
+  /// tpl_insurance | tpl_guarantee | installment
+  kind           String
+  seq            Int       @default(1)
+  amount         Decimal   @db.Decimal(14, 2)
+  dueOn          DateTime? @map("due_on") @db.Date
+  instrument     String?
+  reference      String?
+  bank           String?
+  /// The pay order's date (TPL), or the day the cheque was realized (instalment).
+  receivedOn     DateTime? @map("received_on") @db.Date
+  /// pending | realized | bounced
+  status         String    @default("pending")
+  orderPaymentId BigInt?   @map("order_payment_id")
+  note           String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById    BigInt?   @map("created_by_id")
+  updatedById    BigInt?   @map("updated_by_id")
+
+  @@unique([salesOrderId, kind, seq], map: "emi_payment_order_kind_seq_uq")
+  @@index([dealershipId, dueOn], map: "emi_payment_dealership_due_index")
+  @@map("emi_payment")
   @@schema("sales")
 }

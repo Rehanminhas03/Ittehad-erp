@@ -22,6 +22,7 @@ const PpfSlotsPage = lazy(() => import('./ppf/PpfSlotsPage'));
 const PpfSlotDayPage = lazy(() => import('./ppf/PpfSlotDayPage'));
 const PpfMaintenancePage = lazy(() => import('./ppf/PpfMaintenancePage'));
 const PaymentsPage = lazy(() => import('./payments/PaymentsPage'));
+const EmiPage = lazy(() => import('./emi/EmiPage'));
 const CancelledOrdersPage = lazy(() => import('./cancellations/CancelledOrdersPage'));
 const CommissionPage = lazy(() => import('./commission/CommissionPage'));
 const DeliveryReportPage = lazy(() => import('./deliveries/DeliveryReportPage'));
@@ -129,6 +130,16 @@ export default function SalesRoutes() {
           <RequirePermission any={[P.ordersViewAll, P.ordersViewOwn]}>
             <Suspense fallback={<PageSpinner />}>
               <CancelledOrdersPage />
+            </Suspense>
+          </RequirePermission>
+        }
+      />
+      <Route
+        path="emi"
+        element={
+          <RequirePermission any={[P.emiManage]}>
+            <Suspense fallback={<PageSpinner />}>
+              <EmiPage />
             </Suspense>
           </RequirePermission>
         }

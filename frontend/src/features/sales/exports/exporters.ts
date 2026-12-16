@@ -21,6 +21,9 @@ const LABELS: Record<string, string> = {
   partial: 'Partial payment',
   final: 'Final payment',
   full: 'Full payment',
+  emi: 'EMI',
+  down_payment: 'Down payment',
+  installment: 'EMI instalment',
   individual: 'Individual',
   corporate: 'Corporate',
 };

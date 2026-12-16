@@ -22,7 +22,10 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
   const [update, { isLoading: updating }] = useUpdateOrderPaymentMutation();
   // The payment being corrected (its form is the same as a new payment's, with a reason).
   const [editingId, setEditingId] = useState<number | null>(null);
-  const canRecord = order.status !== 'cancelled' && perm.canIn(P.paymentsManage, order.dealershipId, order.branchId);
+  // EMI orders: the Sales Manager records payments too. EMI instalments come from the cheques (EMI section).
+  const emi = !!order.emiMonths;
+  const canRecord = order.status !== 'cancelled' && (perm.canIn(P.paymentsManage, order.dealershipId, order.branchId) || (emi && perm.canIn(P.emiManage, order.dealershipId, order.branchId)));
+  const kinds = ORDER_PAYMENT_KINDS.filter((k) => k.value !== 'installment' && (emi || k.value !== 'down_payment'));
   const [open, setOpen] = useState(false);
   // From the Payments list ("Add payment"): the form is open and in view.
   const [params, setParams] = useSearchParams();
@@ -38,7 +41,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the order opens
   }, [wanted, canRecord]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const blank = { kind: 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), note: '', reason: '' };
+  const blank = { kind: emi ? 'down_payment' : 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), note: '', reason: '' };
   const [v, setV] = useState(blank);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   const balance = Number(data?.balance ?? 0);
@@ -102,7 +105,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
               {data.items.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="flex flex-wrap items-center gap-2">
-                    <Badge tone={p.kind === 'final' ? 'green' : p.kind === 'booking' ? 'blue' : 'gray'}>{labelOf(ORDER_PAYMENT_KINDS, p.kind)}</Badge>
+                    <Badge tone={p.kind === 'final' || p.kind === 'installment' ? 'green' : p.kind === 'booking' || p.kind === 'down_payment' ? 'blue' : 'gray'}>{labelOf(ORDER_PAYMENT_KINDS, p.kind)}</Badge>
                     <span className="font-semibold text-slate-900">{formatMoney(p.amount)}</span>
                     <span className="text-slate-600">
                       {[labelOf(PAYMENT_INSTRUMENTS, p.instrument), p.reference, p.bank].filter(Boolean).join(' · ')}
@@ -111,7 +114,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
                   <span className="flex items-center gap-2 text-xs text-slate-500">
                     {formatDate(p.receivedOn)}
                     {p.createdByName ? ` · by ${p.createdByName}` : ''}
-                    {canRecord && order.clearanceStatus !== 'approved' && (
+                    {canRecord && order.clearanceStatus !== 'approved' && p.kind !== 'installment' && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -126,7 +129,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
                         Edit
                       </Button>
                     )}
-                    {canRecord && order.clearanceStatus !== 'approved' && (
+                    {canRecord && order.clearanceStatus !== 'approved' && p.kind !== 'installment' && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -156,7 +159,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
           {editingId !== null && <p className="text-sm font-semibold text-slate-900 sm:col-span-3">Correct this payment</p>}
           <Field label="Payment" htmlFor="op-kind" required>
             <Select id="op-kind" value={v.kind} onChange={set('kind')}>
-              {ORDER_PAYMENT_KINDS.map((k) => (
+              {kinds.map((k) => (
                 <option key={k.value} value={k.value}>
                   {k.label}
                 </option>

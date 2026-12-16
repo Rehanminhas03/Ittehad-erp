@@ -29,6 +29,7 @@ import { OrderPayments } from './components/OrderPayments';
 import { ExportButtons } from '../exports/ExportButtons';
 import { useOrderSalespersonOptions } from '../team/useSalespersonOptions';
 import { PaymentTypeBadge } from '../leads/components/PaymentTypeBadge';
+import { OrderEmi } from '../emi/OrderEmi';
 import { OrderLogistics } from './components/OrderLogistics';
 import { OrderDeliveryDocs } from './components/OrderDeliveryDocs';
 import { OrderPdi } from './components/OrderPdi';
@@ -205,6 +206,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       <>
         <OrderCancellation order={o} />
         <OrderPayments order={o} />
+        <OrderEmi order={o} />
         <OrderVehicle order={o} />
         <OrderDeliveryDocs order={o} />
         <OrderLogistics order={o} />

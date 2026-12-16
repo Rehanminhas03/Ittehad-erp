@@ -54,6 +54,14 @@ export const salesApi = enhancedApi
       raiseSalesOrder: { invalidatesTags: ['Lead', 'SalesOrder'] },
       // Payments change the order's received / balance; clearance gates the hand-over.
       listOrderPayments: { providesTags: ['SalesOrder'] },
+      // EMI: the order's EMI section, the EMI orders list and the order's payments follow each other.
+      listEmiOrders: { providesTags: ['EMI', 'SalesOrder'] },
+      setOrderEmi: { invalidatesTags: ['SalesOrder', 'EMI', 'Lead', 'DeliveryPipeline'] },
+      recordEmiPayOrder: { invalidatesTags: ['SalesOrder', 'EMI', 'DeliveryPipeline'] },
+      clearEmiPayOrder: { invalidatesTags: ['SalesOrder', 'EMI', 'DeliveryPipeline'] },
+      setEmiSchedule: { invalidatesTags: ['SalesOrder', 'EMI'] },
+      updateEmiInstallments: { invalidatesTags: ['SalesOrder', 'EMI', 'DeliveryPipeline'] },
+      setEmiChequeStatus: { invalidatesTags: ['SalesOrder', 'EMI', 'DeliveryPipeline'] },
       // The PDI and its comments follow the order (the car being received, the Delivery Team's update, comments).
       getOrderPdi: { providesTags: ['SalesOrder'] },
       recordOrderPdi: { invalidatesTags: ['SalesOrder'] },

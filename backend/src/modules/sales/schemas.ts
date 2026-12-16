@@ -67,9 +67,11 @@ export const LeadSchema = z.object({
   paymentInstrumentRef: z.string().nullable(),
   paymentInstrumentBank: z.string().nullable(),
   paymentAmount: z.string().nullable(),
-  /** partial | full (set at conversion). */
+  /** partial | full | emi (set at conversion). */
   paymentType: z.enum(PAYMENT_TYPES).nullable().optional(),
-  /** The total price of the car (partial payment), or the amount paid in full. */
+  /** EMI: the Easy Drive plan chosen at conversion. */
+  emiPlanId: Id.nullable().optional(),
+  /** The total price of the car (partial payment; EMI: the plan's car money), or the amount paid in full. */
   vehiclePrice: z.string().nullable().optional(),
   followUpCount: z.number().int(),
   lastFollowUpAt: Timestamp.nullable(),
@@ -886,12 +888,15 @@ export const ConvertLeadBody = z
     /** The customer's email, if they have one. */
     email: email.nullish().or(z.literal('').transform(() => null)),
     /** What the customer paid now: part (a booking amount, the rest before delivery) or the full price. */
-    paymentType: z.enum(PAYMENT_TYPES, { error: 'Choose Partial payment or Full payment' }),
+    paymentType: z.enum(PAYMENT_TYPES, { error: 'Choose Partial payment, Full payment or EMI' }),
+    /** EMI (Easy Drive): the plan (12 / 18 / 24 months) of the model; required with EMI. */
+    emiPlanId: Id.nullish(),
     paymentInstrument: z.enum(PAYMENT_INSTRUMENTS),
-    /** The instrument number and bank: required, except for cash. */
+    /** The instrument number and bank: required, except for cash (and EMI with nothing paid yet). */
     paymentInstrumentRef: optionalText(60),
     paymentInstrumentBank: optionalText(80),
-    paymentAmount: Money.refine((v) => Number(v) > 0, 'Enter the amount paid'),
+    /** What was paid now (EMI: the down payment pay order if it was given now, else 0). */
+    paymentAmount: Money,
     /** Partial payment: the total price of the car (required); the balance is paid before delivery. */
     vehiclePrice: Money.nullish(),
     /** Expected delivery told to the customer (carried to the sales order): a date, or a month. */
@@ -922,11 +927,15 @@ export const ConvertLeadBody = z
     notes: optionalText(2000),
   })
   .superRefine((v, c) => {
+    if (v.paymentType === 'emi') {
+      if (!v.emiPlanId) c.addIssue({ code: 'custom', path: ['emiPlanId'], message: 'Choose the EMI plan (12, 18 or 24 months)' });
+      if (Number(v.paymentAmount) < 0) c.addIssue({ code: 'custom', path: ['paymentAmount'], message: 'Enter the amount paid (or 0)' });
+    } else if (!(Number(v.paymentAmount) > 0)) c.addIssue({ code: 'custom', path: ['paymentAmount'], message: 'Enter the amount paid' });
     if (v.paymentType === 'partial') {
       if (!v.vehiclePrice || Number(v.vehiclePrice) <= 0) c.addIssue({ code: 'custom', path: ['vehiclePrice'], message: 'Enter the total amount of the car' });
       else if (Number(v.paymentAmount) >= Number(v.vehiclePrice)) c.addIssue({ code: 'custom', path: ['paymentAmount'], message: 'A partial payment is less than the total amount (otherwise choose Full payment)' });
     }
-    if (v.paymentInstrument !== 'cash') {
+    if (v.paymentInstrument !== 'cash' && (v.paymentType !== 'emi' || Number(v.paymentAmount) > 0)) {
       if (!v.paymentInstrumentRef) c.addIssue({ code: 'custom', path: ['paymentInstrumentRef'], message: 'Enter the instrument number' });
       if (!v.paymentInstrumentBank) c.addIssue({ code: 'custom', path: ['paymentInstrumentBank'], message: 'Enter the bank' });
     }
@@ -969,7 +978,7 @@ export const ConversionCorrectionBody = z
     paymentInstrument: z.enum(PAYMENT_INSTRUMENTS),
     paymentInstrumentRef: optionalText(60),
     paymentInstrumentBank: optionalText(80),
-    paymentAmount: Money.refine((v) => Number(v) > 0, 'Enter the amount paid'),
+    paymentAmount: Money.refine((v) => Number(v) >= 0, 'Enter the amount paid'),
     /** Partial payment: the total price of the car. */
     vehiclePrice: Money.nullish(),
     customerType: z.enum(CUSTOMER_TYPES),
@@ -1456,8 +1465,11 @@ export const SalesOrderSchema = z.object({
   companyName: z.string().nullable().optional(),
   contactDesignation: z.string().nullable().optional(),
   purchaseOrderNo: z.string().nullable().optional(),
-  /** Partial or full payment at conversion (from the lead). */
+  /** Partial or full payment at conversion (from the lead); emi for an order on an EMI plan. */
   paymentType: z.enum(PAYMENT_TYPES).nullable().optional(),
+  /** EMI (Easy Drive): the plan and its months (null: not on EMI). */
+  emiPlanId: Id.nullable().optional(),
+  emiMonths: z.number().int().nullable().optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

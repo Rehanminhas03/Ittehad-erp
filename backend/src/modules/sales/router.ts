@@ -4,6 +4,7 @@ import { ApiRouter } from '../../http/apiRouter';
 import { IdParam, z } from '../../lib/zod';
 import { deliveryEntity, leadEntity, ppfFormEntity, quotationEntity, salesOrderEntity, stockVehicleEntity, vehicleVariantEntity } from './entities';
 import { SalesPerm as P } from './permissions';
+import { EmiChequeStatusBody, EmiInstallmentParams, EmiInstallmentsBody, EmiOrdersQuery, EmiOrdersSchema, EmiPayOrderBody, EmiPayOrderParams, EmiPlanCreate, EmiPlanListQuery, EmiPlanSchema, EmiPlansSchema, EmiPlanUpdate, EmiScheduleBody, OrderEmiSchema, SetOrderEmiBody } from './emiSchemas';
 import { CustomerLookupQuery, CustomerLookupSchema, AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryConvertBody, AccessoryStockCreate, AccessoryStockEntries, AccessoryStockResult, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
 import {
   ActionItemSchema,
@@ -835,6 +836,81 @@ const orderActions = new ApiRouter('/sales/orders', 'SalesOrder')
     handler: (ctx) => svc.clearSmallBalance(ctx, ctx.params.id),
   })
   .route({
+    method: 'get',
+    path: '/:id/emi',
+    operationId: 'getOrderEmi',
+    summary: 'EMI order: its plan, the down payment, the TPL pay orders, the cheques and what is missing for delivery',
+    permission: [P.ordersViewAll, P.ordersViewOwn],
+    params: IdParam,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.orderEmi(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/emi',
+    operationId: 'setOrderEmi',
+    summary: 'Sales Admin / Manager: put the order on an EMI plan (its total becomes the plan\'s car money)',
+    permission: P.emiManage,
+    params: IdParam,
+    body: SetOrderEmiBody,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.setOrderEmi(ctx, ctx.params.id, ctx.body.planId),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/emi/pay-orders',
+    operationId: 'recordEmiPayOrder',
+    summary: 'Sales Admin / Manager: record a TPL pay order (Step 3 insurance & tracker, Step 4 guarantee & security)',
+    permission: P.emiManage,
+    params: IdParam,
+    body: EmiPayOrderBody,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.recordEmiPayOrder(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'delete',
+    path: '/:id/emi/pay-orders/:kind',
+    operationId: 'clearEmiPayOrder',
+    summary: 'Sales Admin / Manager: a TPL pay order recorded by mistake goes back to not received',
+    permission: P.emiManage,
+    params: EmiPayOrderParams,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.clearEmiPayOrder(ctx, ctx.params.id, ctx.params.kind),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/emi/schedule',
+    operationId: 'setEmiSchedule',
+    summary: 'Sales Admin / Manager: the first cheque date (the others fall on the same day of each following month)',
+    permission: P.emiManage,
+    params: IdParam,
+    body: EmiScheduleBody,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.setEmiSchedule(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'put',
+    path: '/:id/emi/installments',
+    operationId: 'updateEmiInstallments',
+    summary: 'Sales Admin / Manager: the cheque numbers and banks (or a moved date) of the instalments',
+    permission: P.emiManage,
+    params: IdParam,
+    body: EmiInstallmentsBody,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.updateEmiInstallments(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/emi/installments/:installmentId/status',
+    operationId: 'setEmiChequeStatus',
+    summary: 'Sales Admin / Manager: a cheque realized (recorded as a payment), pending, or bounced',
+    permission: P.emiManage,
+    params: EmiInstallmentParams,
+    body: EmiChequeStatusBody,
+    response: OrderEmiSchema,
+    handler: (ctx) => svc.setEmiChequeStatus(ctx, ctx.params.id, ctx.params.installmentId, ctx.body),
+  })
+  .route({
     method: 'post',
     path: '/:id/cancel-order',
     operationId: 'cancelOrder',
@@ -1419,6 +1495,50 @@ const commissionActions = new ApiRouter('/sales/commission', 'Commission')
     },
   });
 
+const emiActions = new ApiRouter('/sales/emi', 'EMI')
+  .route({
+    method: 'get',
+    path: '/plans',
+    operationId: 'listEmiPlans',
+    summary: 'The EMI (Easy Drive) plans of the dealership, per model',
+    permission: [...LEAD_VIEWERS, P.ordersViewAll, P.emiManage],
+    query: EmiPlanListQuery,
+    response: EmiPlansSchema,
+    handler: (ctx) => svc.listEmiPlans(ctx, ctx.query),
+  })
+  .route({
+    method: 'post',
+    path: '/plans',
+    operationId: 'createEmiPlan',
+    summary: 'Sales Admin / Manager: add an EMI plan',
+    permission: P.emiManage,
+    body: EmiPlanCreate,
+    response: EmiPlanSchema,
+    status: 201,
+    handler: (ctx) => svc.createEmiPlan(ctx, ctx.body),
+  })
+  .route({
+    method: 'patch',
+    path: '/plans/:id',
+    operationId: 'updateEmiPlan',
+    summary: 'Sales Admin / Manager: change an EMI plan (orders already on it keep their terms)',
+    permission: P.emiManage,
+    params: IdParam,
+    body: EmiPlanUpdate,
+    response: EmiPlanSchema,
+    handler: (ctx) => svc.updateEmiPlan(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'get',
+    path: '/orders',
+    operationId: 'listEmiOrders',
+    summary: 'Every EMI order with its cheques, and the EMI report (orders per plan, received, outstanding, due this month)',
+    permission: P.emiManage,
+    query: EmiOrdersQuery,
+    response: EmiOrdersSchema,
+    handler: (ctx) => svc.listEmiOrders(ctx, ctx.query),
+  });
+
 const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation').route({
   method: 'get',
   path: '/',
@@ -1431,6 +1551,7 @@ const cancellationActions = new ApiRouter('/sales/cancellations', 'Cancellation'
 });
 
 export const salesRouters = [
+  emiActions,
   commissionActions,
   ppfCommissionRoutes,
   referrerRoutes,

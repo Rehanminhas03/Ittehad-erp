@@ -79,6 +79,7 @@ export const SalesPerm = definePermissions('sales', {
   deliveriesSchedule: ['sales.deliveries.schedule', 'Schedule and cancel deliveries'],
   deliveriesComplete: ['sales.deliveries.complete', 'Complete deliveries (hands over and activates the vehicle)'],
   paymentsManage: ['sales.payments.manage', 'Record payments against sales orders (booking, part and final payments)'],
+  emiManage: ['sales.emi.manage', 'EMI (Easy Drive): keep the plan list, put orders on EMI, record the down payment and TPL pay orders, the instalment cheques and whether each is realized'],
   ordersInvoice: ['sales.orders.invoice', 'Record the vehicle invoice received for a delivered car (Sales Admin, Assistant Manager, Manager)'],
   ordersClear: ['sales.orders.clear', 'Clear a car for delivery (all payments clear) when the Delivery Team asks'],
   leaveApply: ['sales.leave.apply', 'Apply for leave (sick / emergency) and print the application'],

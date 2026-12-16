@@ -230,6 +230,7 @@ export function LeadConversionEdit({ lead }: { lead: Lead }) {
                   {p.label}
                 </option>
               ))}
+              {lead.paymentType === 'emi' && <option value="emi">EMI (Easy Drive)</option>}
             </Select>
           </Field>
           {v.paymentType === 'partial' && (

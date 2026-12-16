@@ -53,9 +53,11 @@ export function OrderClearance({ order }: { order: SalesOrder }) {
         Payments: received <b>{formatMoney(order.amountReceived ?? '0')}</b> of {formatMoney(order.totalAmount)} ·{' '}
         {balance > 0 ? <b className="text-amber-700">balance due {formatMoney(String(balance))}</b> : <b className="text-emerald-700">fully paid</b>}
       </p>
-      {status !== 'approved' && balance > 0 && (
+      {status !== 'approved' && balance > 0 && order.emiMonths ? (
+        <p className="mt-1 text-xs text-slate-500">EMI order: the car can be handed over once the EMI section is complete (down payment, both TPL pay orders and every cheque number); the cheques are realized month by month.</p>
+      ) : status !== 'approved' && balance > 0 ? (
         <p className="mt-1 text-xs text-slate-500">The car is handed over only after the Sales Admin clears it (all payments clear).</p>
-      )}
+      ) : null}
       {status !== 'approved' && balance <= 0 && Number(order.amountReceived ?? 0) > 0 && (
         <p className="mt-1 text-xs text-emerald-700">Fully paid: no clearance is needed, the car can be handed over.</p>
       )}

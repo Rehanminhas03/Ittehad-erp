@@ -59,6 +59,8 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Sales orders', to: '/sales/orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
       { label: 'Cancelled orders', to: '/sales/cancelled-orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
       { label: 'Payments', to: '/sales/payments', any: ['sales.payments.manage'] },
+      // EMI (Easy Drive) orders, their monthly cheques and the plan list.
+      { label: 'EMI orders', to: '/sales/emi', any: ['sales.emi.manage'] },
       { label: 'Cars delivered', to: '/sales/orders?status=delivered&range=all', any: ['sales.orders.view_all', 'sales.deliveries.view_all'] },
       // Not for the Delivery Team (who move the cars but do not record the invoices).
       { label: 'Invoices received', to: '/sales/orders?invoice=received&range=all', any: ['sales.orders.invoice', 'sales.orders.view_all'], hideIf: ['sales.orders.allocate'], unlessAlso: ['sales.orders.invoice'] },

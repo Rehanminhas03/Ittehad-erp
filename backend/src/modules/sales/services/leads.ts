@@ -7,6 +7,7 @@
 import { execute, query } from '../../../db/client';
 import { expectedDelivery, pakistanToday } from '../../../lib/dates';
 import { ensureCustomerCnic } from './orders';
+import { activePlan, termsOfPlan } from './emi';
 import { pickColumns } from '../../../db/delegate';
 import { and, eq, inArray, sql } from '../../../db/sql';
 import { withNames } from '../../../entity/names';
@@ -175,6 +176,8 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
   }
   assertOpen(l);
   await assertActiveModel(ctx, input.interestedModelId);
+  // EMI: the plan must be an active one of this model; the car's price is the plan's car money (down payment + instalments).
+  const emiTerms = input.paymentType === 'emi' ? await termsOfPlan(ctx, (await activePlan(ctx, input.emiPlanId!, target.dealershipId, input.interestedModelId)) as unknown as Record<string, unknown>) : null;
 
   const dealershipId = target.dealershipId;
   // The name and phone can be corrected while converting; a new phone must not belong to another open lead.
@@ -245,8 +248,9 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
       paymentInstrumentBank: input.paymentInstrumentBank ?? null,
       paymentAmount: input.paymentAmount,
       paymentType: input.paymentType,
-      // Partial: the car's total price (full payment: the amount paid is the price).
-      vehiclePrice: input.paymentType === 'partial' ? (input.vehiclePrice ?? null) : input.paymentAmount,
+      emiPlanId: emiTerms?.planId ?? null,
+      // Partial: the car's total price (full payment: the amount paid is the price; EMI: the plan's car money).
+      vehiclePrice: emiTerms ? String(emiTerms.carTotal) : input.paymentType === 'partial' ? (input.vehiclePrice ?? null) : input.paymentAmount,
       // Individual or corporate (the company is the billing name on the order's documents).
       customerType: input.customerType,
       referredBy: input.referredBy ?? null,
@@ -295,11 +299,15 @@ export async function correctLeadConversion(ctx: EntityCtx, leadId: number, inpu
     contactDesignation: input.contactDesignation !== undefined ? input.contactDesignation : (l.contactDesignation as string | null),
   };
   const bad = (path: string, message: string) => ({ in: 'body' as const, path, message });
+  // EMI: no instrument is needed when nothing was paid at conversion.
+  const paidNow = now.paymentType !== 'emi' || Number(now.paymentAmount) > 0;
   const issues = [
+    input.paymentType === 'emi' && l.paymentType !== 'emi' && bad('paymentType', 'EMI is chosen with its plan when converting; the Sales Admin or Manager can put the order on EMI from the sales order'),
+    now.paymentType !== 'emi' && !(Number(now.paymentAmount) > 0) && bad('paymentAmount', 'Enter the amount paid'),
     now.paymentType === 'partial' && (!now.vehiclePrice || Number(now.vehiclePrice) <= 0) && bad('vehiclePrice', 'Enter the total amount of the car'),
     now.paymentType === 'partial' && now.vehiclePrice && Number(now.paymentAmount) >= Number(now.vehiclePrice) && bad('paymentAmount', 'A partial payment is less than the total amount (otherwise choose Full payment)'),
-    now.paymentInstrument !== 'cash' && !now.paymentInstrumentRef && bad('paymentInstrumentRef', 'Enter the instrument number'),
-    now.paymentInstrument !== 'cash' && !now.paymentInstrumentBank && bad('paymentInstrumentBank', 'Enter the bank'),
+    paidNow && now.paymentInstrument !== 'cash' && !now.paymentInstrumentRef && bad('paymentInstrumentRef', 'Enter the instrument number'),
+    paidNow && now.paymentInstrument !== 'cash' && !now.paymentInstrumentBank && bad('paymentInstrumentBank', 'Enter the bank'),
     now.customerType === 'corporate' && !now.companyName && bad('companyName', 'Company name is required for a corporate customer'),
     now.customerType === 'corporate' && !now.contactDesignation && bad('contactDesignation', "The contact's designation is required for a corporate customer"),
     now.customerType === 'corporate' && (input.customerType !== undefined || input.ntn !== undefined) && !(input.ntn ?? (input.ntn === undefined ? (await ctx.tx.customer.findFirst({ where: { id: customerId }, select: { ntn: true } }))?.ntn : null)) && bad('ntn', 'NTN is required for a corporate customer'),
@@ -336,8 +344,9 @@ export async function correctLeadConversion(ctx: EntityCtx, leadId: number, inpu
     if (input[k] !== undefined) leadPatch[k] = input[k];
   }
   if (input.paymentType !== undefined || input.vehiclePrice !== undefined || input.paymentAmount !== undefined) {
-    // Partial: the car's total price; full: the amount paid is the price.
-    leadPatch.vehiclePrice = now.paymentType === 'partial' ? now.vehiclePrice : now.paymentAmount;
+    // Partial: the car's total price; full: the amount paid is the price; EMI: the plan's car money stays.
+    leadPatch.vehiclePrice = now.paymentType === 'emi' ? l.vehiclePrice : now.paymentType === 'partial' ? now.vehiclePrice : now.paymentAmount;
+    if (now.paymentType !== 'emi') leadPatch.emiPlanId = null;
   }
   if (input.customerType !== undefined || input.companyName !== undefined || input.contactDesignation !== undefined || input.purchaseOrderNo !== undefined) {
     const corp = now.customerType === 'corporate';

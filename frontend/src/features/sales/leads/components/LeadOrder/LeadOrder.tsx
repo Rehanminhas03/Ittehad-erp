@@ -218,13 +218,13 @@ export function LeadOrder({ lead }: { lead: Lead }) {
         <Field label="Expected delivery" htmlFor="ro-date" error={errors.expectedDeliveryDate} hint="A month (usual) or the exact date">
           <ExpectedDeliveryInput id="ro-date" value={expected} onChange={setExpected} invalid={!!errors.expectedDeliveryDate} />
         </Field>
-        <Field label="Price (PKR)" htmlFor="ro-price" required error={errors.unitPrice}>
-          <Input id="ro-price" inputMode="decimal" value={v.unitPrice} onChange={set('unitPrice')} invalid={!!errors.unitPrice} />
+        <Field label="Price (PKR)" htmlFor="ro-price" required error={errors.unitPrice} hint={lead.paymentType === 'emi' ? 'EMI: set from the plan (down payment + every instalment)' : undefined}>
+          <Input id="ro-price" inputMode="decimal" value={v.unitPrice} onChange={set('unitPrice')} invalid={!!errors.unitPrice} disabled={lead.paymentType === 'emi'} />
         </Field>
         <Field label="Discount (PKR)" htmlFor="ro-discount" error={errors.discount} hint="Limited by the group discount policy">
           <Input id="ro-discount" inputMode="decimal" value={v.discount} onChange={set('discount')} invalid={!!errors.discount} />
         </Field>
-        <Field label="Booking amount (PKR)" htmlFor="ro-booking" error={errors.bookingAmount}>
+        <Field label={lead.paymentType === 'emi' ? 'Down payment received now (PKR)' : 'Booking amount (PKR)'} htmlFor="ro-booking" error={errors.bookingAmount}>
           <Input id="ro-booking" inputMode="decimal" value={v.bookingAmount} onChange={set('bookingAmount')} />
         </Field>
         <Field label="Payment reference" htmlFor="ro-ref">

@@ -9,7 +9,8 @@ import { digitsOnly } from '@/shared/components/EntityFormView/FormFieldControl'
 import { maskCnic } from '@/features/crm';
 import { amountNumber, apiConflict, apiFieldErrors } from '@/shared/lib';
 import { CUSTOMER_TYPES, OPEN_LEAD_STATES, P, PAYMENT_INSTRUMENTS, PAYMENT_TYPES } from '../../../permissions';
-import { type Lead, type VariantCode, useConvertLeadMutation } from '../../../salesApi';
+import { type Lead, type VariantCode, useConvertLeadMutation, useListEmiPlansQuery } from '../../../salesApi';
+import { EmiPlanSummary, emiPlanLabel } from '../../../emi/EmiPlanSummary';
 import { ExpectedDeliveryInput, type ExpectedDeliveryValue } from '../../../orders/components/ExpectedDelivery';
 import { ReferredBySelect } from '../../../components/ReferredBySelect';
 import { LeadModelSelect } from '../LeadModelSelect';
@@ -38,6 +39,8 @@ export function LeadConversion({ lead }: { lead: Lead }) {
     referredBy: lead.referredBy ?? '',
     // Partial (a booking amount) or Full payment: one must be chosen; its fields are then required.
     paymentType: '',
+    // EMI (Easy Drive, models that have plans): the plan of 12 / 18 / 24 months.
+    emiPlanId: '',
     // Partial payment: the total price of the car (the balance is paid before delivery).
     vehiclePrice: '',
     paymentInstrument: '',
@@ -66,6 +69,12 @@ export function LeadConversion({ lead }: { lead: Lead }) {
   useEffect(() => {
     if (netPrice !== null && !totalTyped) setV((x) => ({ ...x, vehiclePrice: String(Math.round(netPrice)) }));
   }, [netPrice, totalTyped]);
+  // The model's EMI plans (Easy Drive): the EMI box shows only for a model that has them.
+  const { data: planData } = useListEmiPlansQuery({ dealershipId: lead.dealershipId, modelId: Number(v.interestedModelId), activeOnly: 'true' }, { skip: !Number(v.interestedModelId) });
+  const plans = Number(v.interestedModelId) ? (planData?.items ?? []).filter((p) => p.modelId === Number(v.interestedModelId)) : [];
+  const plan = plans.find((p) => String(p.id) === v.emiPlanId) ?? null;
+  const emi = v.paymentType === 'emi';
+  const emiPaidNow = emi && amountNumber(v.paymentAmount) > 0;
   const [expected, setExpected] = useState<ExpectedDeliveryValue>({ date: lead.expectedDeliveryDate ?? '', byMonth: lead.expectedDeliveryDate ? !!lead.expectedDeliveryByMonth : true });
 
   const isOpenLead = (OPEN_LEAD_STATES as readonly string[]).includes(lead.status);
@@ -92,19 +101,20 @@ export function LeadConversion({ lead }: { lead: Lead }) {
       required('preferredColor', 'Vehicle colour'),
       required('customerAddress', 'Address'),
       required('customerOccupation', 'Occupation'),
-      v.paymentType ? null : (['paymentType', 'Tick Partial payment or Full payment'] as const),
-      v.paymentType ? required('paymentAmount', v.paymentType === 'full' ? 'The full amount paid' : 'The amount paid') : null,
-      v.paymentType ? required('vehiclePrice', 'The total amount of the car') : null,
+      v.paymentType ? null : (['paymentType', plans.length ? 'Tick Partial payment, Full payment or EMI' : 'Tick Partial payment or Full payment'] as const),
+      emi && !plan ? (['emiPlanId', 'Choose the EMI plan (12, 18 or 24 months)'] as const) : null,
+      v.paymentType && !emi ? required('paymentAmount', v.paymentType === 'full' ? 'The full amount paid' : 'The amount paid') : null,
+      v.paymentType && !emi ? required('vehiclePrice', 'The total amount of the car') : null,
       v.paymentType === 'full' && v.vehiclePrice.trim() && v.paymentAmount.trim() && amountNumber(v.paymentAmount) !== amountNumber(v.vehiclePrice)
         ? (['paymentAmount', 'A full payment equals the total amount of the car (otherwise choose Partial payment)'] as const)
         : null,
       v.paymentType === 'partial' && v.vehiclePrice.trim() && v.paymentAmount.trim() && amountNumber(v.paymentAmount) >= amountNumber(v.vehiclePrice)
         ? (['paymentAmount', 'A partial payment is less than the total amount (otherwise choose Full payment)'] as const)
         : null,
-      v.paymentType ? required('paymentInstrument', 'Payment instrument') : null,
-      // Cash has no instrument number or bank.
-      v.paymentType && v.paymentInstrument !== 'cash' ? required('paymentInstrumentRef', 'Instrument number') : null,
-      v.paymentType && v.paymentInstrument !== 'cash' ? required('paymentInstrumentBank', 'Bank') : null,
+      v.paymentType && (!emi || emiPaidNow) ? required('paymentInstrument', 'Payment instrument') : null,
+      // Cash has no instrument number or bank (EMI: only when a down payment is given now).
+      v.paymentType && (!emi || emiPaidNow) && v.paymentInstrument !== 'cash' ? required('paymentInstrumentRef', 'Instrument number') : null,
+      v.paymentType && (!emi || emiPaidNow) && v.paymentInstrument !== 'cash' ? required('paymentInstrumentBank', 'Bank') : null,
       cnic.replace(/\D/g, '').length === 13 || (v.customerType === 'corporate' && !cnic.trim()) ? null : (['customerCnic', "Enter the customer's CNIC (13 digits)"] as const),
       v.customerType === 'corporate' && !ntn.trim() ? (['ntn', 'NTN is required for a company'] as const) : null,
       v.customerType === 'corporate' ? required('companyName', 'Company name') : null,
@@ -126,10 +136,11 @@ export function LeadConversion({ lead }: { lead: Lead }) {
           variant: v.variant,
           email: v.email.trim() || null,
           paymentType: v.paymentType as 'partial',
-          paymentInstrument: v.paymentInstrument as never,
-          paymentInstrumentRef: v.paymentInstrumentRef.trim() || null,
-          paymentInstrumentBank: v.paymentInstrumentBank.trim() || null,
-          paymentAmount: v.paymentAmount.trim(),
+          emiPlanId: emi && plan ? plan.id : null,
+          paymentInstrument: (emi && !emiPaidNow ? 'pay_order' : v.paymentInstrument) as never,
+          paymentInstrumentRef: emi && !emiPaidNow ? null : v.paymentInstrumentRef.trim() || null,
+          paymentInstrumentBank: emi && !emiPaidNow ? null : v.paymentInstrumentBank.trim() || null,
+          paymentAmount: emi ? v.paymentAmount.trim() || '0' : v.paymentAmount.trim(),
           vehiclePrice: v.paymentType === 'partial' ? v.vehiclePrice.trim() : undefined,
           expectedDeliveryDate: expected.date || null,
           expectedDeliveryByMonth: !!expected.date && expected.byMonth,
@@ -173,7 +184,12 @@ export function LeadConversion({ lead }: { lead: Lead }) {
           This is a social media lead of {lead.ownerName ?? 'another CRO'}. When you convert it, it becomes yours{lead.dealtByName ? `; ${lead.dealtByName} dealt with the customer` : ''}.
         </p>
       )}
-      {!asOwner && !asSocial && (
+      {!asOwner && !asSocial && asManager && !lead.escalatedAt && (
+        <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
+          You are converting this lead for {lead.ownerName ?? 'its salesperson'}, who stays the owner.
+        </p>
+      )}
+      {!asOwner && !asSocial && (!asManager || !!lead.escalatedAt) && (
         <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
           Duplicate customer sent to you: you are converting it on behalf of {lead.ownerName ?? 'its salesperson'}, who stays the owner.
         </p>
@@ -277,17 +293,74 @@ export function LeadConversion({ lead }: { lead: Lead }) {
                   label={<span className="font-medium">{p.label}</span>}
                 />
               ))}
+              {(plans.length > 0 || emi) && (
+                <Checkbox
+                  checked={emi}
+                  onChange={(e) => setV((s) => ({ ...s, paymentType: e.target.checked ? 'emi' : '', emiPlanId: e.target.checked ? s.emiPlanId : '' }))}
+                  label={<span className="font-medium">EMI (Easy Drive)</span>}
+                />
+              )}
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {v.paymentType === 'partial'
                 ? 'Partial payment: the booking amount now; the balance is paid before delivery.'
                 : v.paymentType === 'full'
                   ? 'Full payment: the customer has paid the full price.'
-                  : 'Tick one: Partial payment (a booking amount now) or Full payment.'}
+                  : emi
+                    ? 'EMI: the customer pays the down payment and two TPL pay orders, and gives one cheque per month.'
+                    : plans.length
+                      ? 'Tick one: Partial payment (a booking amount now), Full payment, or EMI (instalments).'
+                      : 'Tick one: Partial payment (a booking amount now) or Full payment.'}
             </p>
             {errors.paymentType && <p className="mt-1 text-sm text-red-600">{errors.paymentType}</p>}
           </div>
-          {v.paymentType && (
+          {emi && (
+            <>
+              <Field label="EMI plan" htmlFor="cv-emi-plan" required error={errors.emiPlanId} className="sm:col-span-2">
+                <Select id="cv-emi-plan" value={v.emiPlanId} onChange={set('emiPlanId')} invalid={!!errors.emiPlanId}>
+                  <option value="">{plans.length ? 'Select the plan…' : 'This model has no EMI plan'}</option>
+                  {plans.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {emiPlanLabel(p)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {plan && (
+                <div className="sm:col-span-2">
+                  <EmiPlanSummary terms={plan} />
+                </div>
+              )}
+              <Field label="Down payment given now (PKR)" htmlFor="cv-amount" error={errors.paymentAmount} hint="Optional: the Step 1 pay order to United Motors, if the customer gave it now. The Sales Admin records the rest.">
+                <Input id="cv-amount" inputMode="decimal" value={v.paymentAmount} onChange={set('paymentAmount')} invalid={!!errors.paymentAmount} placeholder={plan ? String(plan.downPaymentTotal) : 'e.g. 4674500'} />
+              </Field>
+              {emiPaidNow && (
+                <>
+                  <Field label="Payment instrument" htmlFor="cv-instrument" required error={errors.paymentInstrument}>
+                    <Select id="cv-instrument" value={v.paymentInstrument} onChange={set('paymentInstrument')} invalid={!!errors.paymentInstrument}>
+                      <option value="">Select…</option>
+                      {PAYMENT_INSTRUMENTS.map((p) => (
+                        <option key={p.value} value={p.value}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {v.paymentInstrument !== 'cash' && (
+                    <>
+                      <Field label="Instrument number" htmlFor="cv-ref" required error={errors.paymentInstrumentRef}>
+                        <Input id="cv-ref" value={v.paymentInstrumentRef} onChange={set('paymentInstrumentRef')} invalid={!!errors.paymentInstrumentRef} />
+                      </Field>
+                      <Field label="Bank" htmlFor="cv-bank" required error={errors.paymentInstrumentBank}>
+                        <BankInput id="cv-bank" value={v.paymentInstrumentBank} onChange={(bank) => setV((s) => ({ ...s, paymentInstrumentBank: bank }))} invalid={!!errors.paymentInstrumentBank} />
+                      </Field>
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {v.paymentType && !emi && (
             <>
               <Field
                 label="Total amount of the car (PKR)"

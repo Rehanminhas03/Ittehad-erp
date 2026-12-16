@@ -45,3 +45,4 @@ export * from './teamReport';
 export * from './templates';
 export * from './trackRecord';
 export * from './variants';
+export * from './emi';

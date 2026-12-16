@@ -47,6 +47,8 @@ export const P = {
   deliveriesSchedule: 'sales.deliveries.schedule',
   deliveriesComplete: 'sales.deliveries.complete',
   paymentsManage: 'sales.payments.manage',
+  /** EMI (Easy Drive): plans, putting orders on EMI, pay orders and cheques (Sales Admin, Sales Manager). */
+  emiManage: 'sales.emi.manage',
   ordersInvoice: 'sales.orders.invoice',
   ordersClear: 'sales.orders.clear',
   ordersCancel: 'sales.orders.cancel',
@@ -166,6 +168,8 @@ export const ORDER_PAYMENT_KINDS = [
   { value: 'booking', label: 'Booking amount' },
   { value: 'partial', label: 'Part payment' },
   { value: 'final', label: 'Final payment' },
+  { value: 'down_payment', label: 'Down payment (EMI)' },
+  { value: 'installment', label: 'EMI instalment' },
 ];
 export const CLEARANCE_LABELS: Record<string, { label: string; tone: 'gray' | 'amber' | 'green' | 'red' }> = {
   none: { label: 'Not requested', tone: 'gray' },

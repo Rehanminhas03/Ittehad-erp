@@ -15,9 +15,13 @@ import { orders } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { ClearanceDecisionBody, ClearanceRequestBody, OrderPaymentCreate, OrderPaymentUpdate } from '../schemas';
 import { pakistanToday } from '../../../lib/dates';
+import { emiMissing } from './emi';
 
 const targetOf = (o: Record<string, unknown>) => ({ dealershipId: o.dealershipId as number, branchId: (o.branchId as number | null) ?? null });
 const money = (v: unknown) => (v == null ? '0.00' : String(v));
+/** The Sales Admin records payments; on an EMI order the Sales Manager does too. */
+const canPay = (ctx: EntityCtx, o: Record<string, unknown>) => ctx.access.canIn(P.paymentsManage, targetOf(o)) || (!!o.emiMonths && ctx.access.canIn(P.emiManage, targetOf(o)));
+const INSTALMENT_FROM_EMI = 'An EMI instalment is changed from the cheques in the EMI section (mark it pending or bounced there)';
 
 /** The order's payments (oldest first) with its total, what has been received and the balance. */
 export async function orderPayments(ctx: EntityCtx, orderId: number) {
@@ -55,8 +59,9 @@ async function receivedOn(ctx: EntityCtx, orderId: number) {
 
 export async function addOrderPayment(ctx: EntityCtx, orderId: number, input: z.output<typeof OrderPaymentCreate>) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
-  if (!ctx.access.canIn(P.paymentsManage, targetOf(o))) throw forbidden('Only the Sales Admin records payments');
+  if (!canPay(ctx, o)) throw forbidden('Only the Sales Admin records payments');
   if (o.status === 'cancelled') throw conflict('This order is cancelled');
+  if (input.kind === 'installment') throw conflict('EMI instalments are recorded by marking their cheque realized in the EMI section');
   if (input.receivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The payment date cannot be in the future' }]);
   const after = addMoney(await receivedOn(ctx, orderId), input.amount);
   if (cmpMoney(after, money(o.totalAmount)) > 0) {
@@ -113,11 +118,12 @@ export async function clearSmallBalance(ctx: EntityCtx, orderId: number) {
 /** Sales Admin: correct a payment (amount, date, instrument, reference, bank, note). A reason is required and is kept in the history. */
 export async function updateOrderPayment(ctx: EntityCtx, orderId: number, paymentId: number, input: z.output<typeof OrderPaymentUpdate>) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
-  if (!ctx.access.canIn(P.paymentsManage, targetOf(o))) throw forbidden('Only the Sales Admin changes payments');
+  if (!canPay(ctx, o)) throw forbidden('Only the Sales Admin changes payments');
   if (o.status === 'cancelled') throw conflict('This order is cancelled');
   if (o.clearanceStatus === 'approved') throw conflict('The car is already cleared for delivery: payments can no longer be changed');
   const p = await ctx.tx.orderPayment.findFirst({ where: { id: paymentId, salesOrderId: orderId } });
   if (!p) throw notFound('Payment');
+  if (p.kind === 'installment' || input.kind === 'installment') throw conflict(INSTALMENT_FROM_EMI);
   if (input.receivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The payment date cannot be in the future' }]);
   const others = subMoney(await receivedOn(ctx, orderId), money(p.amount));
   if (cmpMoney(addMoney(others, input.amount), money(o.totalAmount)) > 0) {
@@ -156,10 +162,11 @@ export async function updateOrderPayment(ctx: EntityCtx, orderId: number, paymen
 
 export async function removeOrderPayment(ctx: EntityCtx, orderId: number, paymentId: number) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
-  if (!ctx.access.canIn(P.paymentsManage, targetOf(o))) throw forbidden('Only the Sales Admin records payments');
+  if (!canPay(ctx, o)) throw forbidden('Only the Sales Admin records payments');
   if (o.clearanceStatus === 'approved') throw conflict('The car is already cleared for delivery: payments can no longer be removed');
   const p = await ctx.tx.orderPayment.findFirst({ where: { id: paymentId, salesOrderId: orderId } });
   if (!p) throw notFound('Payment');
+  if (p.kind === 'installment') throw conflict(INSTALMENT_FROM_EMI);
   await ctx.tx.orderPayment.delete({ where: { id: paymentId } });
   await ctx.audit({
     entityType: 'sales.order',
@@ -175,7 +182,7 @@ export async function removeOrderPayment(ctx: EntityCtx, orderId: number, paymen
 export async function recordBookingPayment(
   ctx: EntityCtx,
   order: { id: number; dealershipId: number },
-  booking: { amount: string; instrument: string | null; reference: string | null; bank: string | null; full?: boolean },
+  booking: { amount: string; instrument: string | null; reference: string | null; bank: string | null; full?: boolean; emi?: boolean },
 ) {
   if (cmpMoney(booking.amount, '0') <= 0) return;
   await ctx.tx.orderPayment.create({
@@ -183,13 +190,13 @@ export async function recordBookingPayment(
       dealershipId: order.dealershipId,
       salesOrderId: order.id,
       // Paid in full at conversion: the final payment; otherwise the booking amount.
-      kind: booking.full ? 'final' : 'booking',
+      kind: booking.emi ? 'down_payment' : booking.full ? 'final' : 'booking',
       amount: booking.amount,
       instrument: booking.instrument ?? 'pay_order',
       reference: booking.reference,
       bank: booking.bank,
       receivedOn: new Date(`${pakistanToday()}T00:00:00Z`),
-      note: booking.full ? 'Full payment (at conversion)' : 'Booking amount (at conversion)',
+      note: booking.emi ? 'EMI down payment (at conversion)' : booking.full ? 'Full payment (at conversion)' : 'Booking amount (at conversion)',
       createdById: ctx.access.userId,
     },
   });
@@ -226,7 +233,11 @@ export async function decideClearance(ctx: EntityCtx, orderId: number, input: z.
   const o = await orders.findVisible(ctx, orderId, { lock: true });
   if (!ctx.access.canIn(P.ordersClear, targetOf(o))) throw forbidden('Only the Sales Admin clears cars for delivery');
   if (o.clearanceStatus !== 'requested') throw conflict('There is no clearance request to decide');
-  if (input.approve) {
+  if (input.approve && o.emiMonths) {
+    // EMI: the down payment, both TPL pay orders and every cheque number are in (the cheques are realized month by month).
+    const missing = await emiMissing(ctx, o);
+    if (missing) throw conflict(`EMI is not complete: ${missing.join('; ')}`);
+  } else if (input.approve) {
     const balance = subMoney(money(o.totalAmount), await receivedOn(ctx, orderId));
     if (cmpMoney(balance, '0') > 0) throw conflict(`Payment is not clear: balance Rs ${balance} is still due. Record the payments first, or reject the request.`);
   } else if (!input.note) {
@@ -257,6 +268,11 @@ export async function decideClearance(ctx: EntityCtx, orderId: number, input: z.
  */
 export async function assertCleared(ctx: EntityCtx, o: Record<string, unknown>) {
   if (o.clearanceStatus === 'approved') return;
+  if (o.emiMonths) {
+    const missing = await emiMissing(ctx, o);
+    if (!missing) return;
+    throw conflict(`EMI is not complete for delivery: ${missing.join('; ')}`);
+  }
   const received = await receivedOn(ctx, o.id as number);
   if (cmpMoney(received, '0') > 0 && cmpMoney(subMoney(money(o.totalAmount), received), '0') <= 0) return;
   throw conflict(
