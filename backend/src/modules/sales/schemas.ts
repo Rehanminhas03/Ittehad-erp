@@ -1675,6 +1675,8 @@ export const SalesOrderUpdate = z
     referredBy: optionalText(120),
     /** The booking date (Sales Admin): the day the order counts as booked in every list and report. */
     bookedOn: z.iso.date(),
+    /** The day the car was received (kept on the car; the Admin or a Manager corrects it). */
+    carReceivedOn: z.iso.date(),
   })
   .partial()
   .openapi('SalesOrderUpdate');

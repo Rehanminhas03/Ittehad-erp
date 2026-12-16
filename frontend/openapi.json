@@ -12991,6 +12991,10 @@
           "bookedOn": {
             "type": "string",
             "format": "date"
+          },
+          "carReceivedOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },

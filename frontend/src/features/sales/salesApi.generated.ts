@@ -6412,6 +6412,7 @@ export type SalesOrderUpdate = {
   purchaseOrderNo?: string | null;
   referredBy?: string | null;
   bookedOn?: string;
+  carReceivedOn?: string;
 };
 export type Delivery = {
   id: number;

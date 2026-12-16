@@ -623,6 +623,21 @@ export const salesOrderEntity: EntityConfig = {
           moved.createdAt = new Date(`${bookedOn}T${time}+05:00`);
         }
       }
+      // The day the car was received (kept on the car): the Admin or a Manager corrects it, e.g. a car marked received by mistake on the wrong day.
+      const carReceivedOn = patch.carReceivedOn as string | undefined;
+      delete patch.carReceivedOn;
+      if (carReceivedOn && row.vehicleId) {
+        const car = await ctx.tx.vehicle.findFirst({ where: { id: row.vehicleId as number }, select: { id: true, receivedOn: true, createdAt: true, status: true } });
+        const karachi = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+        const was = car ? (car.receivedOn ? String(car.receivedOn).slice(0, 10) : karachi(car.createdAt)) : null;
+        if (car && carReceivedOn !== was) {
+          if (!ctx.access.canIn(P.ordersUpdate, target)) throw forbidden('Only the Sales Admin or a Manager changes the day the car was received');
+          if (!['received', 'ready_for_delivery', 'delivered'].includes(car.status)) throw validationError([{ in: 'body', path: 'carReceivedOn', message: 'The car is not marked received yet' }]);
+          if (carReceivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'carReceivedOn', message: 'The day the car was received cannot be in the future' }]);
+          await ctx.tx.vehicle.update({ where: { id: car.id }, data: { receivedOn: new Date(`${carReceivedOn}T00:00:00Z`) }, select: { id: true } });
+          await ctx.audit({ entityType: 'master.vehicle', entityId: Number(car.id), action: 'update', dealershipId: target.dealershipId, branchId: target.branchId, changes: { receivedOn: { from: was, to: carReceivedOn } } });
+        }
+      }
       // A delivered or cancelled order keeps its price and car; only the customer's details can still be corrected (by the Admin or a Manager).
       if (closed && !ctx.access.canIn(P.ordersUpdate, target)) throw conflict(`The order is ${row.status as string} and can no longer be edited`);
       // The customer's and the company's details are not the order's own columns: saved where they belong.
