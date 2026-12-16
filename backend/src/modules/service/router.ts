@@ -22,6 +22,7 @@ import {
   EstimateCreate,
   EstimateSchema,
   StandaloneEstimateCreate,
+  EstimateWorkTypesQuery,
   InspectionBase,
   InspectionItemsUpdate,
   InspectionSchema,
@@ -267,6 +268,15 @@ const estimateActions = new ApiRouter('/service/estimates', 'Estimate').route({
   response: EstimateRead,
   status: 201,
   handler: (ctx) => svc.createStandaloneEstimate(ctx, ctx.body),
+}).route({
+  method: 'get',
+  path: '/work-types',
+  operationId: 'listEstimateWorkTypes',
+  summary: 'The work types used on the dealership\'s estimates (General repair, Periodic maintenance, Body shop and those typed in)',
+  permission: [P.estimatesCreate, P.estimatesView],
+  query: EstimateWorkTypesQuery,
+  response: z.array(z.string()),
+  handler: (ctx) => svc.estimateWorkTypes(ctx, ctx.query.dealershipId),
 });
 
 export const serviceRouters = [

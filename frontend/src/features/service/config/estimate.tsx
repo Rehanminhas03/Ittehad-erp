@@ -58,6 +58,7 @@ export const estimateView: EntityViewConfig<Estimate> = {
     fields: [
       { label: 'Customer', value: (e) => e.customerName },
       { label: 'Mobile', value: (e) => e.customerMobile },
+      { label: 'Estimate for', value: (e) => e.workType },
       { label: 'Car', value: (e) => e.vehicleLabel },
       { label: 'Variant', value: (e) => e.vehicleVariant },
       { label: 'VIN / chassis no.', value: (e) => e.vin },

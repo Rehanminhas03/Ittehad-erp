@@ -419,6 +419,8 @@ export const EstimateSchema = z.object({
   engineNo: z.string().nullable().optional(),
   color: z.string().nullable().optional(),
   modelYear: z.number().int().nullable().optional(),
+  /** What the estimate is for (General repair, Periodic maintenance, Body shop, or a type typed in). */
+  workType: z.string().nullable().optional(),
   /** The car as shown in lists: model and registration. */
   vehicleLabel: z.string().nullable().optional(),
   advisorName: z.string().nullable().optional(),
@@ -449,8 +451,11 @@ export const StandaloneEstimateCreate = z
     modelYear: z.number().int().min(1980).max(2100).nullish(),
     validUntil: z.iso.date().nullish(),
     notes: optionalText(4000),
+    workType: optionalText(60),
   })
   .openapi('StandaloneEstimateCreate');
+/** The work types typed in on earlier estimates of the dealership (besides General repair, Periodic maintenance, Body shop). */
+export const EstimateWorkTypesQuery = z.object({ dealershipId: z.coerce.number().int().positive() });
 export const EstimateUpdate = z
   .object({ validUntil: z.iso.date().nullish(), notes: optionalText(4000), customerName: z.string().trim().min(2).max(120), customerMobile: optionalText(30), vehicleModel: optionalText(80), registrationNo: optionalText(30), vehicleVariant: optionalText(120), vin: optionalText(40), engineNo: optionalText(40), color: optionalText(40), modelYear: z.number().int().min(1980).max(2100).nullish() })
   .partial()

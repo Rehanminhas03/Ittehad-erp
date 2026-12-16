@@ -231,6 +231,18 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Estimate"],
       }),
+      listEstimateWorkTypes: build.query<
+        ListEstimateWorkTypesApiResponse,
+        ListEstimateWorkTypesApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/service/estimates/work-types`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+          },
+        }),
+        providesTags: ["Estimate"],
+      }),
       listScheduleItems: build.query<
         ListScheduleItemsApiResponse,
         ListScheduleItemsApiArg
@@ -803,6 +815,7 @@ export type CreateEstimateApiResponse = /** status 201 Success */ {
   engineNo?: string | null;
   color?: string | null;
   modelYear?: number | null;
+  workType?: string | null;
   vehicleLabel?: string | null;
   advisorName?: string | null;
   advisorId: number;
@@ -839,6 +852,7 @@ export type CreateStandaloneEstimateApiResponse = /** status 201 Success */ {
   engineNo?: string | null;
   color?: string | null;
   modelYear?: number | null;
+  workType?: string | null;
   vehicleLabel?: string | null;
   advisorName?: string | null;
   advisorId: number;
@@ -852,6 +866,11 @@ export type CreateStandaloneEstimateApiResponse = /** status 201 Success */ {
 };
 export type CreateStandaloneEstimateApiArg = {
   standaloneEstimateCreate: StandaloneEstimateCreate;
+};
+export type ListEstimateWorkTypesApiResponse =
+  /** status 200 Success */ string[];
+export type ListEstimateWorkTypesApiArg = {
+  dealershipId: number;
 };
 export type ListScheduleItemsApiResponse =
   /** status 200 Success */ ScheduleItemPage;
@@ -1343,6 +1362,7 @@ export type StandaloneEstimateCreate = {
   modelYear?: number | null;
   validUntil?: string | null;
   notes?: string | null;
+  workType?: string | null;
 };
 export type ScheduleItem = {
   id: number;
@@ -1642,6 +1662,7 @@ export type Estimate = {
   engineNo?: string | null;
   color?: string | null;
   modelYear?: number | null;
+  workType?: string | null;
   vehicleLabel?: string | null;
   advisorName?: string | null;
   advisorId: number;
@@ -1702,6 +1723,8 @@ export const {
   useCompleteInspectionMutation,
   useCreateEstimateMutation,
   useCreateStandaloneEstimateMutation,
+  useListEstimateWorkTypesQuery,
+  useLazyListEstimateWorkTypesQuery,
   useListScheduleItemsQuery,
   useLazyListScheduleItemsQuery,
   useCreateScheduleItemMutation,

@@ -11,7 +11,11 @@ import { Button, Field, Input, PageHeader, Section, Select, Textarea } from '@/s
 import { apiFieldErrors } from '@/shared/lib';
 import { usePermission, useToast } from '@/shared/hooks';
 import { P } from '../../permissions';
-import { useCreateStandaloneEstimateMutation } from '../../serviceApi';
+import { useCreateStandaloneEstimateMutation, useListEstimateWorkTypesQuery } from '../../serviceApi';
+
+/** The work types always offered; others typed on an estimate are offered again after them. */
+const WORK_TYPES = ['General repair', 'Periodic maintenance', 'Body shop'];
+const OTHER = '__other';
 
 /**
  * A new estimate on its own, without a job card: for a customer who only wants a price. The customer's name and contact are
@@ -28,8 +32,14 @@ export default function NewEstimatePage() {
     customerName: '', customerMobile: '', modelId: '', variant: '', registrationNo: '', vin: '', engineNo: '', color: '', modelYear: '', validUntil: '', notes: '',
   });
   const [vehicleId, setVehicleId] = useState<number | ''>('');
-  // What the estimate is for: a general repair (GR: the parts and the labour are added), or a periodic maintenance (PM: the service is chosen next).
-  const [work, setWork] = useState<'gr' | 'pm'>('gr');
+  // What the estimate is for: a general repair or body shop work (the parts and the labour are added), a periodic maintenance
+  // (the service is chosen next), or another type typed in (kept, and offered again on the next estimates).
+  const [work, setWork] = useState('General repair');
+  const [otherWork, setOtherWork] = useState('');
+  const { data: usedTypes = [] } = useListEstimateWorkTypesQuery({ dealershipId: Number(dealershipId) }, { skip: !dealershipId });
+  const workOptions = [...WORK_TYPES, ...usedTypes.filter((t) => !WORK_TYPES.some((w) => w.toLowerCase() === t.toLowerCase()))];
+  const workType = work === OTHER ? otherWork.trim() : work;
+  const pm = workType === 'Periodic maintenance';
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [create, { isLoading }] = useCreateStandaloneEstimateMutation();
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
@@ -53,6 +63,7 @@ export default function NewEstimatePage() {
     if (!dealershipId) next.dealershipId = 'Choose the dealership';
     if (!v.modelId) next.modelId = 'Choose the model';
     if (!v.variant.trim()) next.variant = 'Choose the variant';
+    if (!workType) next.workType = 'Type what the estimate is for';
     setErrors(next);
     if (Object.keys(next).length) return;
     const model = models.find((m) => m.value === v.modelId)?.label;
@@ -73,10 +84,11 @@ export default function NewEstimatePage() {
           modelYear: Number(v.modelYear) || null,
           validUntil: v.validUntil || null,
           notes: text(v.notes),
+          workType,
         },
       }).unwrap();
-      toast.success(`Estimate ${e.estimateNo} created: ${work === 'pm' ? 'choose the periodic service' : 'add the parts and services'}`);
-      navigate(`/service/estimates/${e.id}${work === 'pm' ? '?pm=1' : ''}`);
+      toast.success(`Estimate ${e.estimateNo} created: ${pm ? 'choose the periodic service' : 'add the parts and services'}`);
+      navigate(`/service/estimates/${e.id}${pm ? '?pm=1' : ''}`);
     } catch (err) {
       const issues = apiFieldErrors(err);
       if (issues.length) setErrors(Object.fromEntries(issues.map((i) => [i.path, i.message])));
@@ -113,11 +125,16 @@ export default function NewEstimatePage() {
           <Field label="Contact (mobile)" htmlFor="ne-mobile" required error={errors.customerMobile}>
             <Input id="ne-mobile" type="tel" inputMode="tel" maxLength={16} value={v.customerMobile} onChange={(e) => setV((s) => ({ ...s, customerMobile: digitsOnly(e.target.value) }))} placeholder="03001234567" invalid={!!errors.customerMobile} />
           </Field>
-          <Field label="Estimate for" htmlFor="ne-work" hint={work === 'pm' ? 'The service (5,000 km, 10,000 km ...) is chosen on the next page' : 'Add the parts and the labour on the next page'}>
-            <Select id="ne-work" value={work} onChange={(e) => setWork(e.target.value as 'gr' | 'pm')}>
-              <option value="gr">General repair (GR)</option>
-              <option value="pm">Periodic maintenance (PM)</option>
+          <Field label="Estimate for" htmlFor="ne-work" error={errors.workType} hint={pm ? 'The service (5,000 km, 10,000 km ...) is chosen on the next page' : work === OTHER ? 'Type it: it is offered in this list on the next estimates' : 'Add the parts and the labour on the next page'}>
+            <Select id="ne-work" value={work} onChange={(e) => setWork(e.target.value)}>
+              {workOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t === 'General repair' ? 'General repair (GR)' : t === 'Periodic maintenance' ? 'Periodic maintenance (PM)' : t}
+                </option>
+              ))}
+              <option value={OTHER}>Other (type it)…</option>
             </Select>
+            {work === OTHER && <Input className="mt-2" value={otherWork} onChange={(e) => setOtherWork(e.target.value)} maxLength={60} placeholder="e.g. Denting & painting" aria-label="Other work type" autoFocus invalid={!!errors.workType} />}
           </Field>
           <Field label="Valid until" htmlFor="ne-valid">
             <Input id="ne-valid" type="date" value={v.validUntil} onChange={set('validUntil')} />

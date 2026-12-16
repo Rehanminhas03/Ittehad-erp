@@ -1907,6 +1907,8 @@ model Estimate {
   engineNo      String?        @map("engine_no")
   color         String?
   modelYear     Int?           @map("model_year")
+  /// What the estimate is for: General repair, Periodic maintenance, Body shop, or a type typed in.
+  workType      String?        @map("work_type")
   advisorId     BigInt         @map("advisor_id")
   totalAmount   Decimal        @default(0) @map("total_amount") @db.Decimal(14, 2)
   validUntil    DateTime?      @map("valid_until") @db.Date

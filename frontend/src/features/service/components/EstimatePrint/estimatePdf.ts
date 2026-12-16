@@ -27,7 +27,7 @@ export async function buildEstimatePdf(d: { estimate: Estimate; lines: EstimateL
     [['Customer Name :', e.customerName ?? ''], ['Mobile :', e.customerMobile ?? ''], ['Date :', shortDate(e.createdAt)]],
     [['Make Model :', e.vehicleModel ?? e.vehicleLabel ?? ''], ['Reg. No :', e.registrationNo ?? ''], ['Valid until :', e.validUntil ? shortDate(e.validUntil) : '—']],
     [['Variant :', e.vehicleVariant ?? ''], ['VIN / Chassis :', e.vin ?? ''], ['Engine No :', e.engineNo ?? '']],
-    [['Colour :', e.color ?? ''], ['Model year :', e.modelYear ? String(e.modelYear) : ''], null],
+    [['Colour :', e.color ?? ''], ['Model year :', e.modelYear ? String(e.modelYear) : ''], e.workType ? ['Work :', e.workType] : null],
     [['Advisor :', e.advisorName ?? ''], e.jobCardNo ? ['RO :', e.jobCardNo] : null, null],
   ]);
   y += 5;

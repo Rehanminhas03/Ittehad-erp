@@ -482,12 +482,20 @@ export async function createStandaloneEstimate(ctx: EntityCtx, input: z.output<t
       advisorId: ctx.access.userId,
       validUntil: input.validUntil ?? null,
       notes: input.notes ?? null,
+      workType: input.workType ?? null,
       createdById: ctx.access.userId,
       updatedById: ctx.access.userId,
     },
   });
-  await ctx.audit({ entityType: 'service.estimate', entityId: row.id, action: 'create', ...target, changes: { standalone: true } });
+  await ctx.audit({ entityType: 'service.estimate', entityId: row.id, action: 'create', ...target, changes: { standalone: true, workType: input.workType ?? null } });
   return estimates.get(ctx, row.id);
+}
+
+/** The work types used on the dealership's estimates, most used first (the form offers them again). */
+export async function estimateWorkTypes(ctx: EntityCtx, dealershipId: number) {
+  if (!ctx.access.canIn(P.estimatesCreate, { dealershipId, branchId: null }) && !ctx.access.canIn(P.estimatesView, { dealershipId, branchId: null })) return [];
+  const rows = await ctx.tx.estimate.groupBy({ by: ['workType'], where: { dealershipId, workType: { not: null } }, _count: { _all: true } });
+  return rows.sort((a, b) => b._count._all - a._count._all).map((r) => r.workType!).filter(Boolean);
 }
 
 async function recomputeEstimateTotal(ctx: EntityCtx, parent: Row) {
