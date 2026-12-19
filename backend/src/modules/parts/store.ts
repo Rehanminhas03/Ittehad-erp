@@ -22,6 +22,7 @@ import type { AssignModelsBody, DirectIssueBody, InventoryQuery, ManagePartCreat
 import { assertBranch, resolveLines } from './service';
 import { PART_CATEGORIES } from './categories';
 import { moveStockLines } from './stock';
+import { jobCardTotals } from '../service/taxFree';
 
 const karachiMonth = () => new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 7);
 
@@ -135,12 +136,8 @@ export async function openJobCards(ctx: EntityCtx, dealershipId: number) {
   const customers = new Map((await ctx.tx.customer.findMany({ where: { id: { in: [...new Set(cards.map((c) => c.visit.customerId))] } }, select: { id: true, fullName: true } })).map((c) => [c.id, c.fullName]));
   const userIds = [...new Set(cards.flatMap((c) => [c.advisorId, c.technicianId]).filter((x): x is number => !!x))];
   const users = new Map((userIds.length ? await ctx.tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }) : []).map((u) => [Number(u.id), u.fullName]));
-  const lines = cards.length ? await ctx.tx.jobCardLine.findMany({ where: { jobCardId: { in: cards.map((c) => c.id) }, billable: true }, select: { jobCardId: true, kind: true, amount: true } }) : [];
-  const totals = new Map<number, number>();
-  for (const l of lines) {
-    const rate = l.kind === 'labour' || l.kind === 'sublet' ? 0.05 : l.kind === 'part' || l.kind === 'lubricant' || l.kind === 'accessory' ? 0.18 : 0;
-    totals.set(Number(l.jobCardId), (totals.get(Number(l.jobCardId)) ?? 0) + Number(l.amount) * (1 + rate));
-  }
+  const lines = cards.length ? await ctx.tx.jobCardLine.findMany({ where: { jobCardId: { in: cards.map((c) => c.id) }, billable: true }, select: { jobCardId: true, kind: true, amount: true, description: true, scheduleItemId: true } }) : [];
+  const totals = await jobCardTotals(ctx, lines);
   return cards.map((c) => ({
     id: c.id,
     jobCardNo: c.jobCardNo,

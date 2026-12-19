@@ -94,7 +94,8 @@ export async function addService(ctx: EntityCtx, jobCardId: number, input: Servi
   } else {
     const charge = input.serviceCharge?.trim();
     if (!charge || !(Number(charge) >= 0)) throw validationError([{ in: 'body', path: 'serviceCharge', message: 'Enter the service charges (before tax)' }]);
-    const tax = taxOf(charge, SERVICE_TAX_PERCENT);
+    // No sales tax on a free service (the free check-up, the 1st service at 5,000 km).
+    const tax = item.isFree ? '0' : taxOf(charge, SERVICE_TAX_PERCENT);
     const add = async (description: string, price: string) => {
       await ctx.tx.jobCardLine.create({
         data: { dealershipId: card.dealershipId, jobCardId: card.id, scheduleItemId: description === baseDescription ? item.id : null, kind: 'labour', description, quantity: '1', unitPrice: price, amount: lineAmount(price, '1'), billable: !freeVisit, source: 'schedule' },

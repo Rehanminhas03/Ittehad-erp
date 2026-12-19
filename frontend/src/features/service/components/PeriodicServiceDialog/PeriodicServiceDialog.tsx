@@ -63,7 +63,9 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
   // A scheduled-service visit already has the service's labour line from the schedule.
   const onCard = !!serviceId && !!lines?.some((l) => String(l.scheduleItemId ?? '') === serviceId);
   const chargeNum = Number(clean(charge)) || 0;
-  const tax = Math.round(chargeNum * TAX_PERCENT) / 100;
+  // No sales tax on a free service of the schedule (the free check-up, the 1st service at 5,000 km).
+  const taxFree = !!chosen?.isFree;
+  const tax = taxFree ? 0 : Math.round(chargeNum * TAX_PERCENT) / 100;
   const free = !!visit?.freeService;
   // Parts are priced without tax: the 18% is added to each line.
   const lineNet = (r: PartRow) => Number(r.quantity || 0) * r.price * (1 - (Number(r.discount.replace('%', '')) || 0) / 100);
@@ -147,15 +149,15 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
                 <p className="mt-1 text-sm text-sky-900">The service charges of {chosen?.name} are already on this job card (see Work).</p>
               ) : (
                 <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Field label="Service charges, before tax (PKR)" htmlFor="ps-charge">
+                  <Field label={taxFree ? 'Service charges (PKR)' : 'Service charges, before tax (PKR)'} htmlFor="ps-charge">
                     <Input id="ps-charge" inputMode="decimal" value={charge} onChange={(e) => setCharge(e.target.value)} placeholder="Enter the amount" />
                   </Field>
                   <div className="text-sm">
-                    <p className="text-xs text-slate-500">Sales tax {TAX_PERCENT}%</p>
-                    <p className="mt-2 font-medium tabular-nums">{money(tax)}</p>
+                    <p className="text-xs text-slate-500">{taxFree ? 'Sales tax' : `Sales tax ${TAX_PERCENT}%`}</p>
+                    <p className="mt-2 font-medium tabular-nums">{taxFree ? 'None (free service)' : money(tax)}</p>
                   </div>
                   <div className="text-sm">
-                    <p className="text-xs text-slate-500">Total with tax</p>
+                    <p className="text-xs text-slate-500">{taxFree ? 'Total' : 'Total with tax'}</p>
                     <p className="mt-2 font-semibold tabular-nums">{money(chargeNum + tax)}</p>
                   </div>
                 </div>

@@ -156,10 +156,11 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   const model = carName(vehicle?.modelName, vehicle?.variant) || (jc.vehicleLabel ?? visit.vehicleLabel ?? '');
   const work = WORK_TYPE[visit.visitType] ?? visitTypeText(visit.visitType);
   y = fieldGrid(doc, y, [
-    [['RO Type :', 'MECHANICAL'], ['Color :', vehicle?.color ?? ''], ['Date :', shortDate(jc.createdAt)]],
-    [['Customer Name :', visit.customerName ?? ''], ['Mobile :', customer?.mobile ?? vehicle?.currentOwner?.mobile ?? ''], ['Work Type :', work]],
-    [['Make Model :', model], ['VIN :', vehicle?.vin ?? ''], ['ODOM-IN :', String(visit.odometerKm)]],
-    [['Engine No :', vehicle?.engineNo ?? ''], ['Reg. No :', vehicle?.registrationNo ?? ''], ['ODOM-OUT :', '—']],
+    // Columns: RO Type, Customer Name, Make Model, Color | Mobile, VIN, Engine No, Reg. No | Date, Work Type, ODOM-IN, ODOM-OUT.
+    [['RO Type :', 'MECHANICAL'], ['Mobile :', customer?.mobile ?? vehicle?.currentOwner?.mobile ?? ''], ['Date :', shortDate(jc.createdAt)]],
+    [['Customer Name :', visit.customerName ?? ''], ['VIN :', vehicle?.vin ?? ''], ['Work Type :', work]],
+    [['Make Model :', model], ['Engine No :', vehicle?.engineNo ?? ''], ['ODOM-IN :', String(visit.odometerKm)]],
+    [['Color :', vehicle?.color ?? ''], ['Reg. No :', vehicle?.registrationNo ?? ''], ['ODOM-OUT :', '—']],
   ]);
   y += 5;
 
@@ -183,22 +184,24 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
     { title: 'Lubricants', kinds: ['lubricant'], label: 'Sub-total lubricants:', show: lines.some((l) => l.kind === 'lubricant') },
   ].filter((g) => g.show);
   const goodsTotal = lines.filter((l) => ['part', 'accessory', 'lubricant'].includes(l.kind)).reduce((n, l) => n + amountOf(l) + goodsTax(l), 0);
-  // Services: the sales tax on the service charges is its own column, not a row (the tax line of the job card is
-  // spread over the service rows in proportion to their charge).
+  // Services: 5% sales tax on each service row, in its own column, as the invoice charges it. The job card's own
+  // "Sales tax" line is not printed as a row. A service from the service schedule without such a line is a free
+  // service (the free check-up, the 1st service at 5,000 km): no sales tax on it.
   // The no-charge tasks ticked from a service's checklist (zero price) are the workshop's to-do list, not a charge: they are left off the print.
+  const SERVICE_TAX = 5;
   const serviceRows = lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && !(l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0));
   const isTaxLine = (l: JobCardLine) => /^sales tax/i.test(l.description);
   const charged = serviceRows.filter((l) => !isTaxLine(l));
-  const taxTotal = serviceRows.filter(isTaxLine).reduce((n, l) => n + amountOf(l), 0);
+  const hasTaxLine = serviceRows.some(isTaxLine);
+  const taxFree = (l: JobCardLine) => !!l.scheduleItemId && !hasTaxLine;
+  const taxOf = (l: JobCardLine) => (taxFree(l) ? 0 : Math.round(amountOf(l) * SERVICE_TAX) / 100);
   const base = charged.reduce((n, l) => n + amountOf(l), 0);
-  const taxRate = base > 0 ? Math.round((taxTotal / base) * 100) : 0;
-  const taxOf = (l: JobCardLine) => (base > 0 ? Math.round(((amountOf(l) * taxTotal) / base) * 100) / 100 : 0);
   const serviceCols = [
     { h: 'Description', w: 74, a: 'left' as const },
     { h: 'Qty', w: 14, a: 'center' as const },
     { h: 'Unit Rate', w: 24, a: 'right' as const },
     { h: 'Charges', w: 26, a: 'right' as const },
-    { h: taxRate ? `Sales Tax ${taxRate}%` : 'Sales Tax', w: 24, a: 'right' as const },
+    { h: `Sales Tax ${SERVICE_TAX}%`, w: 24, a: 'right' as const },
     { h: 'Total', w: 24, a: 'right' as const },
   ];
   // The checks and work of the service (no charge) go inside the description cell of the service's own row (the one
@@ -218,7 +221,7 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
     serviceTableRows.push(['', '', '', '', '', '']);
     serviceSub.push(included);
   }
-  const services = base + taxTotal;
+  const services = base + charged.reduce((n, l) => n + taxOf(l), 0);
 
   /**
    * Page 1 below the header: the parts, lubricants and services blocks, the totals and the customer's voice. The
@@ -297,9 +300,12 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   // jobs: the service chosen for the visit, e.g. "1st service (5,000 km)".
   const jobs = visit.serviceName ?? lines.find((l) => l.scheduleItemId)?.description ?? '';
   const signatureFont = jc.advisorName ? await loadSignatureFont(doc) : null;
-  // At the bottom of the page (room is kept above the line for the name and the jobs).
-  if (y + 18 > 280) doc.addPage();
-  y = 280;
+  // 40px (10.6 mm) of space under the check list, then the name and the jobs (about 6.5 mm) above the signature line.
+  y += 10.6 + 6.5;
+  if (y > 285) {
+    doc.addPage();
+    y = 30;
+  }
   const sign = (label: string, x: number, w: number, above?: { value: string; handwritten?: boolean }) => {
     if (above?.value) {
       if (above.handwritten) {

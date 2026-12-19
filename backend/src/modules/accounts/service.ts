@@ -9,6 +9,7 @@ import type { z } from '../../lib/zod';
 import { DocType, nextDocumentNumber } from '../core/documents';
 import { customer } from '../master/models';
 import { supplier } from '../parts/models';
+import { freeServiceItemIds, isServiceTaxLine } from '../service/taxFree';
 import { addDays, invoices, journals, payments, refreshInvoiceStatus } from './entities';
 import { post, reverse } from './ledger';
 import { account, invoice, invoiceLine, journalLine, payment, paymentAllocation } from './models';
@@ -27,9 +28,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 type LineKind = keyof typeof TAX_RATES;
 
 /** Amount, tax rate (from config, by line kind) and tax of an invoice line. */
-export function priceLine(kind: LineKind, quantity: string, unitPrice: string) {
+export function priceLine(kind: LineKind, quantity: string, unitPrice: string, taxRateOverride?: string) {
   const amount = lineAmount(unitPrice, quantity);
-  const taxRate = TAX_RATES[kind];
+  const taxRate = taxRateOverride ?? TAX_RATES[kind];
   return { amount, taxRate, taxAmount: taxOf(amount, taxRate) };
 }
 
@@ -77,7 +78,8 @@ interface Draft {
   customerId: number;
   kind: 'vehicle_sale' | 'service' | 'parts_sale';
   sourceNo: string;
-  lines: { kind: LineKind; description: string; partNo?: string | null; quantity: string; unitPrice: string }[];
+  /** taxRate: only to override the rate of the line's kind (e.g. 0 on the labour of a free service). */
+  lines: { kind: LineKind; description: string; partNo?: string | null; quantity: string; unitPrice: string; taxRate?: string }[];
 }
 
 async function fromSalesOrder(ctx: EntityCtx, id: number): Promise<Draft> {
@@ -105,6 +107,8 @@ async function fromJobCard(ctx: EntityCtx, id: number): Promise<Draft> {
   // Every line goes on the invoice: the work that is free of charge (a first or 5,000 km service) at 0, so the invoice can be 0.
   const lines = await ctx.tx.jobCardLine.findMany({ where: { jobCardId: id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   if (!lines.length) throw conflict('Nothing on this job card to invoice');
+  // The labour of a free service (the free check-up, the 1st service) carries no sales tax.
+  const freeItems = await freeServiceItemIds(ctx, lines.map((l) => l.scheduleItemId));
   return {
     dealershipId: j.dealershipId,
     branchId: j.branchId,
@@ -113,7 +117,16 @@ async function fromJobCard(ctx: EntityCtx, id: number): Promise<Draft> {
     sourceNo: j.jobCardNo,
     // Lubricants are invoiced as parts; work done outside (sublet) as service work.
     // The job card's "Sales tax 5%" line is not copied: the invoice adds the 5% (services) and 18% (goods) itself, line by line.
-    lines: lines.filter((l) => !(['labour', 'sublet'].includes(l.kind) && /^sales tax/i.test(l.description))).map((l) => ({ kind: (l.kind === 'sublet' ? 'labour' : l.kind) as LineKind, description: l.billable ? l.description : `${l.description} (free of charge)`, partNo: l.partNo, quantity: l.quantity, unitPrice: l.billable ? lessPercent(l.unitPrice.toString(), l.discountPercent.toString()) : '0' })),
+    lines: lines
+      .filter((l) => !isServiceTaxLine(l))
+      .map((l) => ({
+        kind: (l.kind === 'sublet' ? 'labour' : l.kind) as LineKind,
+        description: l.billable ? l.description : `${l.description} (free of charge)`,
+        partNo: l.partNo,
+        quantity: l.quantity,
+        unitPrice: l.billable ? lessPercent(l.unitPrice.toString(), l.discountPercent.toString()) : '0',
+        ...(l.scheduleItemId && freeItems.has(Number(l.scheduleItemId)) ? { taxRate: '0' } : {}),
+      })),
   };
 }
 
@@ -168,7 +181,7 @@ async function insertInvoice(ctx: EntityCtx, draft: Draft, sourceType: string, s
       partNo: l.partNo ?? null,
       quantity: l.quantity,
       unitPrice: l.unitPrice,
-      ...priceLine(l.kind, l.quantity, l.unitPrice),
+      ...priceLine(l.kind, l.quantity, l.unitPrice, l.taxRate),
     })),
   });
   await recomputeInvoiceTotals(ctx, inv as unknown as Row);
