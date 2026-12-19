@@ -79,7 +79,8 @@ export function RegisterVehicleDialog({
     if (v.vin.trim().length < 5) return setError('Enter the chassis (VIN) number');
     if (v.engineNo.trim().length < 3) return setError('Enter the engine number');
     if (!v.color.trim()) return setError('Enter the colour');
-    if (!/^(19|20)[0-9]{2}$/.test(v.modelYear.trim())) return setError('Enter the model year, e.g. 2024');
+    // The model year is optional; when it is typed it must be a real year.
+    if (v.modelYear.trim() && !/^(19|20)[0-9]{2}$/.test(v.modelYear.trim())) return setError('Enter the model year as four digits, e.g. 2024, or leave it empty');
     if (v.odometerKm.trim() === '' || Number(v.odometerKm) < 0) return setError('Enter the odometer reading in km');
     setError(null);
     try {
@@ -94,7 +95,7 @@ export function RegisterVehicleDialog({
             modelId: Number(v.modelId),
             variant: v.variant.trim() || null,
             color: v.color.trim() || null,
-            modelYear: v.modelYear ? Number(v.modelYear) : null,
+            modelYear: v.modelYear.trim() ? Number(v.modelYear.trim()) : null,
           },
           boughtFrom: v.boughtFrom.trim() || null,
           warrantyEndsOn: v.warrantyEndsOn || null,
@@ -129,7 +130,7 @@ export function RegisterVehicleDialog({
           }
         >
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-            <p className="text-sm text-slate-600 sm:col-span-2">Enter the new customer and the car. The customer's CNIC and address are optional; every car detail is required. They are saved, so the visit and its job card can start, and next time the customer and the car are found by name, phone or registration number.</p>
+            <p className="text-sm text-slate-600 sm:col-span-2">Enter the new customer and the car. The customer's CNIC and address, and the car's registration number and model year, are optional; the other car details are required. They are saved, so the visit and its job card can start, and next time the customer and the car are found by name, phone or registration number.</p>
             <Field label="Customer type" htmlFor="rv-kind" required>
               <Select id="rv-kind" value={v.kind} onChange={set('kind')}>
                 <option value="individual">Individual</option>
@@ -176,7 +177,7 @@ export function RegisterVehicleDialog({
             <Field label="Colour" htmlFor="rv-col" required>
               <ColorSelect id="rv-col" value={v.color} onChange={(color) => setV((s) => ({ ...s, color }))} modelId={v.modelId} modelName={v.variant} />
             </Field>
-            <Field label="Model year" htmlFor="rv-year" required>
+            <Field label="Model year (optional)" htmlFor="rv-year">
               <Input id="rv-year" inputMode="numeric" value={v.modelYear} onChange={set('modelYear')} />
             </Field>
             <Field label="Odometer now (km)" htmlFor="rv-km" required>

@@ -12,6 +12,8 @@ export interface WorkshopBrand {
   logo: string;
   addressLines: string[];
   appointmentLine: string;
+  /** The number printed under "For service appointments, please call" on the repair order (job card), when it differs from appointmentLine. */
+  serviceAppointmentLine?: string;
   /** The service stamp and the signature printed on the gate pass (transparent PNGs), if the dealership has them. */
   gatePassStamp?: string;
   gatePassSignature?: string;
@@ -25,6 +27,7 @@ const BRANDS: [prefix: string, brand: WorkshopBrand][] = [
       logo: '/logo/jetour-ittehad-logo.png',
       addressLines: ['Plot # 415, off 9th Avenue, Sector I-9/3 Islamabad', 'UAN: +92 (51) 111 500 100', 'Email: info@ittehadmotors.com', 'www.ittehadmotors.com'],
       appointmentLine: '+92 (51) 111 500 100',
+      serviceAppointmentLine: '0333-0106224',
       gatePassStamp: '/logo/jetour-ittehad-service-stamp.png',
       gatePassSignature: '/logo/jetour-ittehad-service-signature.png',
     },
@@ -54,7 +57,89 @@ export const repairOrderTerms = (name: string): { text: string; sub?: boolean }[
   { text: '13. No claim of unsatisfactory work will be entertained after 3 calendar days of taking delivery of vehicle.' },
 ];
 
-export const PERIODIC_NOTE = 'Periodic Maintenance as per Manual / Warranty Book is mandatory for initiating any warranty claim.';
+/** The car's items checked at handover (ticked by hand on the printed repair order). */
+export const VEHICLE_CHECKLIST = [
+  'MONOGRAMS',
+  'WHEEL / HUB CAPS',
+  'MUD FLAPS',
+  'RADIO ANTENNA',
+  'WIPER BLADES',
+  'SPARE WHEEL',
+  'TRUNK MATS',
+  'TOP COVER',
+  'TOOLS',
+  'JACK & HANDLE',
+  'FLOOR MATS',
+  'SEAT COVERS',
+  'REAR VIEW MIRROR',
+  'LIGHTER',
+  'ASHTRAY',
+  'AUDIO VIDEO PLAYER / CDs',
+  'STEERING LOCK',
+  'NO. OF KEYS ________',
+  'OTHERS ________',
+];
+
+/** "CHECKLIST": a black title bar and an empty box before each item, in columns across the page. Returns the y under it. */
+export function drawVehicleChecklist(doc: jsPDF, y: number, opts: { columns?: number } = {}): number {
+  const text = writer(doc);
+  const columns = opts.columns ?? 4;
+  const rows = Math.ceil(VEHICLE_CHECKLIST.length / columns);
+  const rowH = 6;
+  const colW = W / columns;
+  doc.setFillColor(20, 20, 20);
+  doc.rect(M, y, W, 6.5, 'F');
+  text('CHECKLIST', M + W / 2, y + 4.5, { bold: true, size: 9.5, color: [255, 255, 255], align: 'center' });
+  y += 6.5;
+  doc.setDrawColor(60, 60, 60);
+  doc.setLineWidth(0.3);
+  doc.rect(M, y, W, rows * rowH + 2);
+  // One size for every item, small enough for the longest to stay inside its column.
+  let size = 8;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(size);
+  while (size > 6 && Math.max(...VEHICLE_CHECKLIST.map((s) => doc.getTextWidth(s))) > colW - 10) doc.setFontSize((size -= 0.25));
+  VEHICLE_CHECKLIST.forEach((item, i) => {
+    // Down each column, then across.
+    const x = M + Math.floor(i / rows) * colW + 2.5;
+    const yy = y + 1.5 + (i % rows) * rowH;
+    doc.rect(x, yy + 0.6, 4, 4);
+    text(item, x + 6, yy + 3.8, { size });
+  });
+  doc.setLineWidth(0.2);
+  return y + rows * rowH + 2;
+}
+
+/**
+ * A handwritten-style font (Great Vibes, SIL Open Font License: public/fonts) for a name printed as a signature.
+ * Added to the given document; returns its font name, or null when the font file cannot be loaded (then a plain
+ * italic is used).
+ */
+let signatureFontData: Promise<string | null> | null = null;
+export async function loadSignatureFont(doc: jsPDF): Promise<string | null> {
+  signatureFontData ??= (async () => {
+    try {
+      const res = await fetch('/fonts/GreatVibes-Regular.ttf');
+      if (!res.ok) return null;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    } catch {
+      return null;
+    }
+  })();
+  const data = await signatureFontData;
+  if (!data) {
+    signatureFontData = null; // try again next time
+    return null;
+  }
+  doc.addFileToVFS('GreatVibes-Regular.ttf', data);
+  doc.addFont('GreatVibes-Regular.ttf', 'GreatVibes', 'normal');
+  return 'GreatVibes';
+}
+
+export const PERIODIC_NOTE ='Periodic Maintenance as per Manual / Warranty Book is mandatory for initiating any warranty claim.';
 
 export const M = 12;
 export const W = 186;
@@ -77,18 +162,24 @@ export function writer(doc: jsPDF) {
 }
 export type Writer = ReturnType<typeof writer>;
 
+/** "Included in the service: a • b • c" for the checks and work a service includes (no charge), or '' when there are none. */
+export function includedText(items: string[]): string {
+  const names = [...new Set(items.map((i) => i.replace(/\s*\(free of charge\)\s*$/i, '').replace(/\s*\(included\)\s*$/i, '').trim()).filter(Boolean))];
+  return names.length ? `Included in the service: ${names.join(' • ')}` : '';
+}
+
 /** The checks and work a service includes (no charge): one line of text under the services, not a row each with zeros. Returns the next y. */
 export function drawIncluded(doc: jsPDF, y: number, items: string[]): number {
-  const names = [...new Set(items.map((i) => i.replace(/\s*\(free of charge\)\s*$/i, '').replace(/\s*\(included\)\s*$/i, '').trim()).filter(Boolean))];
-  if (!names.length) return y;
+  const included = includedText(items);
+  if (!included) return y;
   const text = writer(doc);
-  const lines = doc.splitTextToSize(`Included in the service: ${names.join(' • ')}`, W - 2) as string[];
+  const lines = doc.splitTextToSize(included, W - 2) as string[];
   lines.forEach((l, i) => text(l, M + 1, y + i * 4.2, { size: 8.6, color: [70, 70, 70] }));
   return y + lines.length * 4.2 + 3;
 }
 
 /** "Ittehad Motors (An Ittehad Steel Company)", the address block and the brand logo on the right. Returns the next y. */
-export async function drawWorkshopLetterhead(doc: jsPDF, brand: WorkshopBrand, width = W): Promise<number> {
+export async function drawWorkshopLetterhead(doc: jsPDF, brand: WorkshopBrand, width = W, opts: { service?: boolean } = {}): Promise<number> {
   const text = writer(doc);
   const logo = await loadImage(brand.logo);
   text('Ittehad Motors', M, 20, { bold: true, size: 21 });
@@ -100,7 +191,8 @@ export async function drawWorkshopLetterhead(doc: jsPDF, brand: WorkshopBrand, w
   }
   y += 3;
   text('For service appointments, please call', M, y, { bold: true, size: 8.5 });
-  text(brand.appointmentLine, M, y + 4, { bold: true, size: 8.5 });
+  // The repair order (opts.service) gives the workshop's own appointment number.
+  text((opts.service && brand.serviceAppointmentLine) || brand.appointmentLine, M, y + 4, { bold: true, size: 8.5 });
   if (logo) {
     const w = 70;
     const h = Math.min((logo.h / logo.w) * w, 22);
@@ -116,11 +208,18 @@ export interface Col {
   a: 'left' | 'right' | 'center';
 }
 
-/** A bordered table with a grey header row; returns the y under it. `rows` are plain cells (the first column wraps). */
-export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], opts: { pageTop?: number; bottom?: number } = {}): number {
+/**
+ * A bordered table with a grey header row; returns the y under it. `rows` are plain cells (the first column wraps).
+ * `size` is the font size of the cells (8.5); `sub` gives a row a second, smaller grey text under its first cell.
+ */
+export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], opts: { pageTop?: number; bottom?: number; size?: number; sub?: (string | undefined)[] } = {}): number {
   const text = writer(doc);
   const bottom = opts.bottom ?? 280;
   const top = opts.pageTop ?? 16;
+  const size = opts.size ?? 8.5;
+  const lineH = size * 0.46;
+  const subSize = size - 2;
+  const subLineH = subSize * 0.46;
   doc.setDrawColor(150, 150, 150);
   doc.setLineWidth(0.2);
   const header = () => {
@@ -134,23 +233,32 @@ export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], 
     y += 6;
   };
   header();
-  for (const r of rows) {
+  rows.forEach((r, k) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(size);
     const first = doc.splitTextToSize(r[0] ?? '', cols[0]!.w - 3) as string[];
-    const h = Math.max(5.2, first.length * 3.9 + 1.6);
+    const subText = opts.sub?.[k];
+    doc.setFontSize(subSize);
+    const second = subText ? (doc.splitTextToSize(subText, cols[0]!.w - 3) as string[]) : [];
+    const h = Math.max(size * 0.61, first.length * lineH + (second.length ? second.length * subLineH + 0.8 : 0) + 1.6);
     if (y + h > bottom) {
       doc.addPage();
       y = top;
       header();
     }
+    const firstY = y + size * 0.45;
     let x = M;
     cols.forEach((c, i) => {
       doc.rect(x, y, c.w, h);
-      if (i === 0) first.forEach((l, n) => text(l, x + 1.5, y + 3.8 + n * 3.9, { size: 8.5 }));
-      else text(r[i] ?? '', c.a === 'right' ? x + c.w - 1.5 : c.a === 'center' ? x + c.w / 2 : x + 1.5, y + 3.8, { size: 8.5, align: c.a });
+      if (i === 0) {
+        first.forEach((l, n) => text(l, x + 1.5, firstY + n * lineH, { size }));
+        const subY = firstY + (first.length - 1) * lineH + 0.8 + subLineH;
+        second.forEach((l, n) => text(l, x + 1.5, subY + n * subLineH, { size: subSize, color: [125, 125, 125] }));
+      } else text(r[i] ?? '', c.a === 'right' ? x + c.w - 1.5 : c.a === 'center' ? x + c.w / 2 : x + 1.5, firstY, { size, align: c.a });
       x += c.w;
     });
     y += h;
-  }
+  });
   if (!rows.length) {
     doc.rect(M, y, W, 5.2);
     text('None', M + 1.5, y + 3.8, { size: 8.5, color: [120, 120, 120] });

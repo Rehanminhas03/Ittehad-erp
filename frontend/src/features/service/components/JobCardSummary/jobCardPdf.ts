@@ -1,6 +1,6 @@
 import type { Customer, Vehicle } from '@/features/crm/crmApi';
 import {
-  drawIncluded, carName, drawTable, drawWorkshopLetterhead, fieldGrid, M, money as fmt, PERIODIC_NOTE, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
+  carName, drawTable, drawVehicleChecklist, drawWorkshopLetterhead, fieldGrid, includedText, loadSignatureFont, M, money as fmt, PERIODIC_NOTE, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import type { JobCard, JobCardLine, Visit } from '../../serviceApi';
 
 const money = (n: number) => `Rs ${n.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
@@ -147,7 +147,7 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const text = writer(doc);
-  let y = await drawWorkshopLetterhead(doc, brand);
+  let y = await drawWorkshopLetterhead(doc, brand, W, { service: true });
 
   text(contract ? 'REPAIR ESTIMATE / CONTRACT' : 'Repair Order', 105, y + 4, { bold: true, size: 18, align: 'center' });
   text(`RO NO -${roNumber(jc.jobCardNo)}`, 105, y + 12, { bold: true, size: 13, color: [120, 120, 120], align: 'center' });
@@ -156,11 +156,10 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   const model = carName(vehicle?.modelName, vehicle?.variant) || (jc.vehicleLabel ?? visit.vehicleLabel ?? '');
   const work = WORK_TYPE[visit.visitType] ?? visitTypeText(visit.visitType);
   y = fieldGrid(doc, y, [
-    [['RO Type :', 'MECHANICAL'], ['Payment :', '—'], ['Date :', shortDate(jc.createdAt)]],
+    [['RO Type :', 'MECHANICAL'], ['Color :', vehicle?.color ?? ''], ['Date :', shortDate(jc.createdAt)]],
     [['Customer Name :', visit.customerName ?? ''], ['Mobile :', customer?.mobile ?? vehicle?.currentOwner?.mobile ?? ''], ['Work Type :', work]],
     [['Make Model :', model], ['VIN :', vehicle?.vin ?? ''], ['ODOM-IN :', String(visit.odometerKm)]],
     [['Engine No :', vehicle?.engineNo ?? ''], ['Reg. No :', vehicle?.registrationNo ?? ''], ['ODOM-OUT :', '—']],
-    [['Color :', vehicle?.color ?? ''], null, null],
   ]);
   y += 5;
 
@@ -176,21 +175,14 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
     { h: `Sales Tax ${GOODS_TAX}%`, w: 24, a: 'right' as const },
     { h: 'Total', w: 28, a: 'right' as const },
   ];
-  const rowOf = (l: JobCardLine) => [l.description, String(Number(l.quantity)), fmt(Number(l.unitPrice)), l.billable ? fmt(Number(l.amount)) : 'Free', l.billable ? fmt(goodsTax(l)) : '0', l.billable ? fmt(Number(l.amount) + goodsTax(l)) : 'Free'];
-  const group = (title: string, kinds: string[], label: string) => {
-    text(title, M, y, { bold: true, size: 13 });
-    const rows = lines.filter((l) => kinds.includes(l.kind));
-    y = drawTable(doc, y + 3, goodsCols, rows.map(rowOf)) + 7;
-    const sub = rows.reduce((n, l) => n + amountOf(l) + goodsTax(l), 0);
-    text(label, M + 1, y, { bold: true, size: 11 });
-    text(rs(sub), M + W, y, { bold: true, size: 11, align: 'right' });
-    y += 10;
-    return sub;
-  };
-  // Parts and lubricants are separate blocks (the lubricants one only when there is oil or fluid on the job card).
-  const parts = group('Parts', ['part'], 'Sub-total parts:');
-  const accessories = lines.some((l) => l.kind === 'accessory') ? group('Accessories', ['accessory'], 'Sub-total accessories:') : 0;
-  const lubricants = lines.some((l) => l.kind === 'lubricant') ? group('Lubricants', ['lubricant'], 'Sub-total lubricants:') : 0;
+  // Descriptions print in capitals on every table.
+  const rowOf = (l: JobCardLine) => [l.description.toUpperCase(), String(Number(l.quantity)), fmt(Number(l.unitPrice)), l.billable ? fmt(Number(l.amount)) : 'Free', l.billable ? fmt(goodsTax(l)) : '0', l.billable ? fmt(Number(l.amount) + goodsTax(l)) : 'Free'];
+  const goodsGroups = [
+    { title: 'Parts', kinds: ['part'], label: 'Sub-total parts:', show: true },
+    { title: 'Accessories', kinds: ['accessory'], label: 'Sub-total accessories:', show: lines.some((l) => l.kind === 'accessory') },
+    { title: 'Lubricants', kinds: ['lubricant'], label: 'Sub-total lubricants:', show: lines.some((l) => l.kind === 'lubricant') },
+  ].filter((g) => g.show);
+  const goodsTotal = lines.filter((l) => ['part', 'accessory', 'lubricant'].includes(l.kind)).reduce((n, l) => n + amountOf(l) + goodsTax(l), 0);
   // Services: the sales tax on the service charges is its own column, not a row (the tax line of the job card is
   // spread over the service rows in proportion to their charge).
   // The no-charge tasks ticked from a service's checklist (zero price) are the workshop's to-do list, not a charge: they are left off the print.
@@ -209,41 +201,86 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
     { h: taxRate ? `Sales Tax ${taxRate}%` : 'Sales Tax', w: 24, a: 'right' as const },
     { h: 'Total', w: 24, a: 'right' as const },
   ];
-  text('Services', M, y, { bold: true, size: 13 });
-  y = drawTable(
-    doc,
-    y + 3,
-    serviceCols,
-    charged.map((l) => [l.description, String(Number(l.quantity)), fmt(Number(l.unitPrice)), l.billable ? fmt(Number(l.amount)) : 'Free', l.billable ? fmt(taxOf(l)) : '0', l.billable ? fmt(Number(l.amount) + taxOf(l)) : 'Free']),
-  ) + 5;
-  // The checks and work of the service (no charge) in one line under it.
-  y = drawIncluded(doc, y, lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0).map((l) => l.description)) + 2;
+  // The checks and work of the service (no charge) go inside the description cell of the service's own row (the one
+  // from the service schedule), under its name in smaller grey text; with no such row, in a row of their own.
+  const included = includedText(lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0).map((l) => l.description)).toUpperCase();
+  const serviceRow = charged.find((l) => l.scheduleItemId) ?? charged.find((l) => l.source === 'schedule') ?? charged[0];
+  const serviceTableRows = charged.map((l) => [
+    l.description.toUpperCase(),
+    String(Number(l.quantity)),
+    fmt(Number(l.unitPrice)),
+    l.billable ? fmt(Number(l.amount)) : 'Free',
+    l.billable ? fmt(taxOf(l)) : '0',
+    l.billable ? fmt(Number(l.amount) + taxOf(l)) : 'Free',
+  ]);
+  const serviceSub: (string | undefined)[] = charged.map((l) => (l === serviceRow && included ? included : undefined));
+  if (included && !serviceRow) {
+    serviceTableRows.push(['', '', '', '', '', '']);
+    serviceSub.push(included);
+  }
   const services = base + taxTotal;
-  text('Sub-total services:', M + 1, y, { bold: true, size: 11 });
-  text(rs(services), M + W, y, { bold: true, size: 11, align: 'right' });
-  y += 10;
-  text('Grand-Total:', M + 1, y, { bold: true, size: 12 });
-  text(rs(parts + accessories + lubricants + services), M + W, y, { bold: true, size: 12, align: 'right' });
-  y += 9;
-  const voice = doc.splitTextToSize(`Voice of Customer : ${visit.complaints ?? ''}`.toUpperCase().replace('VOICE OF CUSTOMER', 'Voice of Customer'), W) as string[];
-  voice.forEach((l, i) => text(l, M, y + i * 4.2, { bold: true, size: 9 }));
-  y += voice.length * 4.2 + 3;
-  // What the advisor wrote on the job card (the notes) is printed too.
-  if (jc.notes?.trim()) {
-    const noteLines = doc.splitTextToSize(`Notes : ${jc.notes.trim()}`, W) as string[];
-    noteLines.forEach((l, i) => text(l, M, y + i * 4.2, { size: 9 }));
-    y += noteLines.length * 4.2 + 3;
-  }
-  // Ruled lines to write more by hand.
-  doc.setDrawColor(90, 90, 90);
-  for (let i = 0; i < 2; i++) {
-    y += 7;
-    doc.line(M, y, M + W, y);
-  }
-  y += 8;
-  text(`Note : ${PERIODIC_NOTE}`, M, y, { size: 8.5 });
 
-  // Page 2: the terms and the signature lines.
+  /**
+   * Page 1 below the header: the parts, lubricants and services blocks, the totals and the customer's voice. The
+   * spacing between the blocks (and, with a lot of lines, the text size) is chosen so that all of it stays on the
+   * first page: the roomiest layout that fits is used. Returns the y under it.
+   */
+  type Layout = { gap: number; size: number; title: number; total: number };
+  const PAGE1_BOTTOM = 287;
+  const body = (target: import('jspdf').jsPDF, y0: number, k: Layout, bottom: number) => {
+    const put = writer(target);
+    let yy = y0;
+    for (const g of goodsGroups) {
+      put(g.title, M, yy, { bold: true, size: k.title });
+      const rows = lines.filter((l) => g.kinds.includes(l.kind));
+      yy = drawTable(target, yy + 3, goodsCols, rows.map(rowOf), { size: k.size, bottom }) + k.total * 0.6;
+      put(g.label, M + 1, yy, { bold: true, size: k.total });
+      put(rs(rows.reduce((n, l) => n + amountOf(l) + goodsTax(l), 0)), M + W, yy, { bold: true, size: k.total, align: 'right' });
+      yy += k.gap;
+    }
+    put('Services', M, yy, { bold: true, size: k.title });
+    yy = drawTable(target, yy + 3, serviceCols, serviceTableRows, { size: k.size, bottom, sub: serviceSub }) + k.total * 0.6;
+    put('Sub-total services:', M + 1, yy, { bold: true, size: k.total });
+    put(rs(services), M + W, yy, { bold: true, size: k.total, align: 'right' });
+    yy += Math.max(7, k.gap * 0.7);
+    put('Grand-Total:', M + 1, yy, { bold: true, size: k.total + 1 });
+    put(rs(goodsTotal + services), M + W, yy, { bold: true, size: k.total + 1, align: 'right' });
+    yy += 8;
+    target.setFont('helvetica', 'bold');
+    target.setFontSize(9);
+    const voice = target.splitTextToSize(`Voice of Customer : ${visit.complaints ?? ''}`.toUpperCase().replace('VOICE OF CUSTOMER', 'Voice of Customer'), W) as string[];
+    voice.forEach((l, i) => put(l, M, yy + i * 4.2, { bold: true, size: 9 }));
+    yy += voice.length * 4.2 + 2;
+    // What the advisor wrote on the job card (the notes) is printed too.
+    if (jc.notes?.trim()) {
+      target.setFont('helvetica', 'normal');
+      const noteLines = target.splitTextToSize(`Notes : ${jc.notes.trim()}`, W) as string[];
+      noteLines.forEach((l, i) => put(l, M, yy + i * 4.2, { size: 9 }));
+      yy += noteLines.length * 4.2 + 2;
+    }
+    yy += 4;
+    put(`Note : ${PERIODIC_NOTE}`, M, yy, { size: 8.5 });
+    return yy;
+  };
+  // From the roomiest to the most compact; measured on a scratch document first.
+  const layouts: Layout[] = [
+    { gap: 18, size: 8.5, title: 13, total: 11 },
+    { gap: 15, size: 8.5, title: 13, total: 11 },
+    { gap: 12, size: 8.5, title: 13, total: 11 },
+    { gap: 10, size: 8, title: 12, total: 10.5 },
+    { gap: 9, size: 7.5, title: 11, total: 10 },
+    { gap: 8, size: 7, title: 10, total: 9 },
+    { gap: 7, size: 6.5, title: 9.5, total: 8.5 },
+  ];
+  const fits = (k: Layout) => {
+    const scratch = new jsPDF({ unit: 'mm', format: 'a4' });
+    return body(scratch, y, k, 10_000) <= PAGE1_BOTTOM;
+  };
+  const chosen = layouts.find(fits);
+  // Too many lines even for the most compact layout: the tables run on to another page.
+  body(doc, y, chosen ?? layouts[layouts.length - 1]!, chosen ? PAGE1_BOTTOM : 280);
+
+  // Page 2: the terms, the car's check list under them, then the signature lines.
   doc.addPage();
   y = 16;
   text('Remarks / Notes / Terms & Conditions:', M, y, { bold: true, size: 8.5 });
@@ -253,16 +290,43 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
     wrapped.forEach((l, i) => text(l, M + (t.sub ? 6 : 0), y + i * 3.9, { size: 8.3 }));
     y += wrapped.length * 3.9 + 1.4;
   }
-  y += 14;
-  const sign = (label: string, x: number, w: number) => {
+  y += 5;
+  y = drawVehicleChecklist(doc, y);
+
+  // Signatures: the service advisor's name (the account that opened the job card) in a handwritten style, and the
+  // jobs: the service chosen for the visit, e.g. "1st service (5,000 km)".
+  const jobs = visit.serviceName ?? lines.find((l) => l.scheduleItemId)?.description ?? '';
+  const signatureFont = jc.advisorName ? await loadSignatureFont(doc) : null;
+  // At the bottom of the page (room is kept above the line for the name and the jobs).
+  if (y + 18 > 280) doc.addPage();
+  y = 280;
+  const sign = (label: string, x: number, w: number, above?: { value: string; handwritten?: boolean }) => {
+    if (above?.value) {
+      if (above.handwritten) {
+        // One line in blue ink, set smaller for a long name so it stays on the line.
+        doc.setFont(signatureFont ?? 'times', signatureFont ? 'normal' : 'italic');
+        let size = signatureFont ? 16 : 12;
+        doc.setFontSize(size);
+        while (size > 8 && doc.getTextWidth(above.value) > w - 2) doc.setFontSize((size -= 0.5));
+        doc.setTextColor(20, 40, 110);
+        doc.text(above.value, x + 1, y - 1.8);
+      } else {
+        // Plain text above the line, wrapped upwards to stay inside the column.
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        const wrapped = doc.splitTextToSize(above.value, w - 1) as string[];
+        wrapped.forEach((l, i) => text(l, x + 0.5, y - 2 - (wrapped.length - 1 - i) * 3.6, { bold: true, size: 8 }));
+      }
+    }
     doc.setDrawColor(40, 40, 40);
     doc.line(x, y, x + w, y);
     text(label, x, y + 4.5, { size: 9 });
   };
-  sign('Serv. Adv Signature', M, 34);
-  sign('Customer Signature', M + 44, 34);
-  sign('Mechanic Name', M + 88, 34);
-  sign('Jobs', M + 130, 14);
+  // Five columns of 34 mm (Jobs 40 mm) with 2.5 mm between them: 186 mm.
+  sign('Serv. Adv Signature', M, 34, { value: jc.advisorName ?? '', handwritten: true });
+  sign('Customer Signature', M + 36.5, 34);
+  sign('Mechanic Name', M + 73, 34);
+  sign('Jobs', M + 109.5, 40, { value: jobs.toUpperCase() });
   sign('Workshop Controller', M + 152, 34);
 
   return { doc, fileName: `${contract ? 'Repair estimate' : 'Repair order'} ${jc.jobCardNo}.pdf` };
