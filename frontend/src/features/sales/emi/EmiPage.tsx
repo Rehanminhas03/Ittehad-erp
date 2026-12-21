@@ -22,7 +22,9 @@ type Item = EmiOrders['items'][number];
 export default function EmiPage() {
   const perm = usePermission();
   const dealerships = perm.dealershipsFor(P.emiManage);
-  const [dealershipId, setDealershipId] = useState<number | null>(dealerships[0]?.id ?? null);
+  const [picked, setDealershipId] = useState<number | null>(null);
+  // Follows the dealership picked in the left menu (the list narrows to it); otherwise the one chosen here, or the first.
+  const dealershipId = (dealerships.find((d) => d.id === picked) ?? dealerships[0])?.id ?? null;
   const [tab, setTab] = useState<Tab>('orders');
   if (!dealershipId) return <EmptyState title="No dealership" description="You do not handle EMI orders at any dealership." />;
   return (
