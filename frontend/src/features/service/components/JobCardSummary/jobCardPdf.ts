@@ -186,7 +186,7 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   const goodsTotal = lines.filter((l) => ['part', 'accessory', 'lubricant'].includes(l.kind)).reduce((n, l) => n + amountOf(l) + goodsTax(l), 0);
   // Services: 5% sales tax on each service row, in its own column, as the invoice charges it. The job card's own
   // "Sales tax" line is not printed as a row. A service from the service schedule without such a line is a free
-  // service (the free check-up, the 1st service at 5,000 km): no sales tax on it.
+  // service (the 1st at 1,000 km, the 2nd at 5,000 km): no sales tax on it.
   // The no-charge tasks ticked from a service's checklist (zero price) are the workshop's to-do list, not a charge: they are left off the print.
   const SERVICE_TAX = 5;
   const serviceRows = lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && !(l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0));
@@ -206,10 +206,12 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   ];
   // The checks and work of the service (no charge) go inside the description cell of the service's own row (the one
   // from the service schedule), under its name in smaller grey text; with no such row, in a row of their own.
-  const included = includedText(lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0).map((l) => l.description)).toUpperCase();
+  const included = includedText(lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0).map((l) => l.description));
   const serviceRow = charged.find((l) => l.scheduleItemId) ?? charged.find((l) => l.source === 'schedule') ?? charged[0];
+  // A service of the schedule prints as "1st Service (1,000 KM)"; any other job in capitals.
+  const serviceTitle = (d: string) => (/^\d+(st|nd|rd|th) service\b/i.test(d) ? d.replace(/ service\b/i, ' Service').replace(/ km\b/gi, ' KM') : d.toUpperCase());
   const serviceTableRows = charged.map((l) => [
-    l.description.toUpperCase(),
+    serviceTitle(l.description),
     String(Number(l.quantity)),
     fmt(Number(l.unitPrice)),
     l.billable ? fmt(Number(l.amount)) : 'Free',
@@ -297,7 +299,7 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   y = drawVehicleChecklist(doc, y);
 
   // Signatures: the service advisor's name (the account that opened the job card) in a handwritten style, and the
-  // jobs: the service chosen for the visit, e.g. "1st service (5,000 km)".
+  // jobs: the service chosen for the visit, e.g. "2nd service (5,000 km)".
   const jobs = visit.serviceName ?? lines.find((l) => l.scheduleItemId)?.description ?? '';
   const signatureFont = jc.advisorName ? await loadSignatureFont(doc) : null;
   // 40px (10.6 mm) of space under the check list, then the name and the jobs (about 6.5 mm) above the signature line.

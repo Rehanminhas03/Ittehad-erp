@@ -83,7 +83,7 @@ export const VisitSchema = z.object({
   advisorName: z.string().nullable().optional(),
   visitType: z.enum(VISIT_TYPES),
   serviceNumber: z.number().int().nullable(),
-  /** The scheduled service it is (e.g. "Free check-up (1,000 km)"), from the schedule. */
+  /** The scheduled service it is (e.g. "1st service (1,000 km)"), from the schedule. */
   serviceName: z.string().nullable().optional(),
   scheduleEntryId: Id.nullable(),
   visitSequence: z.number().int(),

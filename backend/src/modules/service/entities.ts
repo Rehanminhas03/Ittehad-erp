@@ -8,6 +8,8 @@ import { cmpMoney } from '../../lib/money';
 import { BoolQuery, IdQuery, z } from '../../lib/zod';
 import { DocType, nextDocumentNumber } from '../core/documents';
 import { CUSTOMER_NAME, MODEL_NAME, USER_NAME, VEHICLE_LABEL } from '../master/nameSources';
+import { vehicle } from '../master/models';
+import { normalizeIdentifier } from '../master/normalize';
 import { link, vehicles } from '../master/service';
 import { computeCheckIn, releaseCheckIn } from './checkin';
 import { estimate, inspectionTemplateItem, jobCard, scheduleItem, visit } from './models';
@@ -86,6 +88,12 @@ export const visitEntity: EntityConfig = {
   tenant: { dealershipKey: 'dealershipId', branchKey: 'branchId' },
   ownerKey: 'advisorId',
   search: ['visitNo'],
+  // The car by its VIN: the whole number or any part of it; up to 4 characters are the end of the VIN (its last 4 digits).
+  searchExtra: (_p, q) => {
+    const ident = normalizeIdentifier(q);
+    if (ident.length < 3) return sql`false`;
+    return sql`exists (select 1 from ${vehicle} where ${vehicle.id} = ${visit.vehicleId} and ${vehicle.vin} ilike ${ident.length <= 4 ? `%${ident}` : `%${ident}%`})`;
+  },
   filters: {
     status: statusFilter(['open', 'in_progress', 'ready', 'delivered', 'cancelled']),
     visitType: { key: 'visitType', schema: z.string().max(20) },

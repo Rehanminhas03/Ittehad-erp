@@ -31,7 +31,7 @@ export const visitView: EntityViewConfig<Visit> = {
   ownerKey: 'advisorId',
   list: {
     defaultSort: '-arrivedAt',
-    searchPlaceholder: 'Search visit number',
+    searchPlaceholder: 'Search VIN (full or last 4 digits) or visit number',
     filters: [statusFilter(VISIT_STATES), dealershipFilter, { param: 'visitType', label: 'Type', type: 'select', options: VISIT_TYPES }],
     columns: [
       { key: 'visitNo', header: 'Visit', sortKey: 'visitNo', render: (v) => mono(v.visitNo) },

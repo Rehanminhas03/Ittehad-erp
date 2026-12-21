@@ -75,6 +75,15 @@
     backdrop-filter: blur(28px) saturate(170%);
     -webkit-backdrop-filter: blur(28px) saturate(170%);
   }
+  /*
+   * With .glass, on phones and tablets: nearly solid with a slight grey tint, for the menu drawer and the top bar, which lie
+   * over the page's text there (it must not show through).
+   */
+  @media (max-width: 1023.98px) {
+    .glass-solid {
+      background: linear-gradient(160deg, rgb(255 255 255 / 0.98), rgb(232 238 246 / 0.97));
+    }
+  }
   .glass-soft {
     background: rgb(255 255 255 / 0.4);
     border: 1px solid rgb(255 255 255 / 0.65);

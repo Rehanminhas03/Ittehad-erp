@@ -1,8 +1,8 @@
 import type { EntityCtx } from '../../entity/types';
 
 /**
- * No sales tax is charged on the labour of a free service in the service schedule (the free check-up at 1,000 km and
- * the 1st service at 5,000 km: `is_free` on the schedule item). Of the given schedule item ids, the free ones.
+ * No sales tax is charged on the labour of a free service in the service schedule (the 1st at 1,000 km and
+ * the 2nd at 5,000 km: `is_free` on the schedule item). Of the given schedule item ids, the free ones.
  */
 export async function freeServiceItemIds(ctx: Pick<EntityCtx, 'tx'>, ids: (number | bigint | null | undefined)[]): Promise<Set<number>> {
   const wanted = [...new Set(ids.filter((x): x is number | bigint => x !== null && x !== undefined).map(Number))];

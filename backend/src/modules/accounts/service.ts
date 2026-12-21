@@ -107,7 +107,7 @@ async function fromJobCard(ctx: EntityCtx, id: number): Promise<Draft> {
   // Every line goes on the invoice: the work that is free of charge (a first or 5,000 km service) at 0, so the invoice can be 0.
   const lines = await ctx.tx.jobCardLine.findMany({ where: { jobCardId: id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   if (!lines.length) throw conflict('Nothing on this job card to invoice');
-  // The labour of a free service (the free check-up, the 1st service) carries no sales tax.
+  // The labour of a free service (the 1st and 2nd service) carries no sales tax.
   const freeItems = await freeServiceItemIds(ctx, lines.map((l) => l.scheduleItemId));
   return {
     dealershipId: j.dealershipId,

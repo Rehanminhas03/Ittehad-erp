@@ -114,7 +114,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
             type="button"
             onClick={() => toggle(s.title, isOpen)}
             aria-expanded={isOpen}
-            className="mb-1 flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase transition hover:bg-white/50 hover:text-slate-800"
+            className="mb-1 flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold tracking-wider text-slate-600 uppercase transition hover:bg-white/50 hover:text-slate-800"
           >
             <NavIcon title={s.title} className="size-3.5" />
             <span className="flex-1">{s.label ?? s.title}</span>
@@ -197,12 +197,12 @@ export function Sidebar() {
       {/* Phones / tablets */}
       <div className={cn('fixed inset-0 z-40 lg:hidden', mobileOpen ? 'pointer-events-auto' : 'pointer-events-none')} aria-hidden={!mobileOpen}>
         <div
-          className={cn('absolute inset-0 bg-slate-900/25 backdrop-blur-[2px] transition-opacity', mobileOpen ? 'opacity-100' : 'opacity-0')}
+          className={cn('absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] transition-opacity', mobileOpen ? 'opacity-100' : 'opacity-0')}
           onClick={close}
         />
         <aside
           className={cn(
-            'glass absolute inset-y-2 left-2 flex w-[min(18rem,calc(100vw-3rem))] flex-col rounded-3xl transition-transform duration-200',
+            'glass glass-solid absolute inset-y-2 left-2 flex w-[min(18rem,calc(100vw-3rem))] flex-col rounded-3xl transition-transform duration-200',
             mobileOpen ? 'translate-x-0' : '-translate-x-[110%]',
           )}
           aria-label="Navigation"

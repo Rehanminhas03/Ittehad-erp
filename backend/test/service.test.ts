@@ -393,6 +393,22 @@ describe('a car bought elsewhere', () => {
   });
 });
 
+describe('service visit search', () => {
+  it('finds a visit by the full VIN, a part of it, its last 4 characters, or the visit number', async () => {
+    const s = await setup();
+    const a = await checkIn(s, (await deliveredCar(s, { vin: 'LVTDB21B4PD001234' })).vehicleId);
+    const b = await checkIn(s, (await deliveredCar(s, { vin: 'LVTDB21B4PD123499' })).vehicleId);
+    const find = async (q: string) => (await api.get(`/api/service/visits?q=${encodeURIComponent(q)}`).set(bearer(s.advisor.token)).expect(200)).body.items.map((v: { id: number }) => v.id).sort();
+    expect(await find('LVTDB21B4PD001234')).toEqual([a.body.id]);
+    expect(await find('lvtdb21b4pd')).toEqual([a.body.id, b.body.id].sort());
+    // 1234 is also inside the other VIN: only the car whose VIN ends with it is found.
+    expect(await find('1234')).toEqual([a.body.id]);
+    expect(await find('3499')).toEqual([b.body.id]);
+    expect(await find(b.body.visitNo)).toEqual([b.body.id]);
+    expect(await find('9876')).toEqual([]);
+  });
+});
+
 describe('discount on job card lines', () => {
   it('takes the discount percent off the line amount, and keeps it when the line changes', async () => {
     const s = await setup();

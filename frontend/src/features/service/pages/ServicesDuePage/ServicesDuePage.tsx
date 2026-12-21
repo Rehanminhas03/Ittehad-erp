@@ -18,7 +18,7 @@ const label = (v: string) => OUTCOMES.find((o) => o.value === v)?.label.split(':
 const tone = (v: string) => (v === 'booked' || v === 'will_come' ? 'green' : v === 'call_later' || v === 'no_answer' ? 'amber' : 'gray');
 
 /**
- * Services due: the call list. Every car whose next service (free check-up, free service, paid service) is due
+ * Services due: the call list. Every car whose next service (free service, paid service) is due
  * soon or overdue, with the owner's phone. Call, then record what the customer said; the list shows who was
  * called, when, and when to call again.
  */

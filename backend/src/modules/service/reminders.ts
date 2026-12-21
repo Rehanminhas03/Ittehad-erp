@@ -1,6 +1,6 @@
 /**
  * Services due: the call list for the CRO / Service Advisor / Service Manager. Every car whose next scheduled
- * service (free check-up, free service, paid services) is due soon or overdue, with its owner and phone, and the
+ * service (free service, paid services) is due soon or overdue, with its owner and phone, and the
  * calls made so far (who called, what the customer said, when to call again).
  */
 import { scopeWhere } from '../../auth/access';

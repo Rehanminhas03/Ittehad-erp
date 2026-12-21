@@ -20,6 +20,9 @@ import {
   useUpdateJobCardLineMutation,
 } from '../../serviceApi';
 
+/** Labour jobs offered as buttons next to the periodic service. */
+const QUICK_JOBS = ['Engine oil and oil filter replace', 'Inspection'];
+
 const toBody = (d: LineDraft) => ({
   kind: d.kind as 'labour' | 'part' | 'lubricant' | 'accessory' | 'sublet',
   description: d.description,
@@ -69,9 +72,17 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
             kind === 'part' || kind === 'lubricant' || kind === 'accessory' ? (
               <PartPicker placeholder={kind === 'lubricant' ? 'Search the lubricant (engine oil, oil filter ...) by number or name, then choose it…' : 'Search the part by number or name, then choose it…'} onPick={(p) => fill({ partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })} />
             ) : kind === 'labour' ? (
-              <Button size="sm" variant="secondary" onClick={() => setPeriodic(true)}>
-                + Add a periodic service (5,000 km, 30,000 km ...)
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setPeriodic(true)}>
+                  + Add a periodic service (5,000 km, 30,000 km ...)
+                </Button>
+                {/* Common jobs: they fill the line below; the advisor enters the price and adds it. */}
+                {QUICK_JOBS.map((job) => (
+                  <Button key={job} size="sm" variant="secondary" onClick={() => fill({ description: job, quantity: '1' })}>
+                    + {job}
+                  </Button>
+                ))}
+              </div>
             ) : (
               <p className="text-xs text-slate-500">Work done outside the workshop: write what was done and enter its price below.</p>
             )

@@ -76,7 +76,7 @@ module.exports = {
           t: 'Free services and what the customer pays',
           intro: 'Some scheduled services are free for the customer, but only the labour.',
           steps: [
-            'The free check-up at 1,000 km and the first service at 5,000 km are free of labour. A visit that is a free service shows a green Free badge.',
+            'The 1st service at 1,000 km and the 2nd service at 5,000 km are free of labour. A visit that is a free service shows a green Free badge.',
             'On a free service the parts and the oil are always charged to the customer. On the job card they show “Charged to the customer”, and the labour shows “Free of charge”.',
             'The job card summary shows: Parts and oil (charged), Labour (charged), Free of charge, Discount given and what the Customer pays.',
           ],

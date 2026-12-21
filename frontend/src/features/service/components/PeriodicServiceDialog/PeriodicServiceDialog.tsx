@@ -63,7 +63,7 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
   // A scheduled-service visit already has the service's labour line from the schedule.
   const onCard = !!serviceId && !!lines?.some((l) => String(l.scheduleItemId ?? '') === serviceId);
   const chargeNum = Number(clean(charge)) || 0;
-  // No sales tax on a free service of the schedule (the free check-up, the 1st service at 5,000 km).
+  // No sales tax on a free service of the schedule (the 1st at 1,000 km, the 2nd at 5,000 km).
   const taxFree = !!chosen?.isFree;
   const tax = taxFree ? 0 : Math.round(chargeNum * TAX_PERCENT) / 100;
   const free = !!visit?.freeService;
