@@ -66,8 +66,31 @@ const readOpen = (): Record<string, boolean> => {
   }
 };
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+/** The menu sections and links this person sees (the left menu, and the store dashboard's buttons). */
+export function useMenuSections() {
   const perm = usePermission();
+  const sections = NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => (!i.any.length || perm.can(i.any)) && (!i.brand || i.any.some((c) => perm.dealershipsFor(c).some((d) => d.brand === i.brand))) && !(i.hideIf && perm.can(i.hideIf) && !(i.unlessAlso && perm.can(i.unlessAlso))) && !(i.notIf && perm.can(i.notIf))) })).filter(
+    (s) => s.items.length,
+  );
+  // The administrator's Sales menu: the leads, orders, deliveries and delivered cars first, then the rest; no separate salesperson leads.
+  const admin = perm.can('core.roles.manage');
+  const ADMIN_SALES_FIRST = ['Leads', 'Sales orders', 'Cancelled orders', 'Deliveries', 'Cars delivered', 'Open stock'];
+  return admin
+    ? sections.map((s) =>
+        s.title !== 'Sales'
+          ? s
+          : {
+              ...s,
+              items: [
+                ...ADMIN_SALES_FIRST.flatMap((label) => s.items.filter((i) => i.label === label)),
+                ...s.items.filter((i) => !ADMIN_SALES_FIRST.includes(i.label) && i.label !== 'Salesperson leads'),
+              ],
+            },
+      )
+    : sections;
+}
+
+function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
   // Each department (Sales, After sales, Store...) is a drop-down. The one holding the current page is open,
   // and what the person opens or closes is remembered.
@@ -82,25 +105,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
       }
       return next;
     });
-  const sections = NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => (!i.any.length || perm.can(i.any)) && (!i.brand || i.any.some((c) => perm.dealershipsFor(c).some((d) => d.brand === i.brand))) && !(i.hideIf && perm.can(i.hideIf) && !(i.unlessAlso && perm.can(i.unlessAlso))) && !(i.notIf && perm.can(i.notIf))) })).filter(
-    (s) => s.items.length,
-  );
-  // The administrator's Sales menu: the leads, orders, deliveries and delivered cars first, then the rest; no separate salesperson leads.
-  const admin = perm.can('core.roles.manage');
-  const ADMIN_SALES_FIRST = ['Leads', 'Sales orders', 'Cancelled orders', 'Deliveries', 'Cars delivered', 'Open stock'];
-  const shaped = admin
-    ? sections.map((s) =>
-        s.title !== 'Sales'
-          ? s
-          : {
-              ...s,
-              items: [
-                ...ADMIN_SALES_FIRST.flatMap((label) => s.items.filter((i) => i.label === label)),
-                ...s.items.filter((i) => !ADMIN_SALES_FIRST.includes(i.label) && i.label !== 'Salesperson leads'),
-              ],
-            },
-      )
-    : sections;
+  const shaped = useMenuSections();
   const active = activeNavItem(shaped.flatMap((s) => s.items.map((i) => i.to)), location.pathname, location.search);
   return (
     <nav className="scrollbar-thin flex-1 space-y-2 overflow-y-auto px-3 pt-2 pb-4" aria-label="Main">

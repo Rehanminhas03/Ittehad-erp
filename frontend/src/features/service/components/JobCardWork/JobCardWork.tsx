@@ -87,6 +87,17 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
               <p className="text-xs text-slate-500">Work done outside the workshop: write what was done and enter its price below.</p>
             )
           }
+          partRows={{
+            kinds: LINE_KINDS.filter((k) => k.value === 'part' || k.value === 'lubricant' || k.value === 'accessory'),
+            picker: (kind, onPick) => (
+              <PartPicker
+                key={kind}
+                autoFocus
+                placeholder={kind === 'lubricant' ? 'Search the lubricant by number or name…' : kind === 'accessory' ? 'Search the accessory by number or name…' : 'Search the part by number or name…'}
+                onPick={(p) => onPick({ partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })}
+              />
+            ),
+          }}
           kinds={LINE_KINDS}
           editable={canEdit}
           onAdd={(d) => withToast(add({ id: jobCard.id, jobCardLineCreate: toBody(d) }).unwrap())}

@@ -22,8 +22,8 @@ import {
  * from a job card, where approval (the customer agreed) adds the work to it. The store sees them and prices the parts.
  */
 export const estimateView: EntityViewConfig<Estimate> = {
-  singular: 'Estimate',
-  plural: 'Estimates',
+  singular: 'Quotation',
+  plural: 'Quotations',
   basePath: '/service/estimates',
   entityType: 'service.estimate',
   permissions: { view: [P.estimatesView, P.estimatesViewOwn, P.estimatesStoreView], create: P.estimatesCreate, update: [P.estimatesUpdate] },
@@ -31,9 +31,9 @@ export const estimateView: EntityViewConfig<Estimate> = {
   ownerKey: 'advisorId',
   list: {
     defaultSort: '-createdAt',
-    searchPlaceholder: 'Search estimate number, customer or registration',
+    searchPlaceholder: 'Search quotation number, customer or registration',
     createPath: '/service/estimates/new',
-    createLabel: 'New estimate',
+    createLabel: 'New quotation',
     // The report of the customers with estimates sits in the page header, left of "New estimate".
     headerActions: ({ query }) => (
       <div className="flex gap-2 [&>div]:mb-0">
@@ -42,7 +42,7 @@ export const estimateView: EntityViewConfig<Estimate> = {
     ),
     filters: [statusFilter(ESTIMATE_STATES), dealershipFilter],
     columns: [
-      { key: 'estimateNo', header: 'Estimate', sortKey: 'estimateNo', render: (e) => mono(e.estimateNo) },
+      { key: 'estimateNo', header: 'Quotation', sortKey: 'estimateNo', render: (e) => mono(e.estimateNo) },
       { key: 'customerName', header: 'Customer', render: (e) => strong(e.customerName) },
       { key: 'vehicleLabel', header: 'Car', render: (e) => e.vehicleLabel ?? '—' },
       { key: 'jobCardNo', header: 'Job card', render: (e) => (e.jobCardNo ? mono(e.jobCardNo) : <span className="text-slate-400">On its own</span>) },
@@ -50,6 +50,7 @@ export const estimateView: EntityViewConfig<Estimate> = {
       { key: 'totalAmount', header: 'Total', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (e) => formatMoney(e.totalAmount) },
       { key: 'createdAt', header: 'Created', sortKey: 'createdAt', render: (e) => formatDateTime(e.createdAt) },
       { key: 'status', header: 'Status', sortKey: 'status', render: (e) => <StatusBadge status={e.status} /> },
+      { key: 'print', header: '', className: 'text-right', render: (e) => <EstimatePrint estimate={e} compact /> },
     ],
   },
   detail: {
@@ -58,13 +59,13 @@ export const estimateView: EntityViewConfig<Estimate> = {
     fields: [
       { label: 'Customer', value: (e) => e.customerName },
       { label: 'Mobile', value: (e) => e.customerMobile },
-      { label: 'Estimate for', value: (e) => e.workType },
+      { label: 'Quotation for', value: (e) => e.workType },
       { label: 'Car', value: (e) => e.vehicleLabel },
       { label: 'Variant', value: (e) => e.vehicleVariant },
       { label: 'VIN / chassis no.', value: (e) => e.vin },
       { label: 'Engine no.', value: (e) => e.engineNo },
       { label: 'Colour', value: (e) => e.color },
-      { label: 'Job card', value: (e) => e.jobCardNo ?? 'None: an estimate on its own' },
+      { label: 'Job card', value: (e) => e.jobCardNo ?? 'None: a quotation on its own' },
       { label: 'Advisor', value: (e) => e.advisorName },
       { label: 'Total', value: (e) => <span className="font-semibold">{formatMoney(e.totalAmount)}</span> },
       { label: 'Valid until', value: (e) => formatDate(e.validUntil) },

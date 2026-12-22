@@ -60,7 +60,32 @@ export interface LineItemsTableProps<L extends DocumentLine> {
   descriptionHint?: (kind: string) => string;
   /** A "Disc. %" column: type 1, 2, 3 ... and the amount is worked out less that discount. */
   discountable?: boolean;
+  /**
+   * "+ Add row" under the lines: opens a row to search a part (by number or name) and pick it. Picking adds the line
+   * straight away, filled from the store, and leaves a fresh empty row for the next part.
+   */
+  partRows?: {
+    /** The kinds a picked item can be (part, lubricant, accessory), chosen in the row; omit to take the kind from the picked part. */
+    kinds?: { value: string; label: string }[];
+    /** The search box; `onPick` gets the part number, description and price (and the kind, when the part tells it). */
+    picker: (kind: string, onPick: (patch: Pick<LineDraft, 'partNo' | 'description' | 'unitPrice'> & { kind?: string }) => void) => ReactNode;
+    /** Always shown, right under the lines and above the add row (no "+ Add row" button). */
+    alwaysOpen?: boolean;
+  };
+  /** The add helper (e.g. "+ Add a periodic service") under the add row instead of above it. */
+  helperBelow?: boolean;
+  /** A note under a line's price / amount (e.g. the price without tax). */
+  priceNote?: (line: L) => ReactNode;
+  amountNote?: (line: L) => ReactNode;
+  /**
+   * The price in three columns: without tax | sales tax | with tax. The price entered and kept is the one with tax;
+   * `split` works out the two others for a kind (null: no sales tax on it, e.g. labour).
+   */
+  taxSplit?: { label: string; split: (kind: string, withTax: number) => { ex: number; tax: number } | null };
 }
+
+/** "Lubricants (engine oil, oil filter ...)" -> "Lubricants": the kind column stays narrow. */
+const shortKind = (label: string) => label.replace(/\s*\(.*$/, '');
 
 const empty = (kind = ''): LineDraft => ({ kind, description: '', partNo: '', quantity: '1', unitPrice: '', discountPercent: '' });
 const toDraft = (l: DocumentLine): LineDraft => ({
@@ -101,6 +126,11 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
   const [draft, setDraft] = useState<LineDraft>(empty(kinds?.[0]?.value));
   const [editing, setEditing] = useState<{ id: number; draft: LineDraft } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The part row opened by "+ Add row": its kind, and the quantity / discount typed before the part is picked.
+  const freshPartRow = () => ({ kind: props.partRows?.kinds?.[0]?.value ?? 'part', quantity: '1', discountPercent: '' });
+  const [openRow, setPartRow] = useState<{ kind: string; quantity: string; discountPercent: string } | null>(null);
+  const partRow = openRow ?? (props.partRows?.alwaysOpen ? freshPartRow() : null);
+  const openPartRow = () => setPartRow(freshPartRow());
   const total = lines.reduce((s, l) => s + Math.round(Number(l.amount ?? 0) * 100), 0) / 100;
 
   const qtyOk = (q: string) => /^-?\d+(\.\d{1,2})?$/.test(q.trim()) && (allowNegative ? Number(q) !== 0 : Number(q) > 0);
@@ -131,10 +161,10 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
     <>
       {kinds && (
         <td className="py-1.5 pr-2">
-          <Select value={d.kind} onChange={(e) => (onKind ? onKind(e.target.value) : set({ ...d, kind: e.target.value }))} className="py-1 text-xs" aria-label="Kind">
+          <Select value={d.kind} onChange={(e) => (onKind ? onKind(e.target.value) : set({ ...d, kind: e.target.value }))} className="w-28 py-1 text-xs" aria-label="Kind">
             {kinds.map((k) => (
               <option key={k.value} value={k.value}>
-                {k.label}
+                {shortKind(k.label)}
               </option>
             ))}
           </Select>
@@ -167,6 +197,7 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
       </td>
       {priced && (
         <>
+          {props.taxSplit && <TaxCells split={props.taxSplit.split(d.kind, Number(clean(d.unitPrice)))} price={clean(d.unitPrice)} muted />}
           <td className="py-1.5 pr-2">
             <Input
               value={d.unitPrice}
@@ -195,20 +226,34 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
     </>
   );
 
-  const cols = (kinds ? 1 : 0) + 3 + (priced ? 2 : 0) + (priced && discountable ? 1 : 0) + (renderExtra ? 1 : 0) + (editable ? 1 : 0);
+  // A part picked in the part row: added at once, then the row is empty again for the next one.
+  const addPicked = ({ kind, ...patch }: Pick<LineDraft, 'partNo' | 'description' | 'unitPrice'> & { kind?: string }) => {
+    if (!partRow || !onAdd) return;
+    const d: LineDraft = { kind: props.partRows?.kinds ? partRow.kind : (kind ?? partRow.kind), quantity: qtyOk(partRow.quantity) ? partRow.quantity : '1', discountPercent: pctOk(partRow.discountPercent) ? partRow.discountPercent : '', ...patch };
+    if (!valid(d)) return;
+    void run(() => onAdd(d), () => setPartRow((r) => r && { ...r, quantity: '1', discountPercent: '' }));
+  };
+
+  const cols = (kinds ? 1 : 0) + 3 + (priced ? (props.taxSplit ? 4 : 2) : 0) + (priced && discountable ? 1 : 0) + (renderExtra ? 1 : 0) + (editable ? 1 : 0);
 
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-left text-xs font-medium tracking-wide text-slate-500">
-            {kinds && <th className="py-1.5 pr-2 font-medium">Kind</th>}
+            {kinds && <th className="w-28 py-1.5 pr-2 font-medium">Kind</th>}
             <th className="py-1.5 pr-2 font-medium">Description</th>
             <th className="py-1.5 pr-2 font-medium">Part no.</th>
             <th className="py-1.5 pr-2 text-right font-medium">Qty</th>
             {priced && (
               <>
-                <th className="py-1.5 pr-2 text-right font-medium">{priceLabel}</th>
+                {props.taxSplit && (
+                  <>
+                    <th className="py-1.5 pr-2 text-right font-medium">Price without tax</th>
+                    <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit.label}</th>
+                  </>
+                )}
+                <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit ? 'Price with tax' : priceLabel}</th>
                 {discountable && <th className="py-1.5 pr-2 text-right font-medium">Disc. %</th>}
                 <th className="py-1.5 pr-2 text-right font-medium">Amount</th>
               </>
@@ -238,7 +283,7 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
             }
             return (
               <tr key={l.id} className="align-top">
-                {kinds && <td className="py-1.5 pr-2 text-xs text-slate-500">{kinds.find((k) => k.value === l.kind)?.label ?? l.kind}</td>}
+                {kinds && <td className="py-1.5 pr-2 text-xs whitespace-nowrap text-slate-500">{shortKind(kinds.find((k) => k.value === l.kind)?.label ?? l.kind ?? '')}</td>}
                 <td className="py-1.5 pr-2 text-slate-800">
                   {l.description}
                   {rowNote?.(l) && <div className="text-xs text-slate-500">{rowNote(l)}</div>}
@@ -247,9 +292,16 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
                 <td className="py-1.5 pr-2 text-right tabular-nums">{Number(l.quantity)}</td>
                 {priced && (
                   <>
-                    <td className="py-1.5 pr-2 text-right tabular-nums">{l.unitPrice == null ? '—' : formatMoney(l.unitPrice)}</td>
+                    {props.taxSplit && <TaxCells split={l.unitPrice == null ? null : props.taxSplit.split(l.kind ?? '', Number(l.unitPrice))} price={l.unitPrice ?? ''} />}
+                    <td className="py-1.5 pr-2 text-right tabular-nums">
+                      {l.unitPrice == null ? '—' : formatMoney(l.unitPrice)}
+                      {props.priceNote?.(l) && <div className="text-[11px] whitespace-nowrap text-slate-500">{props.priceNote(l)}</div>}
+                    </td>
                     {discountable && <td className="py-1.5 pr-2 text-right tabular-nums text-slate-600">{Number(l.discountPercent ?? 0) > 0 ? `${Number(l.discountPercent)}%` : ''}</td>}
-                    <td className="py-1.5 pr-2 text-right font-medium tabular-nums">{l.amount == null ? '—' : formatMoney(l.amount)}</td>
+                    <td className="py-1.5 pr-2 text-right font-medium tabular-nums">
+                      {l.amount == null ? '—' : formatMoney(l.amount)}
+                      {props.amountNote?.(l) && <div className="text-[11px] font-normal whitespace-nowrap text-slate-500">{props.amountNote(l)}</div>}
+                    </td>
                   </>
                 )}
                 {renderExtra && <td className="py-1.5 pr-2">{renderExtra(l)}</td>}
@@ -285,12 +337,60 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
               </td>
             </tr>
           )}
+          {props.partRows?.alwaysOpen && (
+            <>
+          {editable && onAdd && props.partRows && partRow && (
+            <tr className="bg-brand-50/40">
+              {kinds && props.partRows.kinds && (
+                <td className="py-1.5 pr-2">
+                  <Select value={partRow.kind} onChange={(e) => setPartRow({ ...partRow, kind: e.target.value })} className="py-1 text-xs" aria-label="Kind of item">
+                    {props.partRows.kinds.map((k) => (
+                      <option key={k.value} value={k.value}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </td>
+              )}
+              <td className="py-1.5 pr-2" colSpan={2 + (kinds && !props.partRows.kinds ? 1 : 0)}>
+                {props.partRows.picker(partRow.kind, addPicked)}
+              </td>
+              <td className="py-1.5 pr-2">
+                <Input value={partRow.quantity} onChange={(e) => setPartRow({ ...partRow, quantity: e.target.value })} className="w-20 py-1 text-right text-xs" inputMode="decimal" aria-label="Quantity of the part" />
+              </td>
+              {priced && (
+                <>
+                  <td className="py-1.5 pr-2 text-right text-xs text-slate-400" colSpan={props.taxSplit ? 3 : 1}>From the store</td>
+                  {discountable && (
+                    <td className="py-1.5 pr-2">
+                      <Input value={partRow.discountPercent} onChange={(e) => setPartRow({ ...partRow, discountPercent: e.target.value })} className="w-16 py-1 text-right text-xs" inputMode="decimal" placeholder="%" aria-label="Discount on the part in percent" />
+                    </td>
+                  )}
+                  <td />
+                </>
+              )}
+              {renderExtra && <td />}
+              <td className="py-1.5 text-right">
+                {!props.partRows.alwaysOpen && (
+                  <Button size="sm" variant="ghost" onClick={() => setPartRow(null)} aria-label="Close the part row">
+                    ×
+                  </Button>
+                )}
+              </td>
+            </tr>
+          )}
+            </>
+          )}
+          {!props.helperBelow && (
+            <>
           {editable && onAdd && props.addHelper && (
             <tr className="bg-slate-50/60">
               <td colSpan={cols} className="pt-2 pb-0">
                 {props.addHelper(draft.kind, (patch) => setDraft((d) => ({ ...d, ...patch })))}
               </td>
             </tr>
+          )}
+            </>
           )}
           {editable && onAdd && (
             <tr className="bg-slate-50/60">
@@ -303,11 +403,76 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
               </td>
             </tr>
           )}
+          {props.helperBelow && (
+            <>
+          {editable && onAdd && props.addHelper && (
+            <tr className="bg-slate-50/60">
+              <td colSpan={cols} className="pt-2 pb-0">
+                {props.addHelper(draft.kind, (patch) => setDraft((d) => ({ ...d, ...patch })))}
+              </td>
+            </tr>
+          )}
+            </>
+          )}
+          {!props.partRows?.alwaysOpen && (
+            <>
+          {editable && onAdd && props.partRows && partRow && (
+            <tr className="bg-brand-50/40">
+              {kinds && props.partRows.kinds && (
+                <td className="py-1.5 pr-2">
+                  <Select value={partRow.kind} onChange={(e) => setPartRow({ ...partRow, kind: e.target.value })} className="py-1 text-xs" aria-label="Kind of item">
+                    {props.partRows.kinds.map((k) => (
+                      <option key={k.value} value={k.value}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </td>
+              )}
+              <td className="py-1.5 pr-2" colSpan={2 + (kinds && !props.partRows.kinds ? 1 : 0)}>
+                {props.partRows.picker(partRow.kind, addPicked)}
+              </td>
+              <td className="py-1.5 pr-2">
+                <Input value={partRow.quantity} onChange={(e) => setPartRow({ ...partRow, quantity: e.target.value })} className="w-20 py-1 text-right text-xs" inputMode="decimal" aria-label="Quantity of the part" />
+              </td>
+              {priced && (
+                <>
+                  <td className="py-1.5 pr-2 text-right text-xs text-slate-400" colSpan={props.taxSplit ? 3 : 1}>From the store</td>
+                  {discountable && (
+                    <td className="py-1.5 pr-2">
+                      <Input value={partRow.discountPercent} onChange={(e) => setPartRow({ ...partRow, discountPercent: e.target.value })} className="w-16 py-1 text-right text-xs" inputMode="decimal" placeholder="%" aria-label="Discount on the part in percent" />
+                    </td>
+                  )}
+                  <td />
+                </>
+              )}
+              {renderExtra && <td />}
+              <td className="py-1.5 text-right">
+                {!props.partRows.alwaysOpen && (
+                  <Button size="sm" variant="ghost" onClick={() => setPartRow(null)} aria-label="Close the part row">
+                    ×
+                  </Button>
+                )}
+              </td>
+            </tr>
+          )}
+          {editable && onAdd && props.partRows && !props.partRows.alwaysOpen && (
+            <tr>
+              <td colSpan={cols} className="pt-2 pb-1 text-left">
+                <Button size="sm" variant="secondary" disabled={busy} onClick={openPartRow}>
+                  + Add row
+                </Button>
+                <span className="ml-2 text-xs text-slate-500">{partRow ? 'Search the part by number or name and choose it: it is added with its price, and a new empty row is ready for the next one.' : 'Add a part: search it by number or name.'}</span>
+              </td>
+            </tr>
+          )}
+            </>
+          )}
         </tbody>
         {showTotal && (
           <tfoot>
             <tr className="border-t border-slate-200">
-              <td colSpan={(kinds ? 1 : 0) + 4 + (discountable ? 1 : 0)} className="py-1.5 pr-2 text-right text-xs font-medium tracking-wide text-slate-500">
+              <td colSpan={(kinds ? 1 : 0) + 4 + (discountable ? 1 : 0) + (props.taxSplit ? 2 : 0)} className="py-1.5 pr-2 text-right text-xs font-medium tracking-wide text-slate-500">
                 Total
               </td>
               <td className="py-1.5 pr-2 text-right font-semibold tabular-nums">{formatMoney(total.toFixed(2))}</td>
@@ -316,5 +481,17 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
         )}
       </table>
     </div>
+  );
+}
+
+/** Price without tax and the sales tax, worked out from the price with tax (blank for a kind without sales tax). */
+function TaxCells({ split, price, muted }: { split: { ex: number; tax: number } | null; price: string; muted?: boolean }) {
+  const has = price !== '' && Number.isFinite(Number(price));
+  const cls = `py-1.5 pr-2 text-right tabular-nums ${muted ? 'text-xs text-slate-400' : ''}`;
+  return (
+    <>
+      <td className={cls}>{!has ? '' : formatMoney(String(split ? split.ex : Number(price)))}</td>
+      <td className={`${cls} ${muted ? '' : 'text-slate-500'}`}>{!has ? '' : split ? formatMoney(String(split.tax)) : '—'}</td>
+    </>
   );
 }

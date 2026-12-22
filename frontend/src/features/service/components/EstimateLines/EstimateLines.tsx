@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PartPicker } from '@/features/parts/components/PartPicker';
+import { itemTypeOf } from '@/features/parts/lib/itemType';
+import { withoutTax } from '@/features/parts/lib/tax';
+import { formatMoney } from '@/shared/lib';
 import { LineItemsTable, type LineDraft } from '@/shared/components';
 import { Button, Section, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -14,6 +17,10 @@ import {
   useRemoveEstimateLineMutation,
   useUpdateEstimateLineMutation,
 } from '../../serviceApi';
+
+/** Parts, lubricants and accessories are priced with 18% sales tax (as on the price list); the price without it is shown too. */
+const GOODS = ['part', 'lubricant', 'accessory'];
+const exTax = (l: EstimateLine, v: string | null | undefined) => (GOODS.includes(l.kind) && v != null ? <>without tax {formatMoney(String(withoutTax(v)))}</> : null);
 
 const toBody = (d: LineDraft) => ({
   kind: d.kind as 'labour' | 'part' | 'lubricant' | 'accessory' | 'sublet',
@@ -74,6 +81,17 @@ export function EstimateLines({ estimate }: { estimate: Estimate }) {
               <p className="text-xs text-slate-500">Work done outside the workshop: write what is to be done and enter its price below.</p>
             )
           }
+          // The quotation: the lines, then one search row for any item (part, lubricant or accessory, taken from the
+          // item), then the labour row, then the periodic service.
+          partRows={{
+            alwaysOpen: true,
+            picker: (_kind, onPick) => (
+              <PartPicker placeholder="Search item by part name or part number…" onPick={(p) => onPick({ kind: itemTypeOf(p), partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })} />
+            ),
+          }}
+          helperBelow
+          taxSplit={{ label: 'Sales tax @ 18%', split: (kind, price) => (GOODS.includes(kind) && Number.isFinite(price) ? { ex: withoutTax(price), tax: Math.round((price - withoutTax(price)) * 100) / 100 } : null) }}
+          amountNote={(l) => exTax(l, l.amount)}
           lines={lines ?? []}
           kinds={LINE_KINDS}
           editable={editable}
@@ -84,7 +102,7 @@ export function EstimateLines({ estimate }: { estimate: Estimate }) {
         />
       )}
       {periodic && <EstimateServiceDialog estimate={estimate} firstSort={(lines?.length ?? 0) + 1} onClose={() => setPeriodic(false)} />}
-      {!editable && estimate.status === 'draft' && <p className="mt-2 text-xs text-slate-500">You can view but not edit this estimate.</p>}
+      {!editable && estimate.status === 'draft' && <p className="mt-2 text-xs text-slate-500">You can view but not edit this quotation.</p>}
     </Section>
   );
 }

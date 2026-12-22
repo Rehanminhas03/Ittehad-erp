@@ -15925,6 +15925,21 @@
           }
         }
       },
+      "PartRemoved": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "deactivated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted",
+          "deactivated"
+        ]
+      },
       "PriceChangeResult": {
         "type": "object",
         "properties": {
@@ -53595,6 +53610,73 @@
                     "createdAt",
                     "updatedAt"
                   ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePart",
+        "summary": "Store manager: delete an item (one that was never used is deleted; one with stock or history is taken off the catalogue, its history kept)",
+        "description": "Requires: parts.catalog.manage",
+        "tags": [
+          "Store"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartRemoved"
                 }
               }
             }

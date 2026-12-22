@@ -1,4 +1,6 @@
 import { Link } from 'react-router';
+import { useMenuSections } from '@/app/AppShell/Sidebar';
+import { NavIcon } from '@/app/AppShell/navIcons';
 import { NewServiceButton, ServicePermissions as SvcP } from '@/features/service';
 import { PpfDashboard, SalesDashboard, SalesPermissions as SP } from '@/features/sales';
 import { Button, PageHeader } from '@/shared/components/ui';
@@ -86,6 +88,7 @@ function GeneralDashboard() {
           </div>
         }
       />
+      {isModuleEnabled('parts') && perm.can('parts.issues.create') && <MenuButtons />}
       {widgets.length === 0 && !hasReports && <p className="py-10 text-sm text-slate-500">No dashboard is available for your roles yet.</p>}
       {widgets.length > 0 && (
         <section className="mb-5">
@@ -101,5 +104,42 @@ function GeneralDashboard() {
       )}
       {hasReports && <RoleDashboards />}
     </div>
+  );
+}
+
+/**
+ * The store's dashboard buttons: every page of the left menu, grouped as there, to open straight from the dashboard.
+ */
+/** Not offered as dashboard buttons (still in the left menu). */
+const HIDDEN_SECTIONS = ['Overview', 'Customers & vehicles'];
+const HIDDEN_ITEMS = ['Stock movements', 'Suppliers', 'Adjustments'];
+
+function MenuButtons() {
+  const sections = useMenuSections()
+    .filter((s) => !HIDDEN_SECTIONS.includes(s.title))
+    .map((s) => ({ ...s, items: s.items.filter((i) => i.to !== '/' && !HIDDEN_ITEMS.includes(i.label)) }))
+    .filter((s) => s.items.length);
+  return (
+    <section className="mb-6 space-y-4">
+      {sections.map((s) => (
+        <div key={s.title}>
+          <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+            <NavIcon title={s.title} className="size-3.5" />
+            {s.label ?? s.title}
+          </h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {s.items.map((i) => (
+              <Link
+                key={i.to + i.label}
+                to={i.to}
+                className="surface flex min-h-14 items-center rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 transition hover:-translate-y-0.5 hover:text-brand-700 hover:shadow-md"
+              >
+                {i.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

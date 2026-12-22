@@ -199,7 +199,7 @@ function EstimatesAwaitingKpi() {
   return (
     <DashboardWidget
       kind="kpi"
-      title="Estimates awaiting approval"
+      title="Quotations awaiting approval"
       value={data?.total}
       loading={isLoading}
       error={error && apiErrorMessage(error)}

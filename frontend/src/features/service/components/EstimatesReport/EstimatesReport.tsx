@@ -10,7 +10,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const COLUMNS: Column[] = [
-  { header: 'Estimate', value: (r) => String(r.estimateNo), w: 1.3 },
+  { header: 'Quotation', value: (r) => String(r.estimateNo), w: 1.3 },
   { header: 'Date', value: (r) => String(r.date), w: 1 },
   { header: 'Customer', value: (r) => String(r.customerName ?? ''), w: 2 },
   { header: 'Mobile', value: (r) => String(r.customerMobile ?? ''), w: 1.3 },
@@ -28,7 +28,7 @@ export function EstimatesReportButton({ query }: { query: Record<string, unknown
   const [busy, setBusy] = useState<'pdf' | 'csv' | null>(null);
   const [viewing, setViewing] = useState(false);
   const stamp = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
-  const name = `Estimates - ${stamp}`;
+  const name = `Quotations - ${stamp}`;
 
   const fetchAll = async () => {
     const all: Estimate[] = [];
@@ -54,8 +54,8 @@ export function EstimatesReportButton({ query }: { query: Record<string, unknown
     setBusy(as);
     try {
       const data = await fetchAll();
-      if (!data.length) return void toast.error('Nothing to print: no estimates in this list');
-      const withTotal = [...data, { estimateNo: 'TOTAL', date: '', customerName: `${data.length} estimates`, car: '', statusLabel: '', total: String(data.reduce((n, r) => n + Number(r.total), 0)) }];
+      if (!data.length) return void toast.error('Nothing to print: no quotations in this list');
+      const withTotal = [...data, { estimateNo: 'TOTAL', date: '', customerName: `${data.length} quotations`, car: '', statusLabel: '', total: String(data.reduce((n, r) => n + Number(r.total), 0)) }];
       if (as === 'csv') downloadCsv(name, COLUMNS, withTotal);
       else {
         setRows(withTotal);
@@ -69,7 +69,7 @@ export function EstimatesReportButton({ query }: { query: Record<string, unknown
   };
 
   const build = useMemo(
-    () => (viewing && rows ? () => buildTablePdf(name, 'Estimates', `Customers with estimates · ${formatMoney(String(rows[rows.length - 1]!.total))} in total · printed ${stamp}`, COLUMNS, rows) : null),
+    () => (viewing && rows ? () => buildTablePdf(name, 'Quotations', `Customers with quotations · ${formatMoney(String(rows[rows.length - 1]!.total))} in total · printed ${stamp}`, COLUMNS, rows) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [viewing, rows, name],
   );
@@ -83,7 +83,7 @@ export function EstimatesReportButton({ query }: { query: Record<string, unknown
       <Button variant="secondary" loading={busy === 'pdf'} onClick={() => void run('pdf')}>
         Print report
       </Button>
-      <PdfDialog open={viewing} onClose={() => setViewing(false)} title="Estimates" pdf={pdf} loading={viewing && !pdf} />
+      <PdfDialog open={viewing} onClose={() => setViewing(false)} title="Quotations" pdf={pdf} loading={viewing && !pdf} />
     </>
   );
 }

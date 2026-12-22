@@ -18,7 +18,7 @@ export function JobCardEstimates({ jobCard }: { jobCard: JobCard }) {
   async function onCreate(fromInspection: boolean) {
     try {
       const e = await create({ id: jobCard.id, body: { fromInspection } }).unwrap();
-      toast.success(`Estimate ${e.estimateNo} created`);
+      toast.success(`Quotation ${e.estimateNo} created`);
       navigate(`/service/estimates/${e.id}`);
     } catch (err) {
       toast.error(err);
@@ -28,22 +28,22 @@ export function JobCardEstimates({ jobCard }: { jobCard: JobCard }) {
   if (!canView) return null;
   return (
     <Section
-      title="Estimates"
+      title="Quotations"
       actions={
         canCreate && (
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" loading={isLoading} onClick={() => void onCreate(true)}>
-              Estimate from inspection
+              Quotation from inspection
             </Button>
             <Button size="sm" variant="secondary" loading={isLoading} onClick={() => void onCreate(false)}>
-              New estimate
+              New quotation
             </Button>
           </div>
         )
       }
     >
       {!data?.items.length ? (
-        <p className="text-sm text-slate-500">No estimates. Extra work found during service is quoted here for the customer's approval.</p>
+        <p className="text-sm text-slate-500">No quotations. Extra work found during service is quoted here for the customer's approval.</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {data.items.map((e) => (

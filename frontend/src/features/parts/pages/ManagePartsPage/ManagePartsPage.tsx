@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog, Field, Input, PageHeader, Pagination, Select, Spinner } from '@/shared/components/ui';
+import { Button, ConfirmDialog, Dialog, Field, Input, PageHeader, Pagination, Select, Spinner } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
 import { formatMoney } from '@/shared/lib';
 import { usePartModelOptions } from '../../hooks/usePartModelOptions';
 import { useStoreBrand } from '../../hooks/useStoreBrand';
-import { type Part, useAddPartMutation, useAssignPartModelsMutation, useChangePartMutation, useChangePricesMutation, useListPartCategoriesQuery, useListPartPrefixesQuery, useListPartsQuery } from '../../partsApi';
+import { type Part, useAddPartMutation, useAssignPartModelsMutation, useChangePartMutation, useChangePricesMutation, useListPartCategoriesQuery, useListPartPrefixesQuery, useListPartsQuery, useRemovePartMutation } from '../../partsApi';
+import { withTax, withoutTax } from '../../lib/tax';
 import { P } from '../../permissions';
 
 const PAGE = 25;
 const clean = (s: string) => s.replace(/,/g, '').trim();
+/** A typed amount, or null when it is not a number. */
+const amount = (s: string) => (clean(s) === '' || Number.isNaN(Number(clean(s))) ? null : Number(clean(s)));
+const two = (n: number) => n.toFixed(2).replace(/\.00$/, '');
 
 /**
  * The store manager's desk: add a part, change a part number / name / category / price, or raise or lower
@@ -25,6 +29,10 @@ export default function ManagePartsPage() {
   const [bulk, setBulk] = useState(false);
   const [fits, setFits] = useState(false);
   const [modelId, setModelId] = useState('');
+  // Deleted items (taken off the catalogue) are hidden unless asked for.
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [removing, setRemoving] = useState<Part | null>(null);
+  const [remove, { isLoading: removingBusy }] = useRemovePartMutation();
   const models = usePartModelOptions(brand);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -34,7 +42,17 @@ export default function ManagePartsPage() {
     return () => clearTimeout(t);
   }, [text]);
   const { data: categories } = useListPartCategoriesQuery({ brand: brand || undefined });
-  const { data, isFetching } = useListPartsQuery({ brand: brand || undefined, category: category || undefined, modelId: modelId ? Number(modelId) : undefined, q: q || undefined, sort: 'partNo', page, pageSize: PAGE });
+  const { data, isFetching } = useListPartsQuery({ brand: brand || undefined, category: category || undefined, modelId: modelId ? Number(modelId) : undefined, q: q || undefined, isActive: showRemoved ? undefined : 'true', sort: 'partNo', page, pageSize: PAGE });
+  const doRemove = async () => {
+    if (!removing) return;
+    try {
+      const r = await remove({ id: removing.id }).unwrap();
+      toast.success(r.deleted ? `${removing.partNo} deleted` : `${removing.partNo} removed from the items (its stock and history are kept)`);
+      setRemoving(null);
+    } catch (e) {
+      toast.error(e);
+    }
+  };
 
   return (
     <div>
@@ -84,25 +102,29 @@ export default function ManagePartsPage() {
             ))}
           </Select>
         </Field>
+        <label className="flex items-center gap-2 pb-2 text-sm text-slate-600">
+          <input type="checkbox" checked={showRemoved} onChange={(e) => { setShowRemoved(e.target.checked); setPage(1); }} /> Show deleted items
+        </label>
       </div>
       <div className="surface relative overflow-x-auto p-2 sm:p-3">
         {isFetching && <Spinner className="absolute top-3 right-3 size-4 text-slate-400" />}
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-left text-xs font-medium tracking-wide text-slate-500">
-              <th className="py-1.5 pr-3 font-medium">Part no.</th>
-              <th className="py-1.5 pr-3 font-medium">Description</th>
-              <th className="py-1.5 pr-3 font-medium">Category</th>
-              <th className="py-1.5 pr-3 font-medium">Vehicle</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Retail price (PKR)</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Customer price (PKR)</th>
+              <th className="py-1.5 pr-3 font-medium">Part code</th>
+              <th className="py-1.5 pr-3 font-medium">Part name</th>
+              <th className="py-1.5 pr-3 font-medium">Model</th>
+              <th className="py-1.5 pr-3 text-right font-medium">MRP without sales tax</th>
+              <th className="py-1.5 pr-3 text-right font-medium">Sales tax @ 18%</th>
+              <th className="py-1.5 pr-3 text-right font-medium">Final MRP with sales tax</th>
+              <th className="py-1.5 pr-3 text-right font-medium">Net to dealer price</th>
               <th />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data?.items.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-500">
+                <td colSpan={8} className="py-8 text-center text-slate-500">
                   No part matches.
                 </td>
               </tr>
@@ -111,14 +133,20 @@ export default function ManagePartsPage() {
               <tr key={p.id} className={p.isActive ? '' : 'opacity-50'}>
                 <td className="py-1.5 pr-3 font-mono text-xs">{p.partNo}</td>
                 <td className="py-1.5 pr-3">{p.description}</td>
-                <td className="py-1.5 pr-3 text-slate-500">{p.category}</td>
                 <td className="py-1.5 pr-3 text-xs text-slate-600">{(p.modelIds ?? []).length ? (p.modelIds ?? []).map((id) => models.find((m) => m.value === String(id))?.label.replace(`${brand} `, '') ?? id).join(', ') : 'Not set'}</td>
+                <td className="py-1.5 pr-3 text-right tabular-nums">{formatMoney(String(withoutTax(p.sellingPrice)))}</td>
+                <td className="py-1.5 pr-3 text-right tabular-nums text-slate-500">{formatMoney(String(Math.round((Number(p.sellingPrice) - withoutTax(p.sellingPrice)) * 100) / 100))}</td>
+                <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatMoney(p.sellingPrice)}</td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">{p.purchasePrice == null ? <span className="text-slate-400">not set</span> : formatMoney(p.purchasePrice)}</td>
-                <td className="py-1.5 pr-3 text-right tabular-nums">{formatMoney(p.sellingPrice)}</td>
-                <td className="py-1.5 text-right">
+                <td className="py-1.5 text-right whitespace-nowrap">
                   <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(p)}>
                     Edit
                   </button>
+                  {p.isActive && (
+                    <button type="button" className="ml-3 text-xs text-red-600 hover:underline" onClick={() => setRemoving(p)}>
+                      Delete
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -128,6 +156,16 @@ export default function ManagePartsPage() {
       </div>
       {editing && <PartDialog part={editing === 'new' ? null : editing} brand={brand} categories={categories ?? []} models={models} onClose={() => setEditing(null)} toast={toast} />}
       {fits && <FitsDialog brand={brand} models={models} onClose={() => setFits(false)} toast={toast} />}
+      <ConfirmDialog
+        open={!!removing}
+        danger
+        title={removing ? `Delete ${removing.partNo}?` : ''}
+        message={removing ? <>Delete <b>{removing.partNo}</b> ({removing.description}) from the items. An item that was never received, ordered or issued is deleted for good. One with stock or history is removed from the items, the price list, quotations and job cards, and its history is kept (tick “Show deleted items” to see it again).</> : ''}
+        confirmLabel="Delete"
+        loading={removingBusy}
+        onConfirm={() => void doRemove()}
+        onClose={() => setRemoving(null)}
+      />
       {bulk && <PriceDialog brand={brand} categories={categories ?? []} onClose={() => setBulk(false)} toast={toast} />}
     </div>
   );
@@ -142,7 +180,20 @@ function PartDialog({ part, brand, categories, models, onClose, toast }: { part:
   const [partNo, setPartNo] = useState(part?.partNo ?? '');
   const [description, setDescription] = useState(part?.description ?? '');
   const [category, setCategory] = useState(part?.category ?? 'Mechanical');
+  // The catalogue keeps the customer price with sales tax; either one can be typed, the other is worked out.
   const [price, setPrice] = useState(part ? String(Number(part.sellingPrice)) : '');
+  const [priceEx, setPriceEx] = useState(part ? two(withoutTax(part.sellingPrice)) : '');
+  const typeWith = (v: string) => {
+    setPrice(v);
+    const n = amount(v);
+    setPriceEx(n == null ? '' : two(withoutTax(n)));
+  };
+  const typeWithout = (v: string) => {
+    setPriceEx(v);
+    const n = amount(v);
+    setPrice(n == null ? '' : two(withTax(n)));
+  };
+  const taxOf = amount(price) == null ? null : Math.round((amount(price)! - withoutTax(amount(price)!)) * 100) / 100;
   const [received, setReceived] = useState(part?.purchasePrice != null ? String(Number(part.purchasePrice)) : '');
   const [active, setActive] = useState(part?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +202,7 @@ function PartDialog({ part, brand, categories, models, onClose, toast }: { part:
 
   const save = async () => {
     if (partNo.trim().length < 2 || description.trim().length < 2) return setError('Enter the part number and the description');
-    if (!clean(price) || Number.isNaN(Number(clean(price)))) return setError('Enter the price');
+    if (amount(price) == null) return setError('Enter the customer price (with or without tax)');
     if (!modelIds.length) return setError('Choose the vehicle this part is for');
     setError(null);
     try {
@@ -200,12 +251,17 @@ function PartDialog({ part, brand, categories, models, onClose, toast }: { part:
             ))}
           </Select>
         </Field>
-        <Field label="Retail price (PKR)" htmlFor="pd-received" hint="The retail price of the part. Updated automatically when parts are received with a price">
+        <Field label="Net to dealer price (PKR)" htmlFor="pd-received" hint="What the dealer pays for the part (the price it is received at). Updated automatically when parts are received with a price">
           <Input id="pd-received" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} />
         </Field>
-        <Field label="Customer price (PKR)" htmlFor="pd-price" hint="The price told to the customer, including sales tax, as on the price list">
-          <Input id="pd-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-        </Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="MRP without sales tax (PKR)" htmlFor="pd-price-ex" hint="Type either price: the other is worked out">
+            <Input id="pd-price-ex" inputMode="decimal" value={priceEx} onChange={(e) => typeWithout(e.target.value)} />
+          </Field>
+          <Field label="Final MRP with sales tax (PKR)" htmlFor="pd-price" hint={taxOf == null ? 'Including 18% sales tax, as on the price list' : `Sales tax @ 18%: ${formatMoney(String(taxOf))}`}>
+            <Input id="pd-price" inputMode="decimal" value={price} onChange={(e) => typeWith(e.target.value)} />
+          </Field>
+        </div>
         <Field label="Vehicle" htmlFor="pd-models" required hint="Tick the vehicle name (every vehicle this part is for)">
           <div id="pd-models" className="flex flex-wrap gap-x-4 gap-y-1">
             {models.map((m) => (

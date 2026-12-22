@@ -63,7 +63,7 @@ export default function NewEstimatePage() {
     if (!dealershipId) next.dealershipId = 'Choose the dealership';
     if (!v.modelId) next.modelId = 'Choose the model';
     if (!v.variant.trim()) next.variant = 'Choose the variant';
-    if (!workType) next.workType = 'Type what the estimate is for';
+    if (!workType) next.workType = 'Type what the quotation is for';
     setErrors(next);
     if (Object.keys(next).length) return;
     const model = models.find((m) => m.value === v.modelId)?.label;
@@ -87,7 +87,7 @@ export default function NewEstimatePage() {
           workType,
         },
       }).unwrap();
-      toast.success(`Estimate ${e.estimateNo} created: ${pm ? 'choose the periodic service' : 'add the parts and services'}`);
+      toast.success(`Quotation ${e.estimateNo} created: ${pm ? 'choose the periodic service' : 'add the parts and services'}`);
       navigate(`/service/estimates/${e.id}${pm ? '?pm=1' : ''}`);
     } catch (err) {
       const issues = apiFieldErrors(err);
@@ -98,7 +98,7 @@ export default function NewEstimatePage() {
 
   return (
     <>
-      <PageHeader title="New estimate" subtitle="A price for the customer, without a job card. Add the parts and the services next; the store can price the parts too." />
+      <PageHeader title="New quotation" subtitle="A price for the customer, without a job card. Add the parts and the services next; the store can price the parts too." />
       <Section title="Customer">
         <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           {dealerships.length > 1 && (
@@ -125,7 +125,7 @@ export default function NewEstimatePage() {
           <Field label="Contact (mobile)" htmlFor="ne-mobile" required error={errors.customerMobile}>
             <Input id="ne-mobile" type="tel" inputMode="tel" maxLength={16} value={v.customerMobile} onChange={(e) => setV((s) => ({ ...s, customerMobile: digitsOnly(e.target.value) }))} placeholder="03001234567" invalid={!!errors.customerMobile} />
           </Field>
-          <Field label="Estimate for" htmlFor="ne-work" error={errors.workType} hint={pm ? 'The service (5,000 km, 10,000 km ...) is chosen on the next page' : work === OTHER ? 'Type it: it is offered in this list on the next estimates' : 'Add the parts and the labour on the next page'}>
+          <Field label="Quotation for" htmlFor="ne-work" error={errors.workType} hint={pm ? 'The service (5,000 km, 10,000 km ...) is chosen on the next page' : work === OTHER ? 'Type it: it is offered in this list on the next estimates' : 'Add the parts and the labour on the next page'}>
             <Select id="ne-work" value={work} onChange={(e) => setWork(e.target.value)}>
               {workOptions.map((t) => (
                 <option key={t} value={t}>

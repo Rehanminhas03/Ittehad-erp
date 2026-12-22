@@ -8,7 +8,7 @@ import { FloatingList } from './FloatingList';
  * Search the parts catalogue by part number or name and pick one. The list shows the price-list price,
  * so the storekeeper sees what they are choosing.
  */
-export function PartPicker({ onPick, placeholder = 'Search part number or name, then choose…' }: { onPick: (p: Part) => void; placeholder?: string }) {
+export function PartPicker({ onPick, placeholder = 'Search part number or name, then choose…', autoFocus }: { onPick: (p: Part) => void; placeholder?: string; autoFocus?: boolean }) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -35,6 +35,7 @@ export function PartPicker({ onPick, placeholder = 'Search part number or name, 
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
+        autoFocus={autoFocus}
         placeholder={placeholder}
         autoComplete="off"
         aria-label="Search the parts catalogue"

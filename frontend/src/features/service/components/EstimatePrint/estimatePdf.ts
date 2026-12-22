@@ -19,8 +19,8 @@ export async function buildEstimatePdf(d: { estimate: Estimate; lines: EstimateL
   const text = writer(doc);
   let y = await drawWorkshopLetterhead(doc, brand);
 
-  text('Repair Estimate', 105, y + 4, { bold: true, size: 18, align: 'center' });
-  text(`EST NO -${estNumber(e.estimateNo)}`, 105, y + 12, { bold: true, size: 13, color: [120, 120, 120], align: 'center' });
+  text('Quotation', 105, y + 4, { bold: true, size: 18, align: 'center' });
+  text(`QUOTATION NO -${estNumber(e.estimateNo)}`, 105, y + 12, { bold: true, size: 13, color: [120, 120, 120], align: 'center' });
   y += 20;
 
   y = fieldGrid(doc, y, [
@@ -99,5 +99,5 @@ export async function buildEstimatePdf(d: { estimate: Estimate; lines: EstimateL
   sign('Serv. Adv Signature', M, 40);
   sign('Customer Signature', M + 70, 40);
 
-  return { doc, fileName: `Repair estimate ${e.estimateNo}.pdf` };
+  return { doc, fileName: `Quotation ${e.estimateNo}.pdf` };
 }

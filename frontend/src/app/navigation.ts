@@ -105,7 +105,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Appointments', to: '/service/appointments', any: ['service.reminders.view'] },
       { label: 'Service visits', to: '/service/visits', any: ['service.visits.view', 'service.visits.view_own'] },
       { label: 'Job cards', to: '/service/job-cards', any: ['service.job_cards.view'] },
-      { label: 'Estimates', to: '/service/estimates', any: ['service.estimates.view', 'service.estimates.view_own'] },
+      { label: 'Quotations', to: '/service/estimates', any: ['service.estimates.view', 'service.estimates.view_own'] },
       { label: 'Service schedules', to: '/service/setup/schedules', any: ['service.setup.view'] },
       { label: 'Inspection checklist', to: '/service/setup/checklist', any: ['service.setup.view'] },
     ],
@@ -116,7 +116,7 @@ const ALL_SECTIONS: NavSection[] = [
     module: 'parts',
     items: [
       { label: 'Store stock', to: '/parts/inventory', any: ['parts.stock.view'] },
-      { label: 'Estimates', to: '/service/estimates', any: ['service.estimates.store_view'] },
+      { label: 'Quotations', to: '/service/estimates', any: ['service.estimates.store_view'] },
       { label: 'Receive parts', to: '/parts/receive', any: ['parts.receipts.create'] },
       { label: 'Parts requests', to: '/parts/requests?kind=request', any: ['parts.requests.view'] },
       { label: 'Part returns (from the workshop)', to: '/parts/requests?kind=return', any: ['parts.receipts.view'] },

@@ -305,6 +305,8 @@ export const PriceChangeBody = z
   })
   .openapi('PriceChangeRequest');
 export const PriceChangeResultSchema = z.object({ changed: z.number().int() }).openapi('PriceChangeResult');
+/** Deleting an item: gone for good when it was never used; otherwise taken off the catalogue (inactive), its history kept. */
+export const PartRemovedSchema = z.object({ deleted: z.boolean(), deactivated: z.boolean() }).openapi('PartRemoved');
 
 export const OpenJobCardSchema = z
   .object({

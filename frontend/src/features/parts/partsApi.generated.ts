@@ -78,6 +78,13 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Store"],
       }),
+      removePart: build.mutation<RemovePartApiResponse, RemovePartApiArg>({
+        query: (queryArg) => ({
+          url: `/api/parts/store/parts/${queryArg.id}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["Store"],
+      }),
       changePrices: build.mutation<ChangePricesApiResponse, ChangePricesApiArg>(
         {
           query: (queryArg) => ({
@@ -1062,6 +1069,10 @@ export type ChangePartApiArg = {
   id: number;
   managePartUpdate: ManagePartUpdate;
 };
+export type RemovePartApiResponse = /** status 200 Success */ PartRemoved;
+export type RemovePartApiArg = {
+  id: number;
+};
 export type ChangePricesApiResponse =
   /** status 200 Success */ PriceChangeResult;
 export type ChangePricesApiArg = {
@@ -1727,6 +1738,10 @@ export type ManagePartUpdate = {
   purchasePrice?: string;
   isActive?: boolean;
   modelIds?: number[];
+};
+export type PartRemoved = {
+  deleted: boolean;
+  deactivated: boolean;
 };
 export type PriceChangeResult = {
   changed: number;
@@ -2444,6 +2459,7 @@ export const {
   useImportPartsMutation,
   useAddPartMutation,
   useChangePartMutation,
+  useRemovePartMutation,
   useChangePricesMutation,
   useListPartVehicleModelsQuery,
   useLazyListPartVehicleModelsQuery,

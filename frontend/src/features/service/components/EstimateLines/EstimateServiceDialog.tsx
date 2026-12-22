@@ -62,7 +62,7 @@ export function EstimateServiceDialog({ estimate, firstSort, onClose }: { estima
       if (tax > 0) await line('labour', `Sales tax ${TAX_PERCENT}% on service charges`, null, '1', String(tax));
       for (const r of on) await line('part', r.description, r.partNo, r.quantity.trim(), String(r.price), r.discount.replace('%', '').trim() || '0');
       for (const t of tasks.filter((x) => !unticked.has(x))) await line('labour', t, null, '1', '0');
-      toast.success('Service added to the estimate');
+      toast.success('Service added to the quotation');
       onClose();
     } catch (e) {
       toast.error(e);
@@ -83,14 +83,14 @@ export function EstimateServiceDialog({ estimate, firstSort, onClose }: { estima
             Cancel
           </Button>
           <Button loading={saving} disabled={!serviceId} onClick={() => void submit()}>
-            Add to the estimate
+            Add to the quotation
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         {!modelId ? (
-          <p className="text-sm text-slate-600">{loadingServices ? 'Loading…' : 'The services are listed for the car model: choose the model on the estimate first.'}</p>
+          <p className="text-sm text-slate-600">{loadingServices ? 'Loading…' : 'The services are listed for the car model: choose the model on the quotation first.'}</p>
         ) : (
           <Field label="Which service" htmlFor="es-service">
             <Select id="es-service" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>

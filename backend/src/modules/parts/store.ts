@@ -103,6 +103,38 @@ export async function updateManagedPart(ctx: EntityCtx, id: number, input: z.out
   return row;
 }
 
+/**
+ * Delete an item. One never received, issued, requested or ordered is deleted for good (with its empty stock rows);
+ * one with stock or any history cannot be erased without losing that history, so it is taken off the catalogue
+ * instead: inactive, no longer offered on the price list, estimates or job cards.
+ */
+export async function removeManagedPart(ctx: EntityCtx, id: number) {
+  const before = await ctx.tx.part.findFirst({ where: { id } });
+  if (!before) throw notFound('Part not found');
+  await assertBrandRight(ctx, before.brand);
+  const [{ used } = { used: true }] = await query<{ used: boolean }>(
+    ctx.tx,
+    sql`select (exists (select 1 from parts.inventory_transaction where part_id = ${id})
+              or exists (select 1 from parts.goods_receipt_line where part_id = ${id})
+              or exists (select 1 from parts.purchase_order_line where part_id = ${id})
+              or exists (select 1 from parts.parts_request_line where part_id = ${id})
+              or exists (select 1 from parts.stock_adjustment_line where part_id = ${id})
+              or exists (select 1 from parts.stock_transfer_line where part_id = ${id})
+              or exists (select 1 from parts.stock_item where part_id = ${id} and quantity_on_hand <> 0)) as used`,
+  );
+  if (!used) {
+    await ctx.tx.stockItem.deleteMany({ where: { partId: id } });
+    await ctx.tx.part.delete({ where: { id } });
+    await ctx.audit({ entityType: 'parts.part', entityId: id, action: 'delete', dealershipId: null, branchId: null, changes: { partNo: before.partNo, description: before.description } });
+    return { deleted: true, deactivated: false };
+  }
+  if (before.isActive) {
+    await ctx.tx.part.update({ where: { id }, data: { isActive: false, updatedById: ctx.access.userId } });
+    await ctx.audit({ entityType: 'parts.part', entityId: id, action: 'update', dealershipId: null, branchId: null, changes: { isActive: { from: true, to: false } } });
+  }
+  return { deleted: false, deactivated: true };
+}
+
 /** Raise (+) or lower (−) the prices of a brand's parts, optionally one category, by a percentage. */
 export async function changePrices(ctx: EntityCtx, input: z.output<typeof PriceChangeBody>) {
   await assertBrandRight(ctx, input.brand);

@@ -52,6 +52,7 @@ import {
   PurchaseReportSchema,
   SaleReportRowSchema,
   PriceChangeResultSchema,
+  PartRemovedSchema,
   GoodsReceiptLineSchema,
   GoodsReceiptSchema,
   IssueBody,
@@ -157,6 +158,16 @@ const storeDesk = new ApiRouter('/parts/store', 'Store')
     body: ManagePartUpdate,
     response: PartSchema,
     handler: async (ctx) => (await store.updateManagedPart(ctx, ctx.params.id, ctx.body)) as never,
+  })
+  .route({
+    method: 'delete',
+    path: '/parts/:id',
+    operationId: 'removePart',
+    summary: 'Store manager: delete an item (one that was never used is deleted; one with stock or history is taken off the catalogue, its history kept)',
+    permission: P.catalogManage,
+    params: IdParam,
+    response: PartRemovedSchema,
+    handler: (ctx) => store.removeManagedPart(ctx, ctx.params.id),
   })
   .route({
     method: 'post',

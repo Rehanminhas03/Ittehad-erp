@@ -16,6 +16,7 @@ export const partsApi = enhancedApi
       addPart: { invalidatesTags: ['Part', 'Store'] },
       changePart: { invalidatesTags: ['Part', 'Store'] },
       changePrices: { invalidatesTags: ['Part', 'Store'] },
+      removePart: { invalidatesTags: ['Part', 'Store'] },
       receiveGoods: { invalidatesTags: ['PurchaseOrder', 'GoodsReceipt', ...STOCK] },
       transitionPurchaseOrder: { invalidatesTags: ['PurchaseOrder'] },
       createPartsRequest: { invalidatesTags: ['PartsRequest'] },
