@@ -6,15 +6,14 @@ import { ServiceCallPanel } from '@/features/service';
 import { TodayPanel } from './TodayPanel';
 import { DateRangePicker, type DateRange, lastDays, rangeLabel } from '@/shared/components';
 import { PpfBayPanel } from '../ppf/PpfDashboard';
-import { Button, Dialog, Select, StatusBadge } from '@/shared/components/ui';
-import { useAuth, usePermission, useToast } from '@/shared/hooks';
+import { Button, Select, StatusBadge } from '@/shared/components/ui';
+import { useAuth, usePermission } from '@/shared/hooks';
 import { cn, formatDate, formatMoney, humanize } from '@/shared/lib';
 import { labelOf, LEAD_SOURCES, LEAD_STATES, ORDER_STATES, P, showsVisited } from '../permissions';
 import {
   type Lead,
   type SalesOrder,
   type StockVehicle,
-  useDeliverOrderMutation,
   useGetSalesDashboardQuery,
   useGetSalesTeamReportQuery,
   useListLeadsQuery,
@@ -28,7 +27,7 @@ import { MonthRecord } from './MonthRecord';
 import { useSalespersonOptions } from '../team/useSalespersonOptions';
 import { ActionNeeded } from '../actions';
 import { VehicleReceivedButton } from '../stock/VehicleReceived';
-import { HandOverForm } from '../deliveries/components/HandOverForm';
+import { DeliverDialog } from '../orders/components/OrderLogistics';
 import { ExportButtons } from '../exports/ExportButtons';
 
 // Validated categorical slots (dataviz reference palette): slot 1 blue, slot 2 orange.
@@ -136,30 +135,9 @@ const usePhone = () =>
     () => window.matchMedia(PHONE).matches,
   );
 
-/** The hand-over, opened straight from the dashboard. */
+/** The hand-over, opened straight from the dashboard (the PDI is asked first when it is not clear). */
 function DeliverCarDialog({ car, onClose }: { car: StockVehicle; onClose: () => void }) {
-  const toast = useToast();
-  const [deliver, { isLoading }] = useDeliverOrderMutation();
-  return (
-    <Dialog open onClose={onClose} size="lg" title={`Mark as delivered — ${car.customerName ?? car.orderNo}`}>
-      <HandOverForm
-        orderId={car.orderId!}
-        customerName={car.customerName}
-        submitLabel="Mark as delivered"
-        loading={isLoading}
-        onCancel={onClose}
-        onSubmit={async (request) => {
-          try {
-            await deliver({ id: car.orderId!, completeDeliveryRequest: request }).unwrap();
-            toast.success('Car delivered: the order is closed and the customer is the owner');
-            onClose();
-          } catch (e) {
-            toast.error(e);
-          }
-        }}
-      />
-    </Dialog>
-  );
+  return <DeliverDialog orderId={car.orderId!} title={car.customerName ?? car.orderNo ?? ''} customerName={car.customerName} onClose={onClose} />;
 }
 
 const orderColumns = [
@@ -210,6 +188,9 @@ export function SalesDashboard() {
   const incomingCars = useListStockVehiclesQuery({ incoming: 'true', pageSize: 8, sort: '-createdAt' }, { skip: layout !== 'delivery' });
   // …and the cars that have arrived and are not delivered yet (they leave this list when handed over).
   const arrivedCars = useListStockVehiclesQuery({ arrived: 'true', pageSize: 8, sort: '-updatedAt' }, { skip: layout !== 'delivery' });
+  // Received cars whose PDI is pending or has an issue: they cannot be delivered until it is done.
+  const showPdi = (layout === 'delivery' || layout === 'admin' || layout === 'manager') && perm.can(P.stockView);
+  const pdiOpenCars = useListStockVehiclesQuery({ pdiOpen: 'true', pageSize: 1 }, { skip: !showPdi });
   const recordsOrders = useListSalesOrdersQuery(
     { pageSize: 6, live: 'true' as const, sort: '-createdAt', salespersonId: person ?? undefined },
     { skip: layout !== 'delivery' && layout !== 'manager' },
@@ -323,6 +304,33 @@ export function SalesDashboard() {
         <div className="flex flex-wrap items-center gap-2">
           {/* The Delivery Team marks an arrived car (already in the system) received, with its PDI. */}
           {layout === 'delivery' && <VehicleReceivedButton />}
+          {/* Straight to the two Delivery status tabs: the cars on their way, and the cars received. */}
+          {layout === 'delivery' && (
+            <>
+              <Link to="/sales/delivery-status?range=all&stage=in_transit">
+                <Button variant="secondary">Cars on the way (in transit)</Button>
+              </Link>
+              <Link to="/sales/delivery-status?range=all&stage=received">
+                <Button variant="secondary">Cars received</Button>
+              </Link>
+            </>
+          )}
+          {/* The received cars whose PDI is pending or not clear, one click away. */}
+          {showPdi && (
+            <Link to="/sales/stock?pdiOpen=true">
+              <Button variant="secondary">
+                PDI pending / issues
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+                    pdiOpenCars.data?.total ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500',
+                  )}
+                >
+                  {pdiOpenCars.data?.total ?? 0}
+                </span>
+              </Button>
+            </Link>
+          )}
           {/* Log a walk-in or a call straight from the dashboard (everyone who logs leads). */}
           {perm.can(P.leadsCreate) && (
             <Link to="/sales/leads/new">

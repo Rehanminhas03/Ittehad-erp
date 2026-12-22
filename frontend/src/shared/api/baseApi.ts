@@ -52,8 +52,12 @@ export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, Fetch
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  // Cached data survives navigation (e.g. switching role dashboards) for 5 minutes without refetching.
+  // Cached data is shown at once when a page is opened again, and refreshed behind it when older than
+  // 10 seconds; also when the window gets focus again or the connection comes back. Changes saved by
+  // others arrive over the live connection (see LiveNotifications: "data:changed").
   keepUnusedDataFor: 300,
-  refetchOnMountOrArgChange: false,
+  refetchOnMountOrArgChange: 10,
+  refetchOnFocus: true,
+  refetchOnReconnect: true,
   endpoints: () => ({}),
 });

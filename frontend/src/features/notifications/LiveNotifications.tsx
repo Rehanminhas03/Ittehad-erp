@@ -6,6 +6,14 @@ import { cn } from '@/shared/lib';
 import { BellIcon, CheckIcon } from './icons';
 import { enhancedApi, type Notification, useMarkNotificationReadMutation } from './notificationsApi';
 import { timeAgo } from './time';
+import { baseApi } from '@/shared/api/baseApi';
+
+/** Every cached response is marked stale: what is on screen reloads quietly, the rest on its next open. */
+const refreshAll = () => (dispatch: (a: unknown) => unknown, getState: () => unknown) => {
+  const tags = (getState() as { api: { provided: { tags: Record<string, unknown> } } }).api.provided.tags;
+  const types = Object.keys(tags);
+  if (types.length) dispatch(baseApi.util.invalidateTags(types as never));
+};
 
 const SHOW_FOR_MS = 8000;
 const MAX_ON_SCREEN = 3;
@@ -54,9 +62,19 @@ export function LiveNotifications() {
         setTimeout(() => dismiss(notification.id), SHOW_FOR_MS),
       );
     });
+    // Someone saved a change: refresh what is on screen (a burst of saves refreshes once).
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    socket.on('data:changed', () => {
+      if (pending) return;
+      pending = setTimeout(() => {
+        pending = null;
+        dispatch(refreshAll());
+      }, 1500);
+    });
     // Back online after a drop: catch up on anything missed.
     socket.on('connect', () => dispatch(enhancedApi.util.invalidateTags(['Notification'])));
     return () => {
+      if (pending) clearTimeout(pending);
       socketRef.current = null;
       socket.disconnect();
     };

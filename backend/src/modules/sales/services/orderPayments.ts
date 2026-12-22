@@ -44,11 +44,20 @@ export async function orderPayments(ctx: EntityCtx, orderId: number) {
       bank: r.bank,
       // Dates come back as 'YYYY-MM-DD' text (see db/resultExtension).
       receivedOn: String(r.receivedOn).slice(0, 10),
+      paidOn: r.paidOn ? String(r.paidOn).slice(0, 10) : null,
       note: r.note,
       createdAt: r.createdAt,
       createdByName: r.createdById ? (nameOf.get(r.createdById) ?? null) : null,
     })),
   };
+}
+
+/** CPR: the day the tax was paid at the bank (never in the future); other payments have none. */
+const paidOnOf = (input: { kind: string; paidOn?: string | null }) => (input.kind === 'cpr' && input.paidOn ? new Date(`${input.paidOn}T00:00:00Z`) : null);
+function assertPaidOn(input: { kind: string; paidOn?: string | null }) {
+  if (input.kind === 'cpr' && input.paidOn && input.paidOn > pakistanToday()) {
+    throw validationError([{ in: 'body', path: 'paidOn', message: 'The payment date cannot be in the future' }]);
+  }
 }
 
 /** What has been received against an order (for the clearance check). */
@@ -63,6 +72,7 @@ export async function addOrderPayment(ctx: EntityCtx, orderId: number, input: z.
   if (o.status === 'cancelled') throw conflict('This order is cancelled');
   if (input.kind === 'installment') throw conflict('EMI instalments are recorded by marking their cheque realized in the EMI section');
   if (input.receivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The payment date cannot be in the future' }]);
+  assertPaidOn(input);
   const after = addMoney(await receivedOn(ctx, orderId), input.amount);
   if (cmpMoney(after, money(o.totalAmount)) > 0) {
     throw validationError([{ in: 'body', path: 'amount', message: `More than the order total (${money(o.totalAmount)}): check the amount` }]);
@@ -77,6 +87,7 @@ export async function addOrderPayment(ctx: EntityCtx, orderId: number, input: z.
       reference: input.reference ?? null,
       bank: input.bank ?? null,
       receivedOn: new Date(`${input.receivedOn}T00:00:00Z`),
+      paidOn: paidOnOf(input),
       note: input.note ?? null,
       createdById: ctx.access.userId,
     },
@@ -120,11 +131,11 @@ export async function updateOrderPayment(ctx: EntityCtx, orderId: number, paymen
   const o = await orders.findVisible(ctx, orderId, { lock: true });
   if (!canPay(ctx, o)) throw forbidden('Only the Sales Admin changes payments');
   if (o.status === 'cancelled') throw conflict('This order is cancelled');
-  if (o.clearanceStatus === 'approved') throw conflict('The car is already cleared for delivery: payments can no longer be changed');
   const p = await ctx.tx.orderPayment.findFirst({ where: { id: paymentId, salesOrderId: orderId } });
   if (!p) throw notFound('Payment');
   if (p.kind === 'installment' || input.kind === 'installment') throw conflict(INSTALMENT_FROM_EMI);
   if (input.receivedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The payment date cannot be in the future' }]);
+  assertPaidOn(input);
   const others = subMoney(await receivedOn(ctx, orderId), money(p.amount));
   if (cmpMoney(addMoney(others, input.amount), money(o.totalAmount)) > 0) {
     throw validationError([{ in: 'body', path: 'amount', message: `More than the order total (${money(o.totalAmount)}): check the amount` }]);
@@ -138,6 +149,7 @@ export async function updateOrderPayment(ctx: EntityCtx, orderId: number, paymen
       reference: input.reference ?? null,
       bank: input.bank ?? null,
       receivedOn: new Date(`${input.receivedOn}T00:00:00Z`),
+      paidOn: paidOnOf(input),
       note: input.note ?? null,
     },
     select: { id: true },
@@ -163,7 +175,6 @@ export async function updateOrderPayment(ctx: EntityCtx, orderId: number, paymen
 export async function removeOrderPayment(ctx: EntityCtx, orderId: number, paymentId: number) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
   if (!canPay(ctx, o)) throw forbidden('Only the Sales Admin records payments');
-  if (o.clearanceStatus === 'approved') throw conflict('The car is already cleared for delivery: payments can no longer be removed');
   const p = await ctx.tx.orderPayment.findFirst({ where: { id: paymentId, salesOrderId: orderId } });
   if (!p) throw notFound('Payment');
   if (p.kind === 'installment') throw conflict(INSTALMENT_FROM_EMI);

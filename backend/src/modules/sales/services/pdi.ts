@@ -55,10 +55,12 @@ export async function savePdi(ctx: EntityCtx, order: Row, input: z.output<typeof
 /** Delivery Team: record or correct the PDI once the car is at the dealership. */
 export async function recordPdi(ctx: EntityCtx, orderId: number, input: z.output<typeof PdiBody>) {
   const o = await orders.findVisible(ctx, orderId, { lock: true });
-  if (!orders.canOnRow(ctx.access, o, P.ordersAllocate)) throw forbidden('Only the Delivery Team records the PDI');
+  if (!orders.canOnRow(ctx.access, o, P.ordersAllocate) && !orders.canOnRow(ctx.access, o, P.deliveriesComplete)) {
+    throw forbidden('Only the Delivery Team or the Sales Admin records the PDI');
+  }
   if (!o.vehicleId) throw conflict('There is no car on this order yet');
   const car = await ctx.tx.vehicle.findFirst({ where: { id: o.vehicleId as number }, select: { status: true } });
-  if (!car || !['received', 'ready_for_delivery'].includes(car.status)) throw conflict('Record the PDI once the car is received (or ready for delivery)');
+  if (!car || !['received', 'ready_for_delivery', 'delivered'].includes(car.status)) throw conflict('Record the PDI once the car is received (or ready for delivery)');
   await savePdi(ctx, o, input);
   return getPdi(ctx, orderId);
 }

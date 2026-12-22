@@ -16,7 +16,8 @@ export const LEAD_STATES = ['new', 'follow_up', 'visited', 'converted', 'process
 /** Individual customer, or a company (corporate order: company name, the contact's designation, purchase order). */
 export const CUSTOMER_TYPES = ['individual', 'corporate'] as const;
 /** Payments against a sales order: the booking amount, part payments, the final payment. */
-export const ORDER_PAYMENT_KINDS = ['booking', 'partial', 'final', 'down_payment', 'installment'] as const;
+/** cpr: the CPR (computerized payment receipt) of the tax the customer paid at the bank. */
+export const ORDER_PAYMENT_KINDS = ['booking', 'partial', 'final', 'down_payment', 'installment', 'cpr'] as const;
 /** EMI order: the two TPL pay orders (Steps 3 and 4) and the instalment cheques. */
 export const EMI_PAYMENT_KINDS = ['tpl_insurance', 'tpl_guarantee', 'installment'] as const;
 /** An instalment cheque: waiting for its date, realized (cleared), or bounced. */
@@ -46,6 +47,8 @@ export const FOLLOW_UP_OUTCOMES = ['interested', 'not_interested', 'visited'] as
 /** At conversion: part of the price (a booking amount; the rest before delivery), the full price, or EMI (Easy Drive instalments). */
 export const PAYMENT_TYPES = ['partial', 'full', 'emi'] as const;
 export const PAYMENT_INSTRUMENTS = ['pay_order', 'bank_draft', 'cheque', 'online_transfer', 'cash'] as const;
+/** An order payment may also be a CPR (its number is the reference). */
+export const ORDER_PAYMENT_INSTRUMENTS = [...PAYMENT_INSTRUMENTS, 'cpr'] as const;
 export const ORDER_TYPES = ['pbo', 'cbo'] as const;
 export const ORDER_STATES = ['draft', 'submitted', 'approved', 'delivered', 'cancelled'] as const;
 export const DELIVERY_STATES = ['scheduled', 'delivered', 'cancelled'] as const;

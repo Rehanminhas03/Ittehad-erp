@@ -2257,6 +2257,8 @@ model OrderPayment {
   reference    String?
   bank         String?
   receivedOn   DateTime   @map("received_on") @db.Date
+  /// CPR: the day the tax was paid at the bank (received_on is the day the CPR was received)
+  paidOn       DateTime?  @map("paid_on") @db.Date
   note         String?
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   createdById  BigInt?    @map("created_by_id")

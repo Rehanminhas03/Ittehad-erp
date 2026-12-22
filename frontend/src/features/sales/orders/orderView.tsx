@@ -30,7 +30,7 @@ import { ExportButtons } from '../exports/ExportButtons';
 import { useOrderSalespersonOptions } from '../team/useSalespersonOptions';
 import { PaymentTypeBadge } from '../leads/components/PaymentTypeBadge';
 import { OrderEmi } from '../emi/OrderEmi';
-import { OrderLogistics } from './components/OrderLogistics';
+import { OrderLogistics, OrderTopActions } from './components/OrderLogistics';
 import { OrderDeliveryDocs } from './components/OrderDeliveryDocs';
 import { OrderPdi } from './components/OrderPdi';
 import { OrderStatusSummary } from './components/OrderStatusSummary';
@@ -167,6 +167,8 @@ export const orderView: EntityViewConfig<SalesOrder> = {
   detail: {
     title: (o) => o.orderNo,
     subtitle: (o) => `${o.customerName ?? ''} · ${o.modelName ?? ''}`,
+    // Mark received / Mark as delivered at the top too: on a phone the Logistics section is far down.
+    actions: (o) => <OrderTopActions order={o} />,
     fields: [
       { label: 'Status', value: (o) => <span className="inline-flex flex-wrap gap-1"><StatusBadge status={o.status} label={orderStatusLabel(o)} /><ProcessingBadge status={o.status} /></span> },
       { label: 'PBO number', value: (o) => o.pboNo },

@@ -172,6 +172,7 @@ export const ORDER_PAYMENT_KINDS = [
   { value: 'final', label: 'Final payment' },
   { value: 'down_payment', label: 'Down payment (EMI)' },
   { value: 'installment', label: 'EMI instalment' },
+  { value: 'cpr', label: 'CPR' },
 ];
 export const CLEARANCE_LABELS: Record<string, { label: string; tone: 'gray' | 'amber' | 'green' | 'red' }> = {
   none: { label: 'Not requested', tone: 'gray' },

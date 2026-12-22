@@ -22,9 +22,11 @@ export function OrderPdi({ orderId, dealershipId, branchId, hasCar }: { orderId:
 
   if (!hasCar || isError) return null;
   const atDealership = data?.carStatus === 'received' || data?.carStatus === 'ready_for_delivery';
+  // The PDI can still be corrected once the car is delivered.
+  const canUpdate = atDealership || data?.carStatus === 'delivered';
   // Before the car arrives there is nothing to show yet.
   if (!isLoading && !data?.recorded && !atDealership && data?.carStatus !== 'delivered') return null;
-  const canRecord = atDealership && perm.canIn(P.ordersAllocate, dealershipId, branchId);
+  const canRecord = canUpdate && (perm.canIn(P.ordersAllocate, dealershipId, branchId) || perm.canIn(P.deliveriesComplete, dealershipId, branchId));
 
   return (
     <Section compact

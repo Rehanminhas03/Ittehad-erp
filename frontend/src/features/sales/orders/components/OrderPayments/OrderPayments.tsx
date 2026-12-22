@@ -8,6 +8,9 @@ import { formatDate, formatMoney } from '@/shared/lib';
 import { labelOf, ORDER_PAYMENT_KINDS, P, PAYMENT_INSTRUMENTS } from '../../../permissions';
 import { type SalesOrder, useAddOrderPaymentMutation, useClearOrderBalanceMutation, useUpdateOrderPaymentMutation, useListOrderPaymentsQuery, useRemoveOrderPaymentMutation } from '../../../salesApi';
 
+/** A CPR is recorded with its own instrument (not in the general list of instruments). */
+const instrumentLabel = (v: string) => (v === 'cpr' ? 'CPR' : labelOf(PAYMENT_INSTRUMENTS, v));
+
 /**
  * Payments against the order: the booking amount, part payments and the final payment (Sales Admin).
  * Everyone who sees the order sees the total, what has been received and the balance still due.
@@ -41,9 +44,13 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the order opens
   }, [wanted, canRecord]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const blank = { kind: emi ? 'down_payment' : 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), note: '', reason: '' };
+  const blank = { kind: emi ? 'down_payment' : 'partial', amount: '', instrument: 'pay_order', reference: '', bank: '', receivedOn: karachiToday(), paidOn: '', note: '', reason: '' };
   const [v, setV] = useState(blank);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
+  // CPR: the instrument is the CPR itself; leaving CPR goes back to a pay order.
+  const cpr = v.kind === 'cpr';
+  const setKind = (e: { target: { value: string } }) =>
+    setV((s) => ({ ...s, kind: e.target.value, instrument: e.target.value === 'cpr' ? 'cpr' : s.instrument === 'cpr' ? 'pay_order' : s.instrument }));
   const balance = Number(data?.balance ?? 0);
 
   return (
@@ -105,23 +112,25 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
               {data.items.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="flex flex-wrap items-center gap-2">
-                    <Badge tone={p.kind === 'final' || p.kind === 'installment' ? 'green' : p.kind === 'booking' || p.kind === 'down_payment' ? 'blue' : 'gray'}>{labelOf(ORDER_PAYMENT_KINDS, p.kind)}</Badge>
+                    <Badge tone={p.kind === 'final' || p.kind === 'installment' ? 'green' : p.kind === 'booking' || p.kind === 'down_payment' ? 'blue' : p.kind === 'cpr' ? 'amber' : 'gray'}>{labelOf(ORDER_PAYMENT_KINDS, p.kind)}</Badge>
                     <span className="font-semibold text-slate-900">{formatMoney(p.amount)}</span>
                     <span className="text-slate-600">
-                      {[labelOf(PAYMENT_INSTRUMENTS, p.instrument), p.reference, p.bank].filter(Boolean).join(' · ')}
+                      {p.kind === 'cpr'
+                        ? [p.reference ? `CPR no. ${p.reference}` : 'CPR', p.bank, p.paidOn ? `paid ${formatDate(p.paidOn)}` : null].filter(Boolean).join(' · ')
+                        : [instrumentLabel(p.instrument), p.reference, p.bank].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   <span className="flex items-center gap-2 text-xs text-slate-500">
-                    {formatDate(p.receivedOn)}
+                    {p.kind === 'cpr' ? `CPR received ${formatDate(p.receivedOn)}` : formatDate(p.receivedOn)}
                     {p.createdByName ? ` · by ${p.createdByName}` : ''}
-                    {canRecord && order.clearanceStatus !== 'approved' && p.kind !== 'installment' && (
+                    {canRecord && p.kind !== 'installment' && (
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => {
                           setEditingId(p.id);
                           setErrors({});
-                          setV({ kind: p.kind, amount: String(Number(p.amount)), instrument: p.instrument, reference: p.reference ?? '', bank: p.bank ?? '', receivedOn: p.receivedOn, note: p.note ?? '', reason: '' });
+                          setV({ kind: p.kind, amount: String(Number(p.amount)), instrument: p.instrument, reference: p.reference ?? '', bank: p.bank ?? '', receivedOn: p.receivedOn, paidOn: p.paidOn ?? '', note: p.note ?? '', reason: '' });
                           setOpen(true);
                           setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
                         }}
@@ -129,7 +138,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
                         Edit
                       </Button>
                     )}
-                    {canRecord && order.clearanceStatus !== 'approved' && p.kind !== 'installment' && (
+                    {canRecord && p.kind !== 'installment' && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -158,7 +167,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
         <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-3">
           {editingId !== null && <p className="text-sm font-semibold text-slate-900 sm:col-span-3">Correct this payment</p>}
           <Field label="Payment" htmlFor="op-kind" required>
-            <Select id="op-kind" value={v.kind} onChange={set('kind')}>
+            <Select id="op-kind" value={v.kind} onChange={setKind}>
               {kinds.map((k) => (
                 <option key={k.value} value={k.value}>
                   {k.label}
@@ -169,19 +178,25 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
           <Field label="Amount (PKR)" htmlFor="op-amount" required error={errors.amount} hint={balance > 0 ? `Balance due: ${formatMoney(String(balance))}` : undefined}>
             <Input id="op-amount" inputMode="decimal" value={v.amount} onChange={set('amount')} invalid={!!errors.amount} placeholder="e.g. 2500000" />
           </Field>
-          <Field label="Received on" htmlFor="op-date" required error={errors.receivedOn}>
+          <Field label={cpr ? 'CPR received on' : 'Received on'} htmlFor="op-date" required error={errors.receivedOn}>
             <Input id="op-date" type="date" max={karachiToday()} value={v.receivedOn} onChange={set('receivedOn')} />
           </Field>
-          <Field label="Instrument" htmlFor="op-instrument" required>
-            <Select id="op-instrument" value={v.instrument} onChange={set('instrument')}>
-              {PAYMENT_INSTRUMENTS.map((k) => (
-                <option key={k.value} value={k.value}>
-                  {k.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Instrument no. / reference" htmlFor="op-ref" required={v.instrument !== 'cash'} error={errors.reference}>
+          {cpr ? (
+            <Field label="Payment date" htmlFor="op-paid" required error={errors.paidOn} hint="The day the tax was paid at the bank">
+              <Input id="op-paid" type="date" max={karachiToday()} value={v.paidOn} onChange={set('paidOn')} invalid={!!errors.paidOn} />
+            </Field>
+          ) : (
+            <Field label="Instrument" htmlFor="op-instrument" required>
+              <Select id="op-instrument" value={v.instrument} onChange={set('instrument')}>
+                {PAYMENT_INSTRUMENTS.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label={cpr ? 'CPR number' : 'Instrument no. / reference'} htmlFor="op-ref" required={v.instrument !== 'cash'} error={errors.reference}>
             <Input id="op-ref" value={v.reference} onChange={set('reference')} invalid={!!errors.reference} />
           </Field>
           <Field label="Bank" htmlFor="op-bank" required={v.instrument !== 'cash'} error={errors.bank}>
@@ -197,7 +212,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
           )}
           <div className="flex items-end gap-2">
             <Button
-              disabled={!v.amount.trim() || (v.instrument !== 'cash' && (!v.reference.trim() || !v.bank.trim())) || (editingId !== null && v.reason.trim().length < 3)}
+              disabled={!v.amount.trim() || (v.instrument !== 'cash' && (!v.reference.trim() || !v.bank.trim())) || (cpr && !v.paidOn) || (editingId !== null && v.reason.trim().length < 3)}
               loading={adding || updating}
               onClick={async () => {
                 setErrors({});
@@ -208,6 +223,7 @@ export function OrderPayments({ order }: { order: SalesOrder }) {
                   reference: v.reference.trim() || null,
                   bank: v.bank.trim() || null,
                   receivedOn: v.receivedOn,
+                  paidOn: cpr ? v.paidOn || null : null,
                   note: v.note.trim() || null,
                 };
                 try {

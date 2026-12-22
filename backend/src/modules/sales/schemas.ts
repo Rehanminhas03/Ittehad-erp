@@ -21,6 +21,7 @@ import {
   CUSTOMER_TYPES,
   PAYMENT_TYPES,
   ORDER_PAYMENT_KINDS,
+  ORDER_PAYMENT_INSTRUMENTS,
   CLEARANCE_STATES,
   LEAVE_TYPES,
   LEAVE_STATES,
@@ -1603,14 +1604,23 @@ export const TodaySchema = z
 const OrderPaymentBody = z.object({
   kind: z.enum(ORDER_PAYMENT_KINDS),
   amount: Money.refine((v) => Number(v) > 0, 'Enter the amount received'),
-  instrument: z.enum(PAYMENT_INSTRUMENTS),
+  instrument: z.enum(ORDER_PAYMENT_INSTRUMENTS),
+  /** The instrument number; for a CPR, the CPR number. */
   reference: optionalText(60),
   bank: optionalText(80),
+  /** The day the payment was received; for a CPR, the day the CPR was received. */
   receivedOn: isoDate,
+  /** CPR only: the day the tax was paid at the bank. */
+  paidOn: isoDate.nullish(),
   note: optionalText(500),
 });
 // Cash has no number and no bank; every other instrument is recorded with its number or reference, and its bank.
-const instrumentDetails = (v: { instrument: string; reference?: string | null; bank?: string | null }, c: z.core.$RefinementCtx) => {
+// A CPR has its CPR number, its bank and the day it was paid.
+const instrumentDetails = (v: { kind: string; instrument: string; reference?: string | null; bank?: string | null; paidOn?: string | null }, c: z.core.$RefinementCtx) => {
+  if (v.kind === 'cpr' && v.instrument !== 'cpr') c.addIssue({ code: 'custom', path: ['instrument'], message: 'A CPR payment is recorded with the CPR instrument' });
+  if (v.kind !== 'cpr' && v.instrument === 'cpr') c.addIssue({ code: 'custom', path: ['kind'], message: 'Choose CPR as the payment' });
+  if (v.kind === 'cpr' && !v.reference) c.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the CPR number' });
+  if (v.kind === 'cpr' && !v.paidOn) c.addIssue({ code: 'custom', path: ['paidOn'], message: 'Enter the payment date' });
   if (v.instrument !== 'cash' && !v.reference) c.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the instrument number or reference' });
   if (v.instrument !== 'cash' && !v.bank) c.addIssue({ code: 'custom', path: ['bank'], message: 'Choose the bank' });
 };
@@ -1629,10 +1639,11 @@ export const OrderPaymentsSchema = z
         id: Id,
         kind: z.enum(ORDER_PAYMENT_KINDS),
         amount: z.string(),
-        instrument: z.enum(PAYMENT_INSTRUMENTS),
+        instrument: z.enum(ORDER_PAYMENT_INSTRUMENTS),
         reference: z.string().nullable(),
         bank: z.string().nullable(),
         receivedOn: z.string(),
+        paidOn: z.string().nullable(),
         note: z.string().nullable(),
         createdAt: Timestamp,
         createdByName: z.string().nullable(),

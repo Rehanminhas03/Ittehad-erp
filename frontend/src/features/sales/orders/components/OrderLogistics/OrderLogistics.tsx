@@ -8,18 +8,16 @@ import {
   type SalesOrder,
   useAdvanceVehicleStatusMutation,
   useAllocateVehicleMutation,
-  useDeliverOrderMutation,
   useListAllocatableVehiclesQuery,
-  useReceiveIncomingVehicleMutation,
   useReleaseVehicleMutation,
 } from '../../../salesApi';
-import { HandOverForm } from '../../../deliveries/components/HandOverForm';
 import { PdiForm } from '../OrderPdi';
+import { DeliverDialog } from './DeliverDialog';
+import { ReceiveDialog } from './ReceiveDialog';
+import { LIVE_ORDER_STATES as LIVE } from './OrderTopActions';
 
 const labelOf = (status: string) => VEHICLE_STATUSES.find((s) => s.value === status)?.label ?? status;
 
-/** Orders the Delivery Team works: booked (raised by the Admin) until delivered or cancelled. */
-const LIVE = ['draft', 'submitted', 'approved'];
 
 /**
  * Delivery Team, from the moment the order is booked: allocate a vehicle from open stock (or register
@@ -65,10 +63,8 @@ function DispatchLogistics({ order }: { order: SalesOrder }) {
   const perm = usePermission();
   const [advance, { isLoading }] = useAdvanceVehicleStatusMutation();
   // The Sales Admin manages stock too: the car that arrives can be marked received here (PDI first), as the Delivery Team does.
-  const [receive, { isLoading: receiving }] = useReceiveIncomingVehicleMutation();
   const [pdiOpen, setPdiOpen] = useState(false);
-  // The Sales Admin hands the car over too, like the Delivery Team.
-  const [deliver, { isLoading: delivering }] = useDeliverOrderMutation();
+  // The Sales Admin hands the car over too, like the Delivery Team (after a clear PDI).
   const [handingOver, setHandingOver] = useState(false);
   const canDeliver = (order.vehicleStatus === 'received' || order.vehicleStatus === 'ready_for_delivery') && perm.canIn(P.deliveriesComplete, order.dealershipId, order.branchId);
   const canReceive = !!order.vehicleId && perm.canIn(P.stockManage, order.dealershipId, order.branchId) && (order.vehicleStatus === 'booked' || order.vehicleStatus === 'in_transit');
@@ -118,45 +114,8 @@ function DispatchLogistics({ order }: { order: SalesOrder }) {
       ) : (
         <p className="text-sm text-slate-600">The Delivery Team allocates the car to this order; it can then be marked in transit.</p>
       )}
-      {handingOver && (
-        <Dialog open onClose={() => setHandingOver(false)} size="lg" title={`Mark as delivered — ${order.customerName ?? order.orderNo}`}>
-          <HandOverForm
-            orderId={order.id}
-            customerName={order.customerName}
-            submitLabel="Mark as delivered"
-            loading={delivering}
-            onCancel={() => setHandingOver(false)}
-            onSubmit={async (request) => {
-              try {
-                await deliver({ id: order.id, completeDeliveryRequest: request }).unwrap();
-                toast.success('Car delivered: the order is closed and the customer is the owner');
-                setHandingOver(false);
-              } catch (e) {
-                toast.error(e);
-              }
-            }}
-          />
-        </Dialog>
-      )}
-      {pdiOpen && order.vehicleId && (
-        <Dialog open onClose={() => setPdiOpen(false)} title={`PDI before marking the car received — ${order.customerName ?? order.orderNo}`}>
-          <PdiForm
-            submitLabel="Save PDI and mark received"
-            withReceivedDate
-            loading={receiving}
-            onCancel={() => setPdiOpen(false)}
-            onSubmit={async (pdi) => {
-              try {
-                await receive({ id: order.vehicleId!, pdiRequest: pdi }).unwrap();
-                toast.success('Vehicle marked received');
-                setPdiOpen(false);
-              } catch (e) {
-                toast.error(e);
-              }
-            }}
-          />
-        </Dialog>
-      )}
+      {handingOver && <DeliverDialog orderId={order.id} title={order.customerName ?? order.orderNo} customerName={order.customerName} onClose={() => setHandingOver(false)} />}
+      {pdiOpen && order.vehicleId && <ReceiveDialog order={order} asDeliveryTeam={false} onClose={() => setPdiOpen(false)} />}
     </Section>
   );
 }
@@ -172,7 +131,6 @@ function DeliveryTeamLogistics({ order }: { order: SalesOrder }) {
   const [pending, setPending] = useState<string | null>(null);
   const [choice, setChoice] = useState('');
   const [resumeTo, setResumeTo] = useState('');
-  const [deliver, { isLoading: delivering }] = useDeliverOrderMutation();
   const [handingOver, setHandingOver] = useState(false);
   // The PDI is entered before the car is marked received.
   const [pdiOpen, setPdiOpen] = useState(false);
@@ -313,26 +271,7 @@ function DeliveryTeamLogistics({ order }: { order: SalesOrder }) {
           <PdiForm submitLabel="Save PDI and mark received" withReceivedDate loading={pending === 'received'} onCancel={() => setPdiOpen(false)} onSubmit={(pdi) => run('received', pdi)} />
         </Dialog>
       )}
-      {handingOver && (
-        <Dialog open onClose={() => setHandingOver(false)} size="lg" title={`Mark as delivered — ${order.customerName ?? order.orderNo}`}>
-          <HandOverForm
-            orderId={order.id}
-            customerName={order.customerName}
-            submitLabel="Mark as delivered"
-            loading={delivering}
-            onCancel={() => setHandingOver(false)}
-            onSubmit={async (request) => {
-              try {
-                await deliver({ id: order.id, completeDeliveryRequest: request }).unwrap();
-                toast.success('Car delivered: the order is closed and the customer is the owner');
-                setHandingOver(false);
-              } catch (e) {
-                toast.error(e);
-              }
-            }}
-          />
-        </Dialog>
-      )}
+      {handingOver && <DeliverDialog orderId={order.id} title={order.customerName ?? order.orderNo} customerName={order.customerName} onClose={() => setHandingOver(false)} />}
     </Section>
   );
 }

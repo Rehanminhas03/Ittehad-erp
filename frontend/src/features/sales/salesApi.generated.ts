@@ -1041,6 +1041,7 @@ const injectedRtkApi = api
             dealershipId: queryArg.dealershipId,
             incoming: queryArg.incoming,
             arrived: queryArg.arrived,
+            pdiOpen: queryArg.pdiOpen,
             allocated: queryArg.allocated,
           },
         }),
@@ -4131,6 +4132,7 @@ export type ListStockVehiclesApiArg = {
   dealershipId?: number;
   incoming?: "true" | "false";
   arrived?: "true" | "false";
+  pdiOpen?: "true" | "false";
   allocated?: "true" | "false";
 };
 export type RecordStockVehiclePdiApiResponse =
@@ -5633,26 +5635,35 @@ export type OrderPayments = {
   balance: string;
   items: {
     id: number;
-    kind: "booking" | "partial" | "final" | "down_payment" | "installment";
+    kind:
+      "booking" | "partial" | "final" | "down_payment" | "installment" | "cpr";
     amount: string;
     instrument:
-      "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+      | "pay_order"
+      | "bank_draft"
+      | "cheque"
+      | "online_transfer"
+      | "cash"
+      | "cpr";
     reference: string | null;
     bank: string | null;
     receivedOn: string;
+    paidOn: string | null;
     note: string | null;
     createdAt: string;
     createdByName: string | null;
   }[];
 };
 export type OrderPaymentCreate = {
-  kind: "booking" | "partial" | "final" | "down_payment" | "installment";
+  kind:
+    "booking" | "partial" | "final" | "down_payment" | "installment" | "cpr";
   amount: string;
   instrument:
-    "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+    "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash" | "cpr";
   reference?: string | null;
   bank?: string | null;
   receivedOn: string;
+  paidOn?: string | null;
   note?: string | null;
 };
 export type EmiTerms = {
@@ -5783,13 +5794,15 @@ export type ChequeGivenRequest = {
   note?: string | null;
 };
 export type OrderPaymentUpdate = {
-  kind: "booking" | "partial" | "final" | "down_payment" | "installment";
+  kind:
+    "booking" | "partial" | "final" | "down_payment" | "installment" | "cpr";
   amount: string;
   instrument:
-    "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+    "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash" | "cpr";
   reference?: string | null;
   bank?: string | null;
   receivedOn: string;
+  paidOn?: string | null;
   note?: string | null;
   reason: string;
 };

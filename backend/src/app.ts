@@ -8,6 +8,7 @@ import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './http/errorHandler';
 import { buildOpenApiDocument } from './http/openapi';
 import { logger } from './lib/logger';
+import { emitDataChanged } from './lib/realtime';
 import { metaRouter } from './modules/integrations/meta';
 import { servedRouters } from './modules';
 
@@ -46,6 +47,16 @@ export function createApp() {
   const openapi = buildOpenApiDocument();
   app.get('/api/openapi.json', (_req, res) => {
     res.json(openapi);
+  });
+
+  // A change saved (any write that succeeded): tell every open browser to refresh its screen.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS' && req.path.startsWith('/api/') && !req.path.startsWith('/api/auth/')) {
+      res.on('finish', () => {
+        if (res.statusCode < 400) emitDataChanged(req.path.split('/')[2] ?? '', (req as { access?: { userId?: number } }).access?.userId ?? null);
+      });
+    }
+    next();
   });
 
   // The OpenAPI document above still describes every module (the frontend client is generated from it).

@@ -79,6 +79,11 @@ export async function completeDelivery(ctx: EntityCtx, deliveryId: number, input
   if (o.status !== 'approved' || o.vehicleId !== d.vehicleId) throw conflict('The order is no longer approved for this vehicle');
   // The Sales Admin must have cleared the car (all payments clear) before it is handed over.
   await assertCleared(ctx, o);
+  // No hand-over before a clear PDI: it must be recorded as done, with no issue open.
+  const pdi = await ctx.tx.salesOrder.findUnique({ where: { id: o.id as number }, select: { pdiDone: true, pdiIssue: true } });
+  if (!pdi?.pdiDone || pdi.pdiIssue) {
+    throw conflict(pdi?.pdiIssue ? 'The PDI has an issue: update the PDI to done before the car is delivered' : 'The PDI is pending: update the PDI to done before the car is delivered');
+  }
 
   const deliveredOn = input.deliveredOn ?? today();
   if (deliveredOn > today()) throw validationError([{ in: 'body', path: 'deliveredOn', message: 'Delivery date cannot be in the future' }]);

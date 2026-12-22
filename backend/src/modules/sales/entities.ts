@@ -903,11 +903,20 @@ export const stockVehicleEntity: EntityConfig = {
     incoming: { key: 'status', schema: BoolQuery, where: (v) => (v ? sql`${vehicle.status} in ('booked', 'in_transit')` : sql`${vehicle.status} not in ('booked', 'in_transit')`) },
     // Cars that have arrived and are not delivered yet: received, ready for delivery, or on hold.
     arrived: { key: 'status', schema: BoolQuery, where: (v) => (v ? sql`${vehicle.status} in ('received', 'ready_for_delivery', 'hold')` : sql`${vehicle.status} not in ('received', 'ready_for_delivery', 'hold')`) },
+    // Arrived cars whose PDI is not clear: pending, not recorded, or an issue found (they cannot be delivered yet).
+    pdiOpen: {
+      key: 'status',
+      schema: BoolQuery,
+      where: (v) =>
+        v
+          ? sql`(${vehicle.status} in ('received', 'ready_for_delivery', 'hold') and coalesce(${vehicle.pdiStatus}, 'pending') <> 'done')`
+          : sql`not (${vehicle.status} in ('received', 'ready_for_delivery', 'hold') and coalesce(${vehicle.pdiStatus}, 'pending') <> 'done')`,
+    },
     // Free stock vs. vehicles already on a live order.
     allocated: { key: 'id', schema: BoolQuery, where: (v) => (v ? liveOrderExists : sql`not ${liveOrderExists}`) },
   },
   // Open stock is the free cars: cars already on an order are left out unless asked for ("On an order", a status, or "Not received yet").
-  listDefault: (f) => (f.allocated !== undefined || f.status !== undefined || f.incoming !== undefined || f.arrived !== undefined ? undefined : sql`not ${liveOrderExists}`),
+  listDefault: (f) => (f.allocated !== undefined || f.status !== undefined || f.incoming !== undefined || f.arrived !== undefined || f.pdiOpen !== undefined ? undefined : sql`not ${liveOrderExists}`),
   sort: { default: '-createdAt', keys: ['createdAt', 'updatedAt', 'vin', 'modelYear', 'status'] },
   hooks: {
     beforeUpdate: async (ctx, row, patch) => {

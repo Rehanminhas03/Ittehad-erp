@@ -45,6 +45,14 @@ export function emitToUsers(userIds: number[], event: string, payloadFor: (userI
   for (const id of userIds) io.to(room(id)).emit(event, payloadFor(id));
 }
 
+/**
+ * Something was saved (by anyone): every open browser refreshes the data on its screen. Only the area
+ * of the app is sent (e.g. "sales"), never the data itself: each browser reloads what it may see.
+ */
+export function emitDataChanged(area: string, byUserId: number | null) {
+  io?.emit('data:changed', { area, by: byUserId });
+}
+
 export function closeRealtime() {
   void io?.close();
   io = null;

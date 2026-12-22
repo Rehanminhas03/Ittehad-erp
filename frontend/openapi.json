@@ -8645,7 +8645,8 @@
                     "partial",
                     "final",
                     "down_payment",
-                    "installment"
+                    "installment",
+                    "cpr"
                   ]
                 },
                 "amount": {
@@ -8658,7 +8659,8 @@
                     "bank_draft",
                     "cheque",
                     "online_transfer",
-                    "cash"
+                    "cash",
+                    "cpr"
                   ]
                 },
                 "reference": {
@@ -8671,6 +8673,10 @@
                 },
                 "receivedOn": {
                   "type": "string"
+                },
+                "paidOn": {
+                  "type": "string",
+                  "nullable": true
                 },
                 "note": {
                   "type": "string",
@@ -8693,6 +8699,7 @@
                 "reference",
                 "bank",
                 "receivedOn",
+                "paidOn",
                 "note",
                 "createdAt",
                 "createdByName"
@@ -8717,7 +8724,8 @@
               "partial",
               "final",
               "down_payment",
-              "installment"
+              "installment",
+              "cpr"
             ]
           },
           "amount": {
@@ -8731,7 +8739,8 @@
               "bank_draft",
               "cheque",
               "online_transfer",
-              "cash"
+              "cash",
+              "cpr"
             ]
           },
           "reference": {
@@ -8746,6 +8755,11 @@
           },
           "receivedOn": {
             "type": "string",
+            "format": "date"
+          },
+          "paidOn": {
+            "type": "string",
+            "nullable": true,
             "format": "date"
           },
           "note": {
@@ -9418,7 +9432,8 @@
               "partial",
               "final",
               "down_payment",
-              "installment"
+              "installment",
+              "cpr"
             ]
           },
           "amount": {
@@ -9432,7 +9447,8 @@
               "bank_draft",
               "cheque",
               "online_transfer",
-              "cash"
+              "cash",
+              "cpr"
             ]
           },
           "reference": {
@@ -9447,6 +9463,11 @@
           },
           "receivedOn": {
             "type": "string",
+            "format": "date"
+          },
+          "paidOn": {
+            "type": "string",
+            "nullable": true,
             "format": "date"
           },
           "note": {
@@ -41453,8 +41474,8 @@
       },
       "put": {
         "operationId": "recordOrderPdi",
-        "summary": "Delivery Team: record or correct the PDI of the received car (done, issue found + description)",
-        "description": "Requires: sales.orders.allocate",
+        "summary": "Delivery Team or Sales Admin: record or correct the PDI of the received (or delivered) car (done, issue found + description)",
+        "description": "Requires: sales.orders.allocate | sales.deliveries.complete",
         "tags": [
           "SalesOrder"
         ],
@@ -46592,6 +46613,18 @@
             },
             "required": false,
             "name": "arrived",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "pdiOpen",
             "in": "query"
           },
           {

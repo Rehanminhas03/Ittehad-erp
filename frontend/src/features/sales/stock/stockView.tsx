@@ -71,6 +71,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
       { param: 'allocated', label: 'On an order', type: 'boolean' },
       { param: 'incoming', label: 'Not received yet', type: 'boolean' },
       { param: 'arrived', label: 'Received, not delivered', type: 'boolean' },
+      { param: 'pdiOpen', label: 'PDI pending or issue', type: 'boolean' },
       { param: 'modelId', label: 'Model', type: 'select', useOptions: useVehicleModelOptions },
       dealershipFilter,
     ],
