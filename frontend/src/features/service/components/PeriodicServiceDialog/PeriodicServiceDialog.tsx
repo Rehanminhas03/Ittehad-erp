@@ -1,3 +1,4 @@
+import { withoutTax } from '@/features/parts/lib/tax';
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useGetVehicleQuery } from '@/features/crm/crmApi';
@@ -55,7 +56,7 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
 
   // The parts of the chosen service, with the price-list prices, to be checked before they are sent.
   useEffect(() => {
-    setRows((pkg ?? []).filter((x) => x.kind === 'part' && x.partNo).map((x) => ({ partNo: x.partNo!, description: x.description, quantity: String(Number(x.quantity)), price: Number(x.sellingPrice ?? 0), discount: '', on: true })));
+    setRows((pkg ?? []).filter((x) => x.kind === 'part' && x.partNo).map((x) => ({ partNo: x.partNo!, description: x.description, quantity: String(Number(x.quantity)), price: withoutTax(x.sellingPrice ?? 0), discount: '', on: true })));
     setUnticked(new Set());
   }, [pkg]);
 
@@ -225,7 +226,7 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
               <div className="mt-2">
                 <PartPicker
                   placeholder="Add another part: search by number or name…"
-                  onPick={(p) => setRows((cur) => (cur.some((r) => r.partNo === p.partNo) ? cur : [...cur, { partNo: p.partNo, description: p.description, quantity: '1', price: Number(p.sellingPrice), discount: '', on: true }]))}
+                  onPick={(p) => setRows((cur) => (cur.some((r) => r.partNo === p.partNo) ? cur : [...cur, { partNo: p.partNo, description: p.description, quantity: '1', price: withoutTax(p.sellingPrice), discount: '', on: true }]))}
                 />
               </div>
             </section>

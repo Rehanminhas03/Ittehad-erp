@@ -2105,6 +2105,8 @@ model JobCardLine {
   source         String     @default("manual")
   estimateLineId BigInt?    @map("estimate_line_id")
   status         String     @default("pending")
+  /// A periodic service: what it includes on this job card (parts replaced, work, checks); null = the service's own list
+  includes       Json?
   doneById       BigInt?    @map("done_by_id")
   doneAt         DateTime?  @map("done_at") @db.Timestamptz(6)
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)

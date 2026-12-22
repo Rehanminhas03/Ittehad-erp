@@ -368,10 +368,24 @@ export const JobCardLineSchema = z.object({
   source: z.enum(['schedule', 'estimate', 'manual', 'parts']),
   status: z.enum(['pending', 'done']),
   doneAt: Timestamp.nullable(),
+  /** A periodic service: what it includes on this job card, when changed from the service's own list. */
+  includes: z.array(z.object({ kind: z.enum(['labour', 'part', 'check']), description: z.string(), partNo: z.string().nullable().optional(), quantity: z.string() })).nullable().optional(),
 });
 /** Left out: free for the labour of a free service visit, charged otherwise (parts and oil are always charged unless set). */
 export const JobCardLineCreate = z.object({ ...lineFields, billable: z.boolean().optional() }).openapi('JobCardLineCreate');
-export const JobCardLineUpdate = z.object({ ...lineFields, billable: z.boolean() }).partial().openapi('JobCardLineUpdate');
+/** What a periodic service includes, changed on this job card only (null: back to the service's own list). */
+const IncludesBody = z
+  .array(
+    z.object({
+      kind: z.enum(['labour', 'part', 'check']),
+      description: z.string().trim().min(2).max(160),
+      partNo: z.string().trim().max(60).nullish(),
+      quantity: Quantity.default('1'),
+    }),
+  )
+  .max(60)
+  .nullable();
+export const JobCardLineUpdate = z.object({ ...lineFields, billable: z.boolean(), includes: IncludesBody }).partial().openapi('JobCardLineUpdate');
 
 // ---- Inspections --------------------------------------------------------------------------
 export const InspectionItemSchema = z

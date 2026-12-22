@@ -580,6 +580,7 @@ export const resultExtension = {
     salesOrderId: { needs: { salesOrderId: true }, compute: (r: { salesOrderId: bigint }) => fromBigInt(r.salesOrderId) },
     amount: { needs: { amount: true }, compute: (r: { amount: { toFixed(dp: number): string } }) => fromDecimal(r.amount, 2) },
     receivedOn: { needs: { receivedOn: true }, compute: (r: { receivedOn: Date }) => fromDate(r.receivedOn) },
+    paidOn: { needs: { paidOn: true }, compute: (r: { paidOn: Date | null }) => fromDate(r.paidOn) },
     createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
   },
   leaveApplication: {

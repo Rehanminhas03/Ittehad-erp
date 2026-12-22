@@ -81,7 +81,8 @@ export interface LineItemsTableProps<L extends DocumentLine> {
    * The price in three columns: without tax | sales tax | with tax. The price entered and kept is the one with tax;
    * `split` works out the two others for a kind (null: no sales tax on it, e.g. labour).
    */
-  taxSplit?: { label: string; split: (kind: string, withTax: number) => { ex: number; tax: number } | null };
+  /** Goods priced without tax: the tax and the price with tax are shown after the price (null: no tax on this kind). */
+  taxSplit?: { label: string; split: (kind: string, withoutTax: number) => { tax: number; total: number } | null };
 }
 
 /** "Lubricants (engine oil, oil filter ...)" -> "Lubricants": the kind column stays narrow. */
@@ -197,7 +198,6 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
       </td>
       {priced && (
         <>
-          {props.taxSplit && <TaxCells split={props.taxSplit.split(d.kind, Number(clean(d.unitPrice)))} price={clean(d.unitPrice)} muted />}
           <td className="py-1.5 pr-2">
             <Input
               value={d.unitPrice}
@@ -208,6 +208,7 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
               aria-label={priceLabel}
             />
           </td>
+          {props.taxSplit && <TaxCells split={props.taxSplit.split(d.kind, Number(clean(d.unitPrice)))} price={clean(d.unitPrice)} muted />}
           {discountable && (
             <td className="py-1.5 pr-2">
               <Input
@@ -247,13 +248,13 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
             <th className="py-1.5 pr-2 text-right font-medium">Qty</th>
             {priced && (
               <>
+                <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit ? 'Price without tax' : priceLabel}</th>
                 {props.taxSplit && (
                   <>
-                    <th className="py-1.5 pr-2 text-right font-medium">Price without tax</th>
                     <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit.label}</th>
+                    <th className="py-1.5 pr-2 text-right font-medium">Price with tax</th>
                   </>
                 )}
-                <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit ? 'Price with tax' : priceLabel}</th>
                 {discountable && <th className="py-1.5 pr-2 text-right font-medium">Disc. %</th>}
                 <th className="py-1.5 pr-2 text-right font-medium">Amount</th>
               </>
@@ -292,11 +293,11 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
                 <td className="py-1.5 pr-2 text-right tabular-nums">{Number(l.quantity)}</td>
                 {priced && (
                   <>
-                    {props.taxSplit && <TaxCells split={l.unitPrice == null ? null : props.taxSplit.split(l.kind ?? '', Number(l.unitPrice))} price={l.unitPrice ?? ''} />}
                     <td className="py-1.5 pr-2 text-right tabular-nums">
                       {l.unitPrice == null ? '—' : formatMoney(l.unitPrice)}
                       {props.priceNote?.(l) && <div className="text-[11px] whitespace-nowrap text-slate-500">{props.priceNote(l)}</div>}
                     </td>
+                    {props.taxSplit && <TaxCells split={l.unitPrice == null ? null : props.taxSplit.split(l.kind ?? '', Number(l.unitPrice))} price={l.unitPrice ?? ''} />}
                     {discountable && <td className="py-1.5 pr-2 text-right tabular-nums text-slate-600">{Number(l.discountPercent ?? 0) > 0 ? `${Number(l.discountPercent)}%` : ''}</td>}
                     <td className="py-1.5 pr-2 text-right font-medium tabular-nums">
                       {l.amount == null ? '—' : formatMoney(l.amount)}
@@ -485,13 +486,14 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
 }
 
 /** Price without tax and the sales tax, worked out from the price with tax (blank for a kind without sales tax). */
-function TaxCells({ split, price, muted }: { split: { ex: number; tax: number } | null; price: string; muted?: boolean }) {
+/** After the price (without tax): the sales tax, and the price with it. */
+function TaxCells({ split, price, muted }: { split: { tax: number; total: number } | null; price: string; muted?: boolean }) {
   const has = price !== '' && Number.isFinite(Number(price));
   const cls = `py-1.5 pr-2 text-right tabular-nums ${muted ? 'text-xs text-slate-400' : ''}`;
   return (
     <>
-      <td className={cls}>{!has ? '' : formatMoney(String(split ? split.ex : Number(price)))}</td>
       <td className={`${cls} ${muted ? '' : 'text-slate-500'}`}>{!has ? '' : split ? formatMoney(String(split.tax)) : '—'}</td>
+      <td className={cls}>{!has ? '' : formatMoney(String(split ? split.total : Number(price)))}</td>
     </>
   );
 }

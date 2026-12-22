@@ -1,3 +1,4 @@
+import { withoutTax } from '@/features/parts/lib/tax';
 import { useEffect, useState } from 'react';
 import { useGetVehicleQuery } from '@/features/crm/crmApi';
 import { useVehicleModelOptions } from '@/features/crm';
@@ -37,7 +38,7 @@ export function EstimateServiceDialog({ estimate, firstSort, onClose }: { estima
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setRows((pkg ?? []).filter((x) => x.kind === 'part' && x.partNo).map((x) => ({ partNo: x.partNo!, description: x.description, quantity: String(Number(x.quantity)), price: Number(x.sellingPrice ?? 0), discount: '', on: true })));
+    setRows((pkg ?? []).filter((x) => x.kind === 'part' && x.partNo).map((x) => ({ partNo: x.partNo!, description: x.description, quantity: String(Number(x.quantity)), price: withoutTax(x.sellingPrice ?? 0), discount: '', on: true })));
     setUnticked(new Set());
   }, [pkg]);
 
@@ -164,7 +165,7 @@ export function EstimateServiceDialog({ estimate, firstSort, onClose }: { estima
               <div className="mt-2">
                 <PartPicker
                   placeholder="Add another part: search by number or name…"
-                  onPick={(p) => setRows((cur) => (cur.some((r) => r.partNo === p.partNo) ? cur : [...cur, { partNo: p.partNo, description: p.description, quantity: '1', price: Number(p.sellingPrice), discount: '', on: true }]))}
+                  onPick={(p) => setRows((cur) => (cur.some((r) => r.partNo === p.partNo) ? cur : [...cur, { partNo: p.partNo, description: p.description, quantity: '1', price: withoutTax(p.sellingPrice), discount: '', on: true }]))}
                 />
               </div>
             </section>

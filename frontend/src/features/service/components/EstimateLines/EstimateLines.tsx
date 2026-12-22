@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { PartPicker } from '@/features/parts/components/PartPicker';
 import { itemTypeOf } from '@/features/parts/lib/itemType';
 import { withoutTax } from '@/features/parts/lib/tax';
-import { formatMoney } from '@/shared/lib';
+import { formatMoney, goodsTax, withGoodsTax } from '@/shared/lib';
 import { LineItemsTable, type LineDraft } from '@/shared/components';
 import { Button, Section, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -18,9 +18,12 @@ import {
   useUpdateEstimateLineMutation,
 } from '../../serviceApi';
 
-/** Parts, lubricants and accessories are priced with 18% sales tax (as on the price list); the price without it is shown too. */
+/**
+ * Parts, lubricants and accessories go on the quotation at their price WITHOUT tax (the price list's final
+ * MRP is with 18% sales tax): the 18% is added once, so the customer pays the list price.
+ */
 const GOODS = ['part', 'lubricant', 'accessory'];
-const exTax = (l: EstimateLine, v: string | null | undefined) => (GOODS.includes(l.kind) && v != null ? <>without tax {formatMoney(String(withoutTax(v)))}</> : null);
+const inclTax = (l: EstimateLine, v: string | null | undefined) => (GOODS.includes(l.kind) && v != null ? <>with tax {formatMoney(String(withGoodsTax(Number(v))))}</> : null);
 
 const toBody = (d: LineDraft) => ({
   kind: d.kind as 'labour' | 'part' | 'lubricant' | 'accessory' | 'sublet',
@@ -72,7 +75,7 @@ export function EstimateLines({ estimate }: { estimate: Estimate }) {
           descriptionHint={(kind) => (kind === 'sublet' ? 'Work done outside the workshop (describe it)' : kind === 'labour' ? 'Labour: what is to be done' : 'Chosen from the store above')}
           addHelper={(kind, fill) =>
             kind === 'part' || kind === 'lubricant' || kind === 'accessory' ? (
-              <PartPicker placeholder={kind === 'lubricant' ? 'Search the lubricant (engine oil, oil filter ...) by number or name, then choose it…' : 'Search the part by number or name, then choose it…'} onPick={(p) => fill({ partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })} />
+              <PartPicker placeholder={kind === 'lubricant' ? 'Search the lubricant (engine oil, oil filter ...) by number or name, then choose it…' : 'Search the part by number or name, then choose it…'} onPick={(p) => fill({ partNo: p.partNo, description: p.description, unitPrice: String(withoutTax(p.sellingPrice)) })} />
             ) : kind === 'labour' ? (
               <Button size="sm" variant="secondary" onClick={() => setPeriodic(true)}>
                 + Add a periodic service (5,000 km, 30,000 km ...)
@@ -86,12 +89,12 @@ export function EstimateLines({ estimate }: { estimate: Estimate }) {
           partRows={{
             alwaysOpen: true,
             picker: (_kind, onPick) => (
-              <PartPicker placeholder="Search item by part name or part number…" onPick={(p) => onPick({ kind: itemTypeOf(p), partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })} />
+              <PartPicker placeholder="Search item by part name or part number…" onPick={(p) => onPick({ kind: itemTypeOf(p), partNo: p.partNo, description: p.description, unitPrice: String(withoutTax(p.sellingPrice)) })} />
             ),
           }}
           helperBelow
-          taxSplit={{ label: 'Sales tax @ 18%', split: (kind, price) => (GOODS.includes(kind) && Number.isFinite(price) ? { ex: withoutTax(price), tax: Math.round((price - withoutTax(price)) * 100) / 100 } : null) }}
-          amountNote={(l) => exTax(l, l.amount)}
+          taxSplit={{ label: 'Sales tax @ 18%', split: (kind, price) => (GOODS.includes(kind) && Number.isFinite(price) ? { tax: goodsTax(price), total: withGoodsTax(price) } : null) }}
+          amountNote={(l) => inclTax(l, l.amount)}
           lines={lines ?? []}
           kinds={LINE_KINDS}
           editable={editable}

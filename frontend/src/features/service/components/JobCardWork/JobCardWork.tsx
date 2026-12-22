@@ -1,3 +1,4 @@
+import { withoutTax } from '@/features/parts/lib/tax';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PartPicker } from '@/features/parts/components/PartPicker';
@@ -70,7 +71,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
           descriptionHint={(kind) => (kind === 'sublet' ? 'Work done outside the workshop (describe it)' : kind === 'labour' ? 'Labour: what was done' : 'Chosen from the store above')}
           addHelper={(kind, fill) =>
             kind === 'part' || kind === 'lubricant' || kind === 'accessory' ? (
-              <PartPicker placeholder={kind === 'lubricant' ? 'Search the lubricant (engine oil, oil filter ...) by number or name, then choose it…' : 'Search the part by number or name, then choose it…'} onPick={(p) => fill({ partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })} />
+              <PartPicker placeholder={kind === 'lubricant' ? 'Search the lubricant (engine oil, oil filter ...) by number or name, then choose it…' : 'Search the part by number or name, then choose it…'} onPick={(p) => fill({ partNo: p.partNo, description: p.description, unitPrice: String(withoutTax(p.sellingPrice)) })} />
             ) : kind === 'labour' ? (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setPeriodic(true)}>
@@ -94,7 +95,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
                 key={kind}
                 autoFocus
                 placeholder={kind === 'lubricant' ? 'Search the lubricant by number or name…' : kind === 'accessory' ? 'Search the accessory by number or name…' : 'Search the part by number or name…'}
-                onPick={(p) => onPick({ partNo: p.partNo, description: p.description, unitPrice: p.sellingPrice })}
+                onPick={(p) => onPick({ partNo: p.partNo, description: p.description, unitPrice: String(withoutTax(p.sellingPrice)) })}
               />
             ),
           }}
@@ -103,14 +104,21 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
           onAdd={(d) => withToast(add({ id: jobCard.id, jobCardLineCreate: toBody(d) }).unwrap())}
           onUpdate={(lineId, d) => withToast(update({ id: jobCard.id, lineId, jobCardLineUpdate: toBody(d) }).unwrap())}
           onRemove={(lineId) => withToast(remove({ id: jobCard.id, lineId }).unwrap())}
-          lineLocked={(l) => (l.source === 'manual' ? null : l.source === 'estimate' ? 'Approved by the customer' : 'Scheduled service')}
+          lineLocked={(l) => (l.source === 'estimate' ? 'Approved by the customer' : l.source === 'parts' ? 'Issued by the store' : null)}
           rowNote={(l) => (
             <>
               {l.source === 'estimate' && 'From approved estimate'}
               {l.source === 'schedule' && 'Scheduled service'}
               {!l.billable && <> · <Badge tone="green">Free of charge</Badge></>}
               {l.billable && (l.kind === 'part' || l.kind === 'lubricant' || l.kind === 'accessory') && <> · <Badge tone="amber">Charged to the customer</Badge> · <span className="tabular-nums">{formatMoney(l.amount ?? '0')} + {GOODS_TAX_PERCENT}% tax {formatMoney(String(goodsTax(Number(l.amount ?? 0))))} = <b>{formatMoney(String(withGoodsTax(Number(l.amount ?? 0))))}</b></span></>}
-              {l.scheduleItemId && <ServiceIncludes scheduleItemId={l.scheduleItemId} />}
+              {l.scheduleItemId && (
+                <ServiceIncludes
+                  scheduleItemId={l.scheduleItemId}
+                  includes={l.includes}
+                  editable={canEdit}
+                  onSave={(items) => withToast(update({ id: jobCard.id, lineId: l.id, jobCardLineUpdate: { includes: items } }).unwrap())}
+                />
+              )}
               {l.source === 'parts' && l.partNo && !closed && perm.canIn('parts.requests.create', jobCard.dealershipId, jobCard.branchId) && (
                 <div className="mt-1">
                   <ReturnPartButton jobCardId={jobCard.id} partNo={l.partNo} description={l.description} issuedQty={Number(l.quantity)} pendingQty={Number(pendingReturns?.[l.partNo] ?? 0)} />

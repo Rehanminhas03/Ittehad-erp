@@ -21172,6 +21172,38 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "includes": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "labour",
+                    "part",
+                    "check"
+                  ]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "partNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "quantity": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "description",
+                "quantity"
+              ]
+            }
           }
         },
         "required": [
@@ -21273,6 +21305,42 @@
           },
           "billable": {
             "type": "boolean"
+          },
+          "includes": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "labour",
+                    "part",
+                    "check"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 160
+                },
+                "partNo": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 60
+                },
+                "quantity": {
+                  "type": "string",
+                  "example": "1.5"
+                }
+              },
+              "required": [
+                "kind",
+                "description"
+              ]
+            },
+            "maxItems": 60
           }
         }
       },
@@ -62057,6 +62125,38 @@
                       "type": "string",
                       "nullable": true,
                       "format": "date-time"
+                    },
+                    "includes": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "labour",
+                              "part",
+                              "check"
+                            ]
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "partNo": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "quantity": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "description",
+                          "quantity"
+                        ]
+                      }
                     }
                   },
                   "required": [

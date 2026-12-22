@@ -35,10 +35,10 @@ export async function buildEstimatePdf(d: { estimate: Estimate; lines: EstimateL
   const goodsCols = [
     { h: 'Description', w: 70, a: 'left' as const },
     { h: 'Qty', w: 12, a: 'center' as const },
-    { h: 'Unit Rate', w: 26, a: 'right' as const },
-    { h: 'Subtotal', w: 26, a: 'right' as const },
+    { h: 'Rate excl. tax', w: 26, a: 'right' as const },
+    { h: 'Amount excl. tax', w: 26, a: 'right' as const },
     { h: `Sales Tax ${GOODS_TAX}%`, w: 24, a: 'right' as const },
-    { h: 'Total', w: 28, a: 'right' as const },
+    { h: 'Total incl. tax', w: 28, a: 'right' as const },
   ];
   const serviceCols = [
     { h: 'Description', w: 70, a: 'left' as const },

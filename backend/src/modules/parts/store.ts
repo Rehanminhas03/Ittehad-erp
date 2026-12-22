@@ -2,6 +2,7 @@
  * The store desk, second part: the manager's catalogue (new parts, part-number and price changes), the
  * open job cards to issue parts to, and the all-parts stock view with in / out per part.
  */
+import { priceWithoutTax } from './tax';
 import { scopeWhere } from '../../auth/access';
 import { query } from '../../db/client';
 import { type SQL, and, eq, raw, sql } from '../../db/sql';
@@ -358,7 +359,8 @@ export async function issueDirect(ctx: EntityCtx, input: z.output<typeof DirectI
         if (qty <= 0) await ctx.tx.jobCardLine.deleteMany({ where: { id: existing.id } });
         else await ctx.tx.jobCardLine.update({ where: { id: existing.id }, data: { quantity: String(qty), amount: lessPercent(lineAmount(existing.unitPrice.toString(), String(qty)), existing.discountPercent.toString()) } });
       } else if (out) {
-        const price = priceOf(l);
+        // On the job card at the price without tax: the 18% is added once, when it is billed.
+        const price = priceWithoutTax(priceOf(l));
         await ctx.tx.jobCardLine.create({
           data: { dealershipId: jc.dealershipId, jobCardId: jc.id, kind: partLineKind(l.part), description: l.part.description, partNo: l.part.partNo, quantity: l.quantity, unitPrice: price, discountPercent: pct, amount: lessPercent(lineAmount(price, l.quantity), pct), source: 'parts', status: 'done', doneById: ctx.access.userId, doneAt: new Date() },
         });
@@ -379,7 +381,8 @@ export async function issueDirect(ctx: EntityCtx, input: z.output<typeof DirectI
               description: Number(pct) > 0 ? `${l.part.description} (${pct}% discount)` : l.part.description,
               partNo: l.part.partNo,
               quantity: l.quantity,
-              unitPrice: lessPercent(priceOf(l), pct),
+              // The invoice adds the 18% itself: the price without tax.
+              unitPrice: lessPercent(priceWithoutTax(priceOf(l)), pct),
             };
           }),
         })

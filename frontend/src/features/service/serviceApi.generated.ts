@@ -759,6 +759,14 @@ export type SetJobCardLineDoneApiResponse = /** status 200 Success */ {
   source: "schedule" | "estimate" | "manual" | "parts";
   status: "pending" | "done";
   doneAt: string | null;
+  includes?:
+    | {
+        kind: "labour" | "part" | "check";
+        description: string;
+        partNo?: string | null;
+        quantity: string;
+      }[]
+    | null;
 };
 export type SetJobCardLineDoneApiArg = {
   id: number;
@@ -1558,6 +1566,14 @@ export type JobCardLine = {
   source: "schedule" | "estimate" | "manual" | "parts";
   status: "pending" | "done";
   doneAt: string | null;
+  includes?:
+    | {
+        kind: "labour" | "part" | "check";
+        description: string;
+        partNo?: string | null;
+        quantity: string;
+      }[]
+    | null;
 };
 export type JobCardLineCreate = {
   kind: "labour" | "part" | "lubricant" | "accessory" | "sublet";
@@ -1576,6 +1592,14 @@ export type JobCardLineUpdate = {
   unitPrice?: string;
   discountPercent?: string;
   billable?: boolean;
+  includes?:
+    | {
+        kind: "labour" | "part" | "check";
+        description: string;
+        partNo?: string | null;
+        quantity?: string;
+      }[]
+    | null;
 };
 export type JobCard = {
   id: number;

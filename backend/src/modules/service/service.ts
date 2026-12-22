@@ -1,4 +1,5 @@
 import { execute, query } from '../../db/client';
+import { Prisma } from '../../generated/prisma/client';
 import { and, eq, sql } from '../../db/sql';
 import { POLICIES } from '../../config/policies';
 import { LineService } from '../../entity/lines';
@@ -271,12 +272,18 @@ export const jobCardLines = new LineService({
   maxLines: 200,
   sortKey: 'createdAt',
   locked: (p) => (['completed', 'cancelled'].includes(p.status as string) ? `This job card is ${p.status}` : null),
-  // Customer-approved work and the scheduled service are fixed; change them through a new estimate.
-  lineLocked: (l) => (l.source !== 'manual' ? 'This line comes from an approved estimate or the service schedule' : null),
+  // Customer-approved work is fixed (change it through a new estimate), and parts come from the store; the
+  // scheduled service can be changed by the advisor like any other line.
+  lineLocked: (l) => (l.source === 'estimate' ? 'This line comes from an approved estimate' : l.source === 'parts' ? 'Issued by the store: return the part to change it' : null),
   // A part, lubricant or accessory put on the job card is asked for from the store by itself.
   afterLine: async (ctx, parent, line, change) => (await import('../parts/autoRequest')).keepRequestInStep(ctx, parent, line, change),
   prepare: async (ctx: EntityCtx, parent: Row, data: Record<string, unknown>, before?: Row) => {
     const out: Record<string, unknown> = priceLine(ctx, parent, data);
+    // What the service includes: a list, or none (the service's own list). An unset list is left alone.
+    if (out.includes === null || out.includes === undefined) {
+      if (before?.includes != null && out.includes === null) out.includes = Prisma.DbNull;
+      else delete out.includes;
+    }
     // Jetour's free services: labour and services are free, parts and oil are always charged to the customer.
     if (!before && data.billable === undefined) {
       const v = await ctx.tx.visit.findFirst({ where: { id: parent.visitId as number }, select: { freeService: true } });

@@ -1,4 +1,5 @@
 import { scopeWhere } from '../../auth/access';
+import { PART_TAX_RATE, priceWithoutTax } from './tax';
 import { execute, query } from '../../db/client';
 import { type SQL, and, eq, gte, inArray, lt, sql } from '../../db/sql';
 import { LineService } from '../../entity/lines';
@@ -326,7 +327,9 @@ export async function partsRequestLines(ctx: EntityCtx, requestId: number) {
                ${partsRequestLine.issuedQty}::text as "issuedQty", ${partsRequestLine.returnedQty}::text as "returnedQty",
                ${partsRequestLine.acceptedQty}::text as "acceptedQty",
                ${partsRequestLine.discountPercent}::text as "discountPercent", ${partsRequestLine.reason} as "reason", ${partsRequestLine.storeRemark} as "storeRemark",
-               ${stockItem.quantityOnHand}::text as "onHand", ${part.sellingPrice}::text as "unitPrice"
+               ${stockItem.quantityOnHand}::text as "onHand",
+               -- the price without tax (the list price includes 18%): the job card adds the tax once
+               round(${part.sellingPrice} / (1 + ${PART_TAX_RATE}::numeric), 2)::text as "unitPrice"
           from ${partsRequestLine}
           left join ${part} on ${part.id} = ${partsRequestLine.partId}
           left join ${stockItem} on ${stockItem.partId} = ${partsRequestLine.partId} and ${stockItem.branchId} = ${req.branchId as number}
@@ -428,11 +431,13 @@ export async function issueParts(ctx: EntityCtx, requestId: number, input: z.out
     const rl = byId.get(l.lineId)!;
     const p = await ctx.tx.part.findFirst({ where: { id: rl.partId }, select: { sellingPrice: true, description: true, category: true, uom: true } });
     const { issued } = await numeric<{ issued: string }>(ctx, sql`select (${rl.issuedQty}::numeric + ${l.quantity}::numeric - ${rl.returnedQty}::numeric)::text as issued`);
+    // On the job card at the price without tax: the 18% is added once, when it is billed.
+    const net = priceWithoutTax(p!.sellingPrice.toString());
     let jobCardLineId = rl.jobCardLineId;
     if (jobCardLineId) {
       await ctx.tx.jobCardLine.updateMany({
         where: { id: jobCardLineId },
-        data: { quantity: issued, amount: lessPercent(lineAmount(p!.sellingPrice, issued), rl.discountPercent.toString()) },
+        data: { quantity: issued, amount: lessPercent(lineAmount(net, issued), rl.discountPercent.toString()) },
       });
     } else {
       const created = await ctx.tx.jobCardLine.create({
@@ -443,9 +448,9 @@ export async function issueParts(ctx: EntityCtx, requestId: number, input: z.out
           description: rl.description,
           partNo: rl.partNo,
           quantity: issued,
-          unitPrice: p!.sellingPrice,
+          unitPrice: net,
           discountPercent: rl.discountPercent.toString(),
-          amount: lessPercent(lineAmount(p!.sellingPrice, issued), rl.discountPercent.toString()),
+          amount: lessPercent(lineAmount(net, issued), rl.discountPercent.toString()),
           source: 'parts',
           status: 'done',
           doneById: ctx.access.userId,

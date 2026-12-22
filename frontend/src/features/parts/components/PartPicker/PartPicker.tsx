@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, Spinner } from '@/shared/components/ui';
-import { formatMoney, GOODS_TAX_PERCENT, withGoodsTax } from '@/shared/lib';
+import { formatMoney, GOODS_TAX_PERCENT } from '@/shared/lib';
+import { withoutTax } from '../../lib/tax';
 import { type Part, useListPartsQuery } from '../../partsApi';
 import { FloatingList } from './FloatingList';
 
@@ -63,8 +64,9 @@ export function PartPicker({ onPick, placeholder = 'Search part number or name, 
                     <span className="block truncate text-slate-600">{p.description}</span>
                   </span>
                   <span className="shrink-0 text-right text-xs text-slate-500 tabular-nums">
-                    <span className="block">{formatMoney(p.sellingPrice)} + {GOODS_TAX_PERCENT}% tax</span>
-                    <span className="block font-medium text-slate-700">{formatMoney(String(withGoodsTax(Number(p.sellingPrice))))}</span>
+                    {/* The list price (final MRP) includes the tax: the price without it, and the final price. */}
+                    <span className="block">{formatMoney(String(withoutTax(p.sellingPrice)))} + {GOODS_TAX_PERCENT}% tax</span>
+                    <span className="block font-medium text-slate-700">{formatMoney(p.sellingPrice)}</span>
                   </span>
                 </button>
               </li>
