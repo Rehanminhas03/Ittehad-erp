@@ -46334,7 +46334,7 @@
       "get": {
         "operationId": "exportStockSheet",
         "summary": "Every undelivered car with its colour, engine and chassis number, status, customer and received date (for the stock sheets)",
-        "description": "Requires: sales.stock.view",
+        "description": "Requires: sales.stock.view | sales.stock.list",
         "tags": [
           "StockVehicle"
         ],
@@ -46467,7 +46467,7 @@
       "get": {
         "operationId": "listStockVehicles",
         "summary": "List StockVehicles",
-        "description": "Requires: sales.stock.view",
+        "description": "Requires: sales.stock.view | sales.stock.list",
         "tags": [
           "StockVehicle"
         ],
@@ -51446,7 +51446,7 @@
       "get": {
         "operationId": "getStockVehicle",
         "summary": "Get StockVehicle",
-        "description": "Requires: sales.stock.view",
+        "description": "Requires: sales.stock.view | sales.stock.list",
         "tags": [
           "StockVehicle"
         ],
@@ -51591,7 +51591,7 @@
       "get": {
         "operationId": "getStockVehicleHistory",
         "summary": "StockVehicle audit and workflow history",
-        "description": "Requires: sales.stock.view",
+        "description": "Requires: sales.stock.view | sales.stock.list",
         "tags": [
           "StockVehicle"
         ],

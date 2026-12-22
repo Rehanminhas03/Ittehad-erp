@@ -54,7 +54,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
       'core.dealerships.view', 'core.branches.view', 'master.models.view',
       'sales.leads.view_own', 'sales.leads.create', 'sales.leads.update_own', 'sales.leads.convert_own', 'sales.orders.view_own',
       'sales.quotations.view_own', 'sales.quotations.create', 'sales.quotations.update_own', 'sales.ppf.view_own', 'sales.ppf.create', 'sales.ppf.update_own',
-      'sales.variants.view',
+      'sales.variants.view', 'sales.stock.list',
     ],
   },
   {

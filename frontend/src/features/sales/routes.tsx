@@ -77,7 +77,7 @@ export default function SalesRoutes() {
       <Route
         path="reports"
         element={
-          <RequirePermission any={[P.ordersViewAll, P.stockView, P.deliveriesViewAll, P.leadsViewAll]}>
+          <RequirePermission any={[P.ordersViewAll, P.stockView, P.stockList, P.deliveriesViewAll, P.leadsViewAll]}>
             <Suspense fallback={<PageSpinner />}>
               <SalesReportsPage />
             </Suspense>

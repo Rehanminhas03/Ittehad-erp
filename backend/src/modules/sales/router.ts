@@ -1153,7 +1153,7 @@ const stockActions = new ApiRouter('/sales/stock', 'StockVehicle').route({
   path: '/report',
   operationId: 'exportStockSheet',
   summary: 'Every undelivered car with its colour, engine and chassis number, status, customer and received date (for the stock sheets)',
-  permission: P.stockView,
+  permission: [P.stockView, P.stockList],
   query: z.object({ dealershipId: z.coerce.number().int().positive().optional() }),
   response: ExportRowsSchema,
   handler: (ctx) => svc.exportStockSheet(ctx, ctx.query),

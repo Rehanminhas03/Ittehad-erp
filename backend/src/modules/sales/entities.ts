@@ -873,7 +873,8 @@ export const stockVehicleEntity: EntityConfig = {
   table: vehicle,
   // Registered through POST /sales/stock (see services/stock.ts); delivered vehicles leave the stock.
   schemas: { read: StockVehicleSchema, update: StockVehicleUpdate },
-  permissions: { view: P.stockView, update: P.stockManage },
+  // The salespeople see the list too, read only (stock list): which cars have arrived and who holds them.
+  permissions: { view: P.stockView, viewOwn: P.stockList, update: P.stockManage },
   tenant: null,
   linkedScope: {
     // Not delivered yet, and not a car bought elsewhere that came for service (those are "delivered", with their customer).

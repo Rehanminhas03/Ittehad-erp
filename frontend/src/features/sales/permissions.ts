@@ -33,6 +33,8 @@ export const P = {
   reportsView: 'sales.reports.view',
   teamManage: 'sales.team.manage',
   stockView: 'sales.stock.view',
+  /** The stock list and stock sheets, read only (salespeople). */
+  stockList: 'sales.stock.list',
   stockManage: 'sales.stock.manage',
   ordersViewAll: 'sales.orders.view_all',
   ordersViewOwn: 'sales.orders.view_own',

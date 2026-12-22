@@ -55,7 +55,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Duplicate customers', to: '/sales/leads?escalated=true&range=all', any: ['sales.leads.convert_escalated'] },
       // Every booked order by stage (a salesperson: their own customers' cars).
       { label: 'Deliveries', to: '/sales/delivery-status', any: ['sales.orders.view_all', 'sales.deliveries.view_all', 'sales.deliveries.view_own', 'sales.leads.convert_own'] },
-      { label: 'Open stock', to: '/sales/stock', any: ['sales.stock.view'] },
+      { label: 'Open stock', to: '/sales/stock', any: ['sales.stock.view', 'sales.stock.list'] },
       { label: 'Sales orders', to: '/sales/orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
       { label: 'Cancelled orders', to: '/sales/cancelled-orders', any: ['sales.orders.view_all', 'sales.orders.view_own'] },
       { label: 'Payments', to: '/sales/payments', any: ['sales.payments.manage'] },
@@ -85,7 +85,7 @@ const ALL_SECTIONS: NavSection[] = [
     title: 'Our reports',
     module: 'sales',
     items: [
-      { label: 'All reports', to: '/sales/reports', any: ['sales.orders.view_all', 'sales.stock.view', 'sales.deliveries.view_all', 'sales.reports.view', 'sales.leads.view_all'] },
+      { label: 'All reports', to: '/sales/reports', any: ['sales.orders.view_all', 'sales.stock.view', 'sales.stock.list', 'sales.deliveries.view_all', 'sales.reports.view', 'sales.leads.view_all'] },
       { label: 'Order intake report', to: '/sales/order-intake', any: ['sales.orders.view_all'] },
       { label: 'Leads report', to: '/sales/leads-report', any: ['sales.leads.view_social', 'sales.leads.view_team', 'sales.leads.view_all'] },
       { label: 'Delivery report', to: '/sales/delivery-report', any: ['sales.deliveries.view_all'] },

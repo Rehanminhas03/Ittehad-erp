@@ -137,7 +137,7 @@ export default function SalesReportsPage() {
   const [rangeKey, setRangeKey] = useState('month');
   const [custom, setCustom] = useState<DateRange>({});
   const [dealerId, setDealerId] = useState('');
-  const dealerships = [P.ordersViewAll, P.stockView, P.deliveriesViewAll].flatMap((c) => perm.dealershipsFor(c)).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
+  const dealerships = [P.ordersViewAll, P.stockView, P.stockList, P.deliveriesViewAll].flatMap((c) => perm.dealershipsFor(c)).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
   const dealershipId = dealerId ? Number(dealerId) : undefined;
   const period: DateRange = rangeKey === 'custom' ? custom : (LIST_RANGES.find((r) => r.key === rangeKey) ?? LIST_RANGES[LIST_RANGES.length - 1]!).range();
   const periodText = rangeKey === 'custom' ? rangeLabel(period) || 'the chosen dates' : rangeKey === 'all' ? 'all time' : (LIST_RANGES.find((r) => r.key === rangeKey)?.label.toLowerCase() ?? '');
@@ -146,7 +146,7 @@ export default function SalesReportsPage() {
     (props: Omit<Parameters<typeof ReportCard>[0], 'onOpen' | 'loading'>): ReportTrigger =>
     (open, loading) => <ReportCard {...props} onOpen={open} loading={loading} />;
   const orders = perm.can([P.ordersViewAll]);
-  const stock = perm.can([P.stockView]);
+  const stock = perm.can([P.stockView, P.stockList]);
   const delivery = perm.can([P.deliveriesViewAll]);
 
   return (

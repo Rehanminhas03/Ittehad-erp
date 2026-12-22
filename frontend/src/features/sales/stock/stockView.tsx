@@ -54,7 +54,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
   plural: 'Open stock',
   basePath: '/sales/stock',
   entityType: 'sales.stock_vehicle',
-  permissions: { view: [P.stockView], create: P.stockManage, update: [P.stockManage] },
+  permissions: { view: [P.stockView, P.stockList], create: P.stockManage, update: [P.stockManage] },
   // Stock belongs to dealerships through its links; the server checks the dealership on every write.
   canEdit: (_v, perm) => perm.can(P.stockManage),
   list: {

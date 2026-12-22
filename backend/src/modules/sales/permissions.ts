@@ -52,6 +52,7 @@ export const SalesPerm = definePermissions('sales', {
   ordersDispatch: ['sales.orders.dispatch', 'Mark the car of an approved order in transit (dispatched from the plant / head office)'],
 
   stockView: ['sales.stock.view', 'View the dealership open stock (undelivered vehicles)'],
+  stockList: ['sales.stock.list', 'See the stock list and the stock sheets, read only (salespeople): no stock alerts, no changes'],
   stockManage: ['sales.stock.manage', 'Register incoming stock vehicles and correct their details (Delivery Team, Sales Admin)'],
 
   quotationsViewAll: ['sales.quotations.view_all', 'View, download and print every vehicle quotation in scope'],
