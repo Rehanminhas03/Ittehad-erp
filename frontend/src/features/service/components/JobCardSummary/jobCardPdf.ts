@@ -268,7 +268,12 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
       yy += noteLines.length * 4.2 + 2;
     }
     yy += 4;
-    put(`Note : ${PERIODIC_NOTE}`, M, yy, { size: 8.5 });
+    // The advisor's "Dealership observation" on the job card; none written: the standard periodic-maintenance note.
+    target.setFont('helvetica', 'normal');
+    target.setFontSize(8.5);
+    const observation = target.splitTextToSize(`Dealership observation : ${jc.dealershipObservation?.trim() || PERIODIC_NOTE}`, W) as string[];
+    observation.forEach((l, i) => put(l, M, yy + i * 3.9, { size: 8.5 }));
+    yy += (observation.length - 1) * 3.9;
     return yy;
   };
   // From the roomiest to the most compact; measured on a scratch document first.

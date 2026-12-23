@@ -2054,6 +2054,8 @@ model JobCard {
   advisorId     BigInt         @map("advisor_id")
   technicianId  BigInt?        @map("technician_id")
   notes         String?
+  /// The "Dealership observation" printed on the repair order; empty: the standard periodic-maintenance note.
+  dealershipObservation String? @map("dealership_observation")
   startedAt     DateTime?      @map("started_at") @db.Timestamptz(6)
   completedAt   DateTime?      @map("completed_at") @db.Timestamptz(6)
   status        String         @default("open")

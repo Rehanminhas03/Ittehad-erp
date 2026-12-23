@@ -335,13 +335,15 @@ export const JobCardSchema = z.object({
   technicianId: Id.nullable(),
   technicianName: z.string().nullable().optional(),
   notes: z.string().nullable(),
+  /** The "Dealership observation" printed on the repair order. Empty: the standard periodic-maintenance note. */
+  dealershipObservation: z.string().nullable(),
   startedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
   status: z.enum(JOB_CARD_STATES),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
-export const JobCardUpdate = z.object({ technicianId: Id.nullish(), notes: optionalText(4000) }).partial().openapi('JobCardUpdate');
+export const JobCardUpdate = z.object({ technicianId: Id.nullish(), notes: optionalText(4000), dealershipObservation: optionalText(1000) }).partial().openapi('JobCardUpdate');
 
 const lineFields = {
   kind: z.enum(LINE_KINDS),

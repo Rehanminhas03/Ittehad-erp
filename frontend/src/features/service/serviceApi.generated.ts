@@ -675,6 +675,7 @@ export type OpenJobCardApiResponse = /** status 201 Success */ {
   technicianId: number | null;
   technicianName?: string | null;
   notes: string | null;
+  dealershipObservation: string | null;
   startedAt: string | null;
   completedAt: string | null;
   status: "open" | "in_progress" | "completed" | "cancelled";
@@ -1620,6 +1621,7 @@ export type JobCard = {
   technicianId: number | null;
   technicianName?: string | null;
   notes: string | null;
+  dealershipObservation: string | null;
   startedAt: string | null;
   completedAt: string | null;
   status: "open" | "in_progress" | "completed" | "cancelled";
@@ -1636,6 +1638,7 @@ export type JobCardPage = {
 export type JobCardUpdate = {
   technicianId?: number | null;
   notes?: string | null;
+  dealershipObservation?: string | null;
 };
 export type EstimateLine = {
   id: number;

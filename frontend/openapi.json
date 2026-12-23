@@ -21452,6 +21452,10 @@
             "type": "string",
             "nullable": true
           },
+          "dealershipObservation": {
+            "type": "string",
+            "nullable": true
+          },
           "startedAt": {
             "type": "string",
             "nullable": true,
@@ -21496,6 +21500,7 @@
           "advisorId",
           "technicianId",
           "notes",
+          "dealershipObservation",
           "startedAt",
           "completedAt",
           "status",
@@ -21517,6 +21522,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 4000
+          },
+          "dealershipObservation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           }
         }
       },
@@ -61115,6 +61125,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "dealershipObservation": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "startedAt": {
                       "type": "string",
                       "nullable": true,
@@ -61159,6 +61173,7 @@
                     "advisorId",
                     "technicianId",
                     "notes",
+                    "dealershipObservation",
                     "startedAt",
                     "completedAt",
                     "status",
