@@ -7,7 +7,8 @@ import { Button, Dialog, Field, Input, Select, Spinner, Textarea } from '@/share
 import { usePermission, useToast } from '@/shared/hooks';
 import { P, VISIT_TYPES } from '../../permissions';
 import { useCreateVisitMutation, useFindCheckInCustomerQuery, useListScheduleItemsQuery, useOpenJobCardMutation, usePreviewCheckInQuery } from '../../serviceApi';
-import { apiErrorMessage, formatNumber } from '@/shared/lib';
+import { serviceOptionLabel } from '../../lib/serviceLabels';
+import { apiErrorMessage } from '@/shared/lib';
 import { CheckInSummary } from '../CheckInSummary';
 import { RegisterVehicleDialog } from '../RegisterVehicle';
 
@@ -61,10 +62,14 @@ export function NewServiceButton() {
   useEffect(() => {
     if (!periodic || serviceChosenByHand || !services?.items.length) return;
     const km = Number(odometer);
-    if (!odometer || Number.isNaN(km)) return;
+    // No "Choose the service" entry in the list: the first service until the odometer is entered.
+    if (!odometer || Number.isNaN(km)) {
+      if (!services.items.some((x) => String(x.id) === serviceId)) setServiceId(String(services.items[0]!.id));
+      return;
+    }
     const nearest = services.items.reduce((best, x) => (Math.abs(x.dueKm - km) < Math.abs(best.dueKm - km) ? x : best));
     setServiceId(String(nearest.id));
-  }, [periodic, serviceChosenByHand, services, odometer]);
+  }, [periodic, serviceChosenByHand, services, odometer, serviceId]);
   const [createVisit, { isLoading: checkingIn }] = useCreateVisitMutation();
   const [openJobCard, { isLoading: opening }] = useOpenJobCardMutation();
 
@@ -253,10 +258,10 @@ export function NewServiceButton() {
           {periodic && (
             <Field label="Which service" htmlFor="ns-service" className="sm:col-span-2" hint="Chosen by the odometer: change it if the customer wants another. Its work is added to the job card and the parts to replace are requested from the store">
               <Select id="ns-service" value={serviceId} onChange={(e) => { setServiceId(e.target.value); setServiceChosenByHand(true); }}>
-                <option value="">{vehicle?.modelId ? 'Choose the service…' : 'Choose the car first'}</option>
-                {(services?.items ?? []).map((x) => (
+                {!services?.items.length && <option value="">{vehicle?.modelId ? 'Loading…' : 'Choose the car first'}</option>}
+                {(services?.items ?? []).map((x, i) => (
                   <option key={x.id} value={x.id}>
-                    {x.name} · {formatNumber(x.dueKm)} km{x.isFree ? ' · free labour' : ''}
+                    {serviceOptionLabel(x, i)}
                   </option>
                 ))}
               </Select>

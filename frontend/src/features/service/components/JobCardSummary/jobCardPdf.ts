@@ -2,6 +2,7 @@ import type { Customer, Vehicle } from '@/features/crm/crmApi';
 import {
   carName, drawTable, drawVehicleChecklist, drawWorkshopLetterhead, fieldGrid, includedText, loadSignatureFont, M, money as fmt, PERIODIC_NOTE, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import type { JobCard, JobCardLine, Visit } from '../../serviceApi';
+import { jobCardServiceName } from '../../lib/serviceLabels';
 
 const money = (n: number) => `Rs ${n.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
 const date = (v: string | null | undefined) => (v ? new Date(v).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -28,7 +29,7 @@ export async function buildJobCardPdf(
   text('JOB CARD', M, y, { bold: true, size: 18, color: [30, 58, 138] });
   text(jc.jobCardNo, 210 - M, y, { bold: true, size: 14, align: 'right' });
   y += 6;
-  text(`Visit ${visit.visitNo} · ${visit.serviceName ?? visit.visitType.replace(/_/g, ' ')} · opened ${date(jc.createdAt)}`, M, y, { color: [100, 116, 139] });
+  text(`Visit ${visit.visitNo} · ${visit.serviceName ? jobCardServiceName(visit.serviceName) : visit.visitType.replace(/_/g, ' ')} · opened ${date(jc.createdAt)}`, M, y, { color: [100, 116, 139] });
   y += 3;
   doc.setDrawColor(203, 213, 225);
   doc.line(M, y, 210 - M, y);
@@ -161,6 +162,8 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
     [['Customer Name :', visit.customerName ?? ''], ['VIN :', vehicle?.vin ?? ''], ['Work Type :', work]],
     [['Make Model :', model], ['Engine No :', vehicle?.engineNo ?? ''], ['ODOM-IN :', String(visit.odometerKm)]],
     [['Color :', vehicle?.color ?? ''], ['Reg. No :', vehicle?.registrationNo ?? ''], ['ODOM-OUT :', '—']],
+    // The customer's address, under the colour.
+    [['Address :', [customer?.address, customer?.city].filter(Boolean).join(', ')], null, null],
   ]);
   y += 5;
 
@@ -208,8 +211,9 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   // from the service schedule), under its name in smaller grey text; with no such row, in a row of their own.
   const included = includedText(lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0).map((l) => l.description));
   const serviceRow = charged.find((l) => l.scheduleItemId) ?? charged.find((l) => l.source === 'schedule') ?? charged[0];
-  // A service of the schedule prints as "1st Service (1,000 KM)"; any other job in capitals.
-  const serviceTitle = (d: string) => (/^\d+(st|nd|rd|th) service\b/i.test(d) ? d.replace(/ service\b/i, ' Service').replace(/ km\b/gi, ' KM') : d.toUpperCase());
+  // A service of the schedule prints as "3rd Service (10,000 KM)", the 1st and 2nd as "FFS (1000 KM)" and
+  // "SFS (5000 KM)"; any other job in capitals.
+  const serviceTitle = (d: string) => (/^\d+(st|nd|rd|th) service\b/i.test(d) ? jobCardServiceName(d.replace(/ service\b/i, ' Service').replace(/ km\b/gi, ' KM')) : d.toUpperCase());
   const serviceTableRows = charged.map((l) => [
     serviceTitle(l.description),
     String(Number(l.quantity)),
@@ -300,7 +304,7 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
 
   // Signatures: the service advisor's name (the account that opened the job card) in a handwritten style, and the
   // jobs: the service chosen for the visit, e.g. "2nd service (5,000 km)".
-  const jobs = visit.serviceName ?? lines.find((l) => l.scheduleItemId)?.description ?? '';
+  const jobs = jobCardServiceName(visit.serviceName ?? lines.find((l) => l.scheduleItemId)?.description ?? '');
   const signatureFont = jc.advisorName ? await loadSignatureFont(doc) : null;
   // 40px (10.6 mm) of space under the check list, then the name and the jobs (about 6.5 mm) above the signature line.
   y += 10.6 + 6.5;

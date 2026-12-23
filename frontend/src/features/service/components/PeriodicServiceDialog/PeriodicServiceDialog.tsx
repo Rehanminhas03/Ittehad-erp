@@ -6,7 +6,7 @@ import { PartPicker } from '@/features/parts/components/PartPicker';
 import { partsApi } from '@/features/parts/partsApi';
 import { Button, Dialog, Field, Input, Select, Spinner, Textarea } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
-import { formatMoney, formatNumber } from '@/shared/lib';
+import { formatMoney } from '@/shared/lib';
 import {
   type JobCard,
   useAddServiceToJobCardMutation,
@@ -15,6 +15,7 @@ import {
   useListScheduleItemsQuery,
   useListServicePackageQuery,
 } from '../../serviceApi';
+import { serviceOptionLabel } from '../../lib/serviceLabels';
 
 const TAX_PERCENT = 5;
 const GOODS_TAX = 18;
@@ -59,6 +60,12 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
     setRows((pkg ?? []).filter((x) => x.kind === 'part' && x.partNo).map((x) => ({ partNo: x.partNo!, description: x.description, quantity: String(Number(x.quantity)), price: withoutTax(x.sellingPrice ?? 0), discount: '', on: true })));
     setUnticked(new Set());
   }, [pkg]);
+
+  // No "Choose the service" entry in the list: the first service is chosen until another is picked.
+  useEffect(() => {
+    const first = services?.items[0];
+    if (!serviceId && first) setServiceId(String(first.id));
+  }, [serviceId, services]);
 
   const chosen = services?.items.find((s) => String(s.id) === serviceId);
   // A scheduled-service visit already has the service's labour line from the schedule.
@@ -132,10 +139,9 @@ export function PeriodicServiceDialog({ jobCard, initialServiceId, onClose }: { 
       <div className="space-y-4">
         <Field label="Which service" htmlFor="ps-service">
           <Select id="ps-service" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
-            <option value="">Choose the service (5,000 km, 10,000 km ...)</option>
-            {(services?.items ?? []).map((s) => (
+            {(services?.items ?? []).map((s, i) => (
               <option key={s.id} value={s.id}>
-                {s.name} · {formatNumber(s.dueKm)} km{s.isFree ? ' · free labour' : ''}
+                {serviceOptionLabel(s, i)}
               </option>
             ))}
           </Select>

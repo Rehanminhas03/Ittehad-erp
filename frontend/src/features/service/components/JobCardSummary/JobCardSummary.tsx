@@ -7,6 +7,7 @@ import { Badge, Button, Section, Spinner } from '@/shared/components/ui';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '@/shared/lib';
 import { visitTypeLabel } from '../../permissions';
 import { type JobCard, type JobCardLine, useGetVisitQuery, useListJobCardLinesQuery } from '../../serviceApi';
+import { jobCardServiceName } from '../../lib/serviceLabels';
 import { buildJobCardPdf, buildRepairOrderPdf } from './jobCardPdf';
 
 const num = (s: string | undefined | null) => Number(s ?? 0) || 0;
@@ -79,7 +80,7 @@ export function JobCardSummary({ jobCard }: { jobCard: JobCard }) {
         <div>
           <dt className="text-xs text-slate-500">Visit</dt>
           <dd>
-            {visit.serviceName ?? visitTypeLabel(visit.visitType)} · {visit.visitNo}
+            {visit.serviceName ? jobCardServiceName(visit.serviceName) : visitTypeLabel(visit.visitType)} · {visit.visitNo}
           </dd>
         </div>
         <div>

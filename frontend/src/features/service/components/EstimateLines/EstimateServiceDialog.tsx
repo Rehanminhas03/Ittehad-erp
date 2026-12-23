@@ -5,8 +5,9 @@ import { useVehicleModelOptions } from '@/features/crm';
 import { PartPicker } from '@/features/parts/components/PartPicker';
 import { Button, Dialog, Field, Input, Select, Spinner } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
-import { formatMoney, formatNumber } from '@/shared/lib';
+import { formatMoney } from '@/shared/lib';
 import { type Estimate, useAddEstimateLineMutation, useGetJobCardQuery, useListScheduleItemsQuery, useListServicePackageQuery } from '../../serviceApi';
+import { serviceOptionLabel } from '../../lib/serviceLabels';
 
 const TAX_PERCENT = 5;
 const clean = (s: string) => s.replace(/,/g, '').trim();
@@ -41,6 +42,12 @@ export function EstimateServiceDialog({ estimate, firstSort, onClose }: { estima
     setRows((pkg ?? []).filter((x) => x.kind === 'part' && x.partNo).map((x) => ({ partNo: x.partNo!, description: x.description, quantity: String(Number(x.quantity)), price: withoutTax(x.sellingPrice ?? 0), discount: '', on: true })));
     setUnticked(new Set());
   }, [pkg]);
+
+  // No "Choose the service" entry in the list: the first service is chosen until another is picked.
+  useEffect(() => {
+    const first = services?.items[0];
+    if (!serviceId && first) setServiceId(String(first.id));
+  }, [serviceId, services]);
 
   const chosen = services?.items.find((s) => String(s.id) === serviceId);
   const chargeNum = Number(clean(charge)) || 0;
@@ -95,10 +102,9 @@ export function EstimateServiceDialog({ estimate, firstSort, onClose }: { estima
         ) : (
           <Field label="Which service" htmlFor="es-service">
             <Select id="es-service" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
-              <option value="">Choose the service (5,000 km, 10,000 km ...)</option>
-              {(services?.items ?? []).map((s) => (
+              {(services?.items ?? []).map((s, i) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} · {formatNumber(s.dueKm)} km
+                  {serviceOptionLabel(s, i)}
                 </option>
               ))}
             </Select>

@@ -13,10 +13,10 @@ const print = async (lines: JobCardLine[]) => (await buildRepairOrderPdf({ jobCa
 describe('Repair order print', () => {
   it('prints the service name, and what it includes in small letters under it', async () => {
     const first = await print([service('1st service (1,000 km)'), check('General inspection'), check('All nut bolt tightening')]);
-    expect(first).toContain('1st Service \\(1,000 KM\\)');
+    expect(first).toContain('FFS \\(1000 KM\\)');
     expect(first).toContain('Included in the service: General inspection');
     expect(first).toContain('All nut bolt tightening');
-    expect(await print([service('2nd service (5,000 km)'), check('Engine oil and filter replace')])).toContain('2nd Service \\(5,000 KM\\)');
+    expect(await print([service('2nd service (5,000 km)'), check('Engine oil and filter replace')])).toContain('SFS \\(5000 KM\\)');
     // Any other job stays in capitals.
     expect(await print([{ ...service('Wheel alignment'), source: 'manual', scheduleItemId: null }])).toContain('WHEEL ALIGNMENT');
   });
