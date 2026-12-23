@@ -1772,6 +1772,9 @@ model SalesOrder {
   orderNo                 String            @unique(map: "sales_order_orderNo_unique") @map("order_no")
   pboNo                   String?           @map("pbo_no")
   orderType               String            @default("pbo") @map("order_type")
+  /// The car is on lease (set by the Sales Admin), and who holds the lease.
+  onLease                 Boolean           @default(false) @map("on_lease")
+  leaseHolder             String?           @map("lease_holder")
   leadId                  BigInt?           @map("lead_id")
   customerId              BigInt            @map("customer_id")
   salespersonId           BigInt            @map("salesperson_id")

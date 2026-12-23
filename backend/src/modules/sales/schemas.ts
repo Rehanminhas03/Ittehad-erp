@@ -1389,6 +1389,9 @@ export const SalesOrderSchema = z.object({
   orderNo: z.string(),
   pboNo: z.string().nullable(),
   orderType: z.enum(ORDER_TYPES),
+  /** The car is on lease (the Sales Admin sets it), and who holds the lease. */
+  onLease: z.boolean(),
+  leaseHolder: z.string().nullable(),
   dealershipId: Id,
   branchId: Id.nullable(),
   legalEntityId: Id.nullable(),
@@ -1700,6 +1703,9 @@ export const SalesOrderUpdate = z
     bookedOn: z.iso.date(),
     /** The day the car was received (kept on the car; the Admin or a Manager corrects it). */
     carReceivedOn: z.iso.date(),
+    /** The car is on lease, and who holds the lease (the Sales Admin, at any stage). */
+    onLease: z.boolean(),
+    leaseHolder: optionalText(160),
   })
   .partial()
   .openapi('SalesOrderUpdate');

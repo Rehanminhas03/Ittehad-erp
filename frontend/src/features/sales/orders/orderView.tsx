@@ -20,6 +20,7 @@ import {
   strong,
 } from '@/shared/entity';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
+import { OnLeaseInput } from './components/OnLeaseInput';
 import { ExpectedDeliveryInput, formatExpectedDelivery, type ExpectedDeliveryValue } from './components/ExpectedDelivery';
 import { OrderCancellation } from './components/OrderCancellation/OrderCancellation';
 import { OrderClearance } from './components/OrderClearance';
@@ -68,6 +69,8 @@ const commercial = {
   filerStatus: z.enum(['', 'active', 'inactive']).optional(),
   notes: optionalText(2000),
   orderType: z.enum(['pbo', 'cbo']),
+  /** The lease holder's name (Sales Admin): entered, the car is on lease (sent as onLease + leaseHolder). */
+  lease: z.string().trim().max(160).optional(),
   salespersonId: idField('Salesperson'),
   referredBy: optionalText(120),
   customerName: optionalText(160),
@@ -87,7 +90,7 @@ const commercial = {
 };
 
 /** A delivered or cancelled order keeps its price and car: only the customer's details are left to correct. */
-const CUSTOMER_FIELDS = ['customerName', 'customerMobile', 'customerCnic', 'customerNtn', 'customerEmail', 'customerAddress', 'customerOccupation', 'companyName', 'contactDesignation', 'purchaseOrderNo', 'filerStatus', 'bookedOn', 'carReceivedOn'];
+const CUSTOMER_FIELDS = ['lease', 'customerName', 'customerMobile', 'customerCnic', 'customerNtn', 'customerEmail', 'customerAddress', 'customerOccupation', 'companyName', 'contactDesignation', 'purchaseOrderNo', 'filerStatus', 'bookedOn', 'carReceivedOn'];
 const lockWhenClosed = (fields: FormField[]): FormField[] =>
   fields.map((f) =>
     CUSTOMER_FIELDS.includes(f.name)
@@ -173,6 +176,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { label: 'Status', value: (o) => <span className="inline-flex flex-wrap gap-1"><StatusBadge status={o.status} label={orderStatusLabel(o)} /><ProcessingBadge status={o.status} /></span> },
       { label: 'PBO number', value: (o) => o.pboNo },
       { label: 'Order type', value: (o) => labelOf(ORDER_TYPES, o.orderType) },
+      { label: 'Lease holder', value: (o) => (o.onLease ? <Badge tone="amber">On lease{o.leaseHolder ? ` · ${o.leaseHolder}` : ''}</Badge> : null) },
       { label: 'Phone', value: (o) => o.customerMobile },
       { label: 'Email', value: (o) => o.customerEmail },
       { label: 'Address', value: (o) => o.customerAddress },
@@ -243,6 +247,14 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       },
       { name: 'pboNo', label: 'PBO number', type: 'text', hint: 'From the head-office system' },
       { name: 'orderType', label: 'Order type', type: 'select', required: true, options: ORDER_TYPES },
+      {
+        name: 'lease',
+        label: 'Lease Holder Name',
+        type: 'custom',
+        hint: 'Sales Admin: entered, the car is on lease (it may be the customer). Leave empty if the car is not on lease',
+        visible: (perm, row) => !!row && perm.canIn(P.ordersCreate, (row as SalesOrder).dealershipId, (row as SalesOrder).branchId ?? null),
+        render: ({ id, value, onChange, invalid, values }) => <OnLeaseInput id={id} value={String(value ?? '')} onChange={onChange} invalid={invalid} customerName={String(values.customerName ?? '')} />,
+      },
       { name: 'customerName', label: 'Customer name', type: 'text', hint: "Changes the customer's record" },
       { name: 'customerMobile', label: 'Phone', type: 'text' },
       { name: 'customerCnic', label: 'Customer CNIC', type: 'text' },
@@ -290,7 +302,7 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { name: 'notes', label: 'Notes', type: 'textarea', span: 2 },
     ]),
     defaults: { discount: '0', bookingAmount: '0', expectedDelivery: { date: '', byMonth: true } },
-    toFormValues: (o) => ({ ...o, ...(o.vehicleReceivedOn ? { carReceivedOn: o.vehicleReceivedOn } : {}), bookedOn: new Date(o.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), filerStatus: o.customerFilerStatus ?? '', expectedDelivery: { date: o.expectedDeliveryDate ?? '', byMonth: o.expectedDeliveryByMonth } }),
+    toFormValues: (o) => ({ ...o, ...(o.vehicleReceivedOn ? { carReceivedOn: o.vehicleReceivedOn } : {}), bookedOn: new Date(o.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), filerStatus: o.customerFilerStatus ?? '', lease: o.onLease ? (o.leaseHolder ?? '') : '', expectedDelivery: { date: o.expectedDeliveryDate ?? '', byMonth: o.expectedDeliveryByMonth } }),
     createSchema: z.object(commercial),
     // A delivered order's form carries only the customer's details.
     updateSchema: z.object(commercial).partial(),
@@ -302,12 +314,14 @@ export const orderView: EntityViewConfig<SalesOrder> = {
     update: {
       useMutation: useUpdateSalesOrderMutation,
       toArg: (id, v) => {
-        const { expectedDelivery, ...rest } = v as Record<string, unknown> & { expectedDelivery?: ExpectedDeliveryValue };
+        const { expectedDelivery, lease, ...rest } = v as Record<string, unknown> & { expectedDelivery?: ExpectedDeliveryValue; lease?: string };
         return {
           id,
           salesOrderUpdate: {
             ...rest,
             filerStatus: (rest.filerStatus as 'active' | 'inactive' | '' | undefined) || undefined,
+            // Only the Sales Admin has the field: the lease is sent only from their form.
+            ...(lease !== undefined ? { onLease: !!lease.trim(), leaseHolder: lease.trim() || null } : {}),
             ...(expectedDelivery ? { expectedDeliveryDate: expectedDelivery.date || null, expectedDeliveryByMonth: !!expectedDelivery.date && expectedDelivery.byMonth } : {}),
           },
         };

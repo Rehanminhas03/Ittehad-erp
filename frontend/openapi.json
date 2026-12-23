@@ -13386,6 +13386,13 @@
               "cbo"
             ]
           },
+          "onLease": {
+            "type": "boolean"
+          },
+          "leaseHolder": {
+            "type": "string",
+            "nullable": true
+          },
           "dealershipId": {
             "type": "integer",
             "minimum": 0,
@@ -13723,6 +13730,8 @@
           "orderNo",
           "pboNo",
           "orderType",
+          "onLease",
+          "leaseHolder",
           "dealershipId",
           "branchId",
           "legalEntityId",
@@ -13993,6 +14002,14 @@
           "carReceivedOn": {
             "type": "string",
             "format": "date"
+          },
+          "onLease": {
+            "type": "boolean"
+          },
+          "leaseHolder": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 160
           }
         }
       },
@@ -35874,6 +35891,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -36211,6 +36235,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -41757,6 +41783,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -42094,6 +42127,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -42206,6 +42241,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -42543,6 +42585,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -42666,6 +42710,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -43003,6 +43054,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -43204,6 +43257,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -43541,6 +43601,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -43664,6 +43726,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -44001,6 +44070,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -44124,6 +44195,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -44461,6 +44539,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -44656,6 +44736,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -44993,6 +45080,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -45105,6 +45194,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -45442,6 +45538,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",
@@ -45565,6 +45663,13 @@
                         "cbo"
                       ]
                     },
+                    "onLease": {
+                      "type": "boolean"
+                    },
+                    "leaseHolder": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "dealershipId": {
                       "type": "integer",
                       "minimum": 0,
@@ -45902,6 +46007,8 @@
                     "orderNo",
                     "pboNo",
                     "orderType",
+                    "onLease",
+                    "leaseHolder",
                     "dealershipId",
                     "branchId",
                     "legalEntityId",

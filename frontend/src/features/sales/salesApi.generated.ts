@@ -2613,6 +2613,8 @@ export type RaiseSalesOrderApiResponse = /** status 201 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3165,6 +3167,8 @@ export type RecordVehicleInvoiceApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3260,6 +3264,8 @@ export type ClearVehicleInvoiceApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3354,6 +3360,8 @@ export type SetInvoiceDeliveredApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3454,6 +3462,8 @@ export type RequestDeliveryClearanceApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3549,6 +3559,8 @@ export type DecideDeliveryClearanceApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3644,6 +3656,8 @@ export type SetOrderVehicleApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3744,6 +3758,8 @@ export type AllocateVehicleApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3839,6 +3855,8 @@ export type ReleaseVehicleApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -3933,6 +3951,8 @@ export type AdvanceVehicleStatusApiResponse = /** status 200 Success */ {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -6671,6 +6691,8 @@ export type SalesOrder = {
   orderNo: string;
   pboNo: string | null;
   orderType: "pbo" | "cbo";
+  onLease: boolean;
+  leaseHolder: string | null;
   dealershipId: number;
   branchId: number | null;
   legalEntityId: number | null;
@@ -6813,6 +6835,8 @@ export type SalesOrderUpdate = {
   referredBy?: string | null;
   bookedOn?: string;
   carReceivedOn?: string;
+  onLease?: boolean;
+  leaseHolder?: string | null;
 };
 export type Delivery = {
   id: number;

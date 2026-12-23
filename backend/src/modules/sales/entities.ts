@@ -638,6 +638,21 @@ export const salesOrderEntity: EntityConfig = {
           await ctx.audit({ entityType: 'master.vehicle', entityId: Number(car.id), action: 'update', dealershipId: target.dealershipId, branchId: target.branchId, changes: { receivedOn: { from: was, to: carReceivedOn } } });
         }
       }
+      // On lease, and the lease holder: the Sales Admin sets them, at any stage (a delivered car can be put on lease).
+      const onLease = patch.onLease as boolean | undefined;
+      const leaseHolder = patch.leaseHolder as string | null | undefined;
+      delete patch.onLease;
+      delete patch.leaseHolder;
+      if (onLease !== undefined || leaseHolder !== undefined) {
+        const lease = onLease ?? (row.onLease as boolean);
+        const holder = lease ? (leaseHolder !== undefined ? leaseHolder : (row.leaseHolder as string | null)) : null;
+        if (lease !== row.onLease || holder !== row.leaseHolder) {
+          if (!ctx.access.canIn(P.ordersCreate, target)) throw forbidden('Only the Sales Admin puts a car on lease');
+          if (lease && !holder?.trim()) throw validationError([{ in: 'body', path: 'leaseHolder', message: 'Enter the lease holder' }]);
+          moved.onLease = lease;
+          moved.leaseHolder = holder?.trim() || null;
+        }
+      }
       // A delivered or cancelled order keeps its price and car; only the customer's details can still be corrected (by the Admin or a Manager).
       if (closed && !ctx.access.canIn(P.ordersUpdate, target)) throw conflict(`The order is ${row.status as string} and can no longer be edited`);
       // The customer's and the company's details are not the order's own columns: saved where they belong.
