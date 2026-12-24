@@ -24,6 +24,9 @@ export function apiErrorMessage(e: unknown, fallback = 'Something went wrong'): 
   if (isFetchError(e)) {
     if (e.status === 'FETCH_ERROR') return 'Cannot reach the server';
     const body = e.data as ApiErrorBody | undefined;
+    // A validation error: the reasons themselves (e.g. "This vehicle has no warranty on record"), not "Request validation failed".
+    const reasons = Array.isArray(body?.error?.details) ? (body.error.details as Partial<FieldIssue>[]).map((d) => d?.message).filter((m): m is string => !!m) : [];
+    if (body?.error?.code === 'validation_error' && reasons.length) return [...new Set(reasons)].join('. ');
     if (body?.error?.message) return body.error.message;
     if (e.status === 403) return 'You do not have permission to do this';
     if (e.status === 404) return 'Not found';
