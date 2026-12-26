@@ -10042,6 +10042,165 @@
           "customerAcknowledged"
         ]
       },
+      "VehicleSwaps": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "vehicleId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "model": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "variant": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "modelYear": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "color": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "vin": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "engineNo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "fromDealership": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "toDealership": {
+                  "type": "string"
+                },
+                "receiverName": {
+                  "type": "string"
+                },
+                "receiverMobile": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "receiverCnic": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "receivedOn": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "swappedOn": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "swappedBy": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "vehicleId",
+                "model",
+                "variant",
+                "modelYear",
+                "color",
+                "vin",
+                "engineNo",
+                "fromDealership",
+                "toDealership",
+                "receiverName",
+                "receiverMobile",
+                "receiverCnic",
+                "receivedOn",
+                "swappedOn",
+                "notes",
+                "swappedBy",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "VehicleSwapResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "VehicleSwapRequest": {
+        "type": "object",
+        "properties": {
+          "toDealership": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "receiverName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "receiverMobile": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 30
+          },
+          "receiverCnic": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 30
+          },
+          "swappedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "toDealership",
+          "receiverName"
+        ]
+      },
       "StockVehicle": {
         "type": "object",
         "properties": {
@@ -46583,6 +46742,141 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportRows"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/stock/swaps": {
+      "get": {
+        "operationId": "listVehicleSwaps",
+        "summary": "The cars swapped to other dealerships: received and swapped dates, the dealership and the receiver",
+        "description": "Requires: sales.stock.view | sales.stock.manage",
+        "tags": [
+          "StockVehicle"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSwaps"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/stock/{id}/swap": {
+      "post": {
+        "operationId": "swapStockVehicle",
+        "summary": "Swap a car in open stock to another dealership (records the receiver; the car leaves open stock)",
+        "description": "Requires: sales.stock.manage",
+        "tags": [
+          "StockVehicle"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleSwapRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSwapResult"
                 }
               }
             }

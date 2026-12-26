@@ -739,4 +739,12 @@ export const resultExtension = {
     createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
     updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },
   },
+  vehicleSwap: {
+    id: { needs: { id: true }, compute: (r: { id: bigint }) => fromBigInt(r.id) },
+    dealershipId: { needs: { dealershipId: true }, compute: (r: { dealershipId: bigint }) => fromBigInt(r.dealershipId) },
+    vehicleId: { needs: { vehicleId: true }, compute: (r: { vehicleId: bigint }) => fromBigInt(r.vehicleId) },
+    swappedOn: { needs: { swappedOn: true }, compute: (r: { swappedOn: Date }) => fromDate(r.swappedOn) },
+    receivedOn: { needs: { receivedOn: true }, compute: (r: { receivedOn: Date | null }) => fromDate(r.receivedOn) },
+    createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
+  },
 } as const;

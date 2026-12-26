@@ -18,7 +18,7 @@ import { CUSTOMER_ADDRESS, CUSTOMER_CNIC, CUSTOMER_EMAIL, CUSTOMER_FILER_STATUS,
 import { mobileSearchTerm, normalizeCnic, normalizeIdentifier, normalizeMobile } from '../master/normalize';
 import { findVehicleByIdentifiers, vehicleVisibility } from '../master/repository';
 import { ACTIVE_LEAD_STATES, delivery, lead, LEAD_STATES, LEAD_TEMPERATURES, nextFollowUpAfter, ppfCommission, ppfForm, quotation, salesOrder, vehicleVariant } from './models';
-import { ppfListPrice } from './ppfPrices';
+import { ppfLeftOutKey, ppfListPrice } from './ppfPrices';
 import { SalesPerm as P } from './permissions';
 import { detectModel } from './variantCatalog';
 import { LEAD_NAME, ORDER_INVOICE_NO, ORDER_INVOICE_ON, ORDER_NO, ORDER_VEHICLE_STAGE } from './repository';
@@ -892,8 +892,8 @@ export const stockVehicleEntity: EntityConfig = {
   permissions: { view: P.stockView, viewOwn: P.stockList, update: P.stockManage },
   tenant: null,
   linkedScope: {
-    // Not delivered yet, and not a car bought elsewhere that came for service (those are "delivered", with their customer).
-    view: (access, codes) => and(isNull(vehicle.activatedOn), sql`${vehicle.status} <> 'delivered'`, vehicleVisibility(access, codes))!,
+    // Not delivered or swapped to another dealership yet, and not a car bought elsewhere that came for service (those are "delivered", with their customer).
+    view: (access, codes) => and(isNull(vehicle.activatedOn), sql`${vehicle.status} not in ('delivered', 'transferred')`, vehicleVisibility(access, codes))!,
     writeDealership: async (ctx, row, permission) => {
       const links = await ctx.tx.vehicleDealership.findMany({ where: { vehicleId: row.id }, select: { dealershipId: true }, orderBy: { id: 'asc' } });
       return links.find((l) => ctx.access.canIn(permission, { dealershipId: l.dealershipId }))?.dealershipId ?? null;
@@ -1309,11 +1309,10 @@ export const ppfFormEntity: EntityConfig = {
       // Sales Executive names are kept in capitals.
       for (const k of ['salespersonName', 'referredBy'] as const) if (patch[k]) patch[k] = String(patch[k]).toUpperCase();
       // Checked only when the price or the package changes: an older voucher keeps its price while the rest is edited.
-      const noHeat = (v: unknown) => /without heat rejection/i.test(String(v ?? ''));
       const repriced =
         (patch.amount !== undefined && cmpMoney(String(patch.amount), String(row.amount)) !== 0) ||
         (['coverage', 'protectionPackage', 'filmBrand'] as const).some((k) => patch[k] !== undefined && String(patch[k] ?? '').toLowerCase() !== String(row[k] ?? '').toLowerCase()) ||
-        (patch.coverageDetails !== undefined && noHeat(patch.coverageDetails) !== noHeat(row.coverageDetails));
+        (patch.coverageDetails !== undefined && ppfLeftOutKey(patch.coverageDetails) !== ppfLeftOutKey(row.coverageDetails));
       if (repriced) await assertPpfListPrice(ctx, { ...row, ...patch });
       if (patch.amount === undefined && patch.discount === undefined && patch.advancePaid === undefined && patch.extraAmount === undefined && patch.addOns === undefined) return patch;
       const priced = pricePpf(patch, row) as Record<string, unknown> & { totalAmount: string };

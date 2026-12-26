@@ -41,6 +41,7 @@ export * from './orders';
 export * from './orderIntake';
 export * from './documents';
 export * from './stock';
+export * from './swaps';
 export * from './teamReport';
 export * from './templates';
 export * from './trackRecord';

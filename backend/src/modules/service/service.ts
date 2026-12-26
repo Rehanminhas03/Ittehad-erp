@@ -88,8 +88,8 @@ export async function vehicleServiceSchedule(ctx: EntityCtx, vehicleId: number) 
 
 /**
  * A car that is not in the system (bought elsewhere) comes for service: record its owner and the car so the
- * visit can be checked in. A car already known to the group is just added to this dealership, and a customer
- * with the same mobile or CNIC is reused. Free scheduled services do not apply (no delivery by us).
+ * visit can be checked in. A car already known to the group (the same chassis or engine number: never the customer's mobile
+ * or the registration number) is just added to this dealership, and a customer with the same mobile or CNIC is reused. Free scheduled services do not apply (no delivery by us).
  */
 export async function registerVehicleAtCheckIn(ctx: EntityCtx, input: z.output<typeof RegisterVehicleBody>) {
   const { dealershipId } = input;
@@ -104,8 +104,18 @@ export async function registerVehicleAtCheckIn(ctx: EntityCtx, input: z.output<t
   // The car: known to the group already (e.g. delivered by another of our dealerships)? Then add it here.
   const vin = normalizeIdentifier(input.vehicle.vin);
   const engineNo = input.vehicle.engineNo ? normalizeIdentifier(input.vehicle.engineNo) : null;
-  const registrationNo = input.vehicle.registrationNo ? normalizeIdentifier(input.vehicle.registrationNo) : null;
-  const [known] = await findVehicleByIdentifiers(ctx.tx, { vin, engineNo, registrationNo });
+  // A placeholder such as "Applied for" (no digits) is not a registration number.
+  const reg = input.vehicle.registrationNo ? normalizeIdentifier(input.vehicle.registrationNo) : null;
+  const registrationNo = reg && /\d/.test(reg) ? reg : null;
+  // The same car is the same chassis or engine number only.
+  const [known] = await findVehicleByIdentifiers(ctx.tx, { vin, engineNo });
+  if (registrationNo) {
+    // Registration numbers are unique: one on a different car is a typing mistake, not the same car.
+    const [regClash] = await findVehicleByIdentifiers(ctx.tx, { registrationNo }, known?.id);
+    if (regClash) {
+      throw validationError([{ in: 'body', path: 'vehicle.registrationNo', message: `Registration number ${registrationNo} is on another car (chassis ${regClash.vin ?? '—'}, engine ${regClash.engineNo ?? '—'}): check it` }]);
+    }
+  }
 
   // The customer: the same mobile / CNIC at this dealership is the same person.
   const dup = await findDuplicateCustomer(ctx.tx, dealershipId, mobile, cnic);

@@ -2649,3 +2649,25 @@ model EmiPayment {
   @@map("emi_payment")
   @@schema("sales")
 }
+
+/// A car in open stock swapped to another dealership (the car becomes 'transferred').
+model VehicleSwap {
+  id             BigInt    @id @default(autoincrement())
+  dealershipId   BigInt    @map("dealership_id")
+  vehicleId      BigInt    @map("vehicle_id")
+  toDealership   String    @map("to_dealership")
+  receiverName   String    @map("receiver_name")
+  receiverMobile String?   @map("receiver_mobile")
+  receiverCnic   String?   @map("receiver_cnic")
+  swappedOn      DateTime  @map("swapped_on") @db.Date
+  receivedOn     DateTime? @map("received_on") @db.Date
+  statusBefore   String?   @map("status_before")
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById    BigInt?   @map("created_by_id")
+
+  @@index([dealershipId], map: "vehicle_swap_dealership_id_index")
+  @@index([vehicleId], map: "vehicle_swap_vehicle_id_index")
+  @@map("vehicle_swap")
+  @@schema("sales")
+}

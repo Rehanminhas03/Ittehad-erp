@@ -54,14 +54,33 @@ export const PPF_FILMS: Record<'nenotek_prime' | 'proskin_platinum', Film[]> = {
   ],
 };
 
-/** What a full-body package comes with. Nano Cool is the heat rejection film. */
-export const PPF_INCLUDED = ['PPF Coating', 'Trim Treat', 'Rain Coat'] as const;
+/** What a full-body package always comes with. Trim Treat, Rain Coat and Nano Cool (the heat rejection film) can be left out. */
+export const PPF_INCLUDED = ['PPF Coating'] as const;
 
-/** Taken off the package price when the customer does not want the heat rejection film. */
-export const PPF_WITHOUT_HEAT: Record<PpfVehicleType, number> = { sedan: 25000, sedan_large: 25000, crossover: 25000, suv: 35000, suv_large: 40000 };
+/** The add-ons in a package that the customer may leave out, each taken off the package price (the add-on price list). */
+export const PPF_OPTIONAL = [
+  { key: 'heat', label: 'Nano Cool (heat rejection film)', text: 'heat rejection film (Nano Cool)', re: /heat rejection/i },
+  { key: 'trim', label: 'Trim Treat', text: 'Trim Treat', re: /trim treat/i },
+  { key: 'rain', label: 'Rain Coat', text: 'Rain Coat', re: /rain coat/i },
+] as const;
+export type PpfOptional = (typeof PPF_OPTIONAL)[number]['key'];
+export const PPF_LEFT_OUT_PRICE: Record<PpfOptional, Record<PpfVehicleType, number>> = {
+  heat: { sedan: 25000, sedan_large: 25000, crossover: 25000, suv: 41900, suv_large: 40000 },
+  trim: { sedan: 12500, sedan_large: 12500, crossover: 15000, suv: 15000, suv_large: 25000 },
+  rain: { sedan: 2600, sedan_large: 2600, crossover: 3100, suv: 3100, suv_large: 3500 },
+};
+/** Kept for the heat film alone. */
+export const PPF_WITHOUT_HEAT = PPF_LEFT_OUT_PRICE.heat;
 
+/** Written on the voucher for what is left out, e.g. "without heat rejection film (Nano Cool), Trim Treat". */
+export const leftOutText = (out: readonly PpfOptional[]) => (out.length ? `without ${PPF_OPTIONAL.filter((o) => out.includes(o.key)).map((o) => o.text).join(', ')}` : null);
+/** What a voucher's note says is left out. */
+export const leftOutOf = (details: string | null | undefined): PpfOptional[] => {
+  const d = String(details ?? '');
+  return /^\s*without\b/i.test(d) ? PPF_OPTIONAL.filter((o) => o.re.test(d)).map((o) => o.key) : [];
+};
 /** Written on the voucher when the heat rejection film is left out. */
-export const WITHOUT_HEAT_TEXT = 'without heat rejection film (Nano Cool)';
+export const WITHOUT_HEAT_TEXT = leftOutText(['heat'])!;
 
 /** The salesperson's commission on one PPF (the server's ppfCommission): by the discount given, or 10,000 above the price. `above`: the extra amount and add-ons. */
 export const ppfCommission = (discount: number, total: number, above = 0) => (total <= 0 ? 0 : above > discount ? 10000 : discount <= 0 ? 8000 : discount <= 30000 ? 6000 : 4000);
@@ -69,12 +88,14 @@ export const ppfCommission = (discount: number, total: number, above = 0) => (to
 export const filmOf = (pkg: string, brand: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg].find((f) => f.name.toLowerCase() === brand.trim().toLowerCase()) : undefined);
 
 /**
- * The list price of a full-body package with its film, less the heat rejection film when it is left out of a package that
- * has it. This price is fixed. Null when the list has no price (it is typed by hand). The server keeps the same list.
+ * The list price of a full-body package with its film, less each add-on left out (the heat rejection film only from a package
+ * that has it). This price is fixed. Null when the list has no price (it is typed by hand). The server keeps the same list.
+ * `leftOut`: true means the heat film alone (older callers).
  */
-export function ppfListPrice(type: string, coverage: string, pkg: string, brand: string, withoutHeat = false) {
+export function ppfListPrice(type: string, coverage: string, pkg: string, brand: string, leftOut: boolean | readonly PpfOptional[] = []) {
+  const out: readonly PpfOptional[] = leftOut === true ? ['heat'] : leftOut === false ? [] : leftOut;
   const f = coverage === 'full_body' ? filmOf(pkg, brand) : undefined;
   if (!f || !PPF_VEHICLE_TYPES.some((t) => t.value === type)) return null;
   const t = type as PpfVehicleType;
-  return f.price[t] - (withoutHeat && f.nanoCool ? PPF_WITHOUT_HEAT[t] : 0);
+  return f.price[t] - out.reduce((s, k) => s + (k === 'heat' && !f.nanoCool ? 0 : PPF_LEFT_OUT_PRICE[k][t]), 0);
 }

@@ -11,8 +11,8 @@ export const PPF_FINISHES = [
 ] as const;
 /** Mirrors backend PPF_PACKAGES: the protection packages (film products) offered. */
 export const PPF_PACKAGES = [
-  { value: 'nenotek_prime', label: 'Nanotek Prime' },
-  { value: 'proskin_platinum', label: 'ProSkin (Platinum)' },
+  { value: 'nenotek_prime', label: 'Nanotek' },
+  { value: 'proskin_platinum', label: 'ProSkin' },
 ] as const;
 /** A listed choice by its name; one typed by hand as it was typed. */
 export const ppfLabel = (list: readonly { value: string; label: string }[], v: string | null | undefined) => list.find((o) => o.value === v)?.label ?? v ?? null;

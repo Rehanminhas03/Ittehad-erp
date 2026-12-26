@@ -126,6 +126,7 @@ import {
   PpfPhotoParams,
 } from './schemas';
 import * as svc from './services';
+import { VehicleSwapBody, VehicleSwapResultSchema, VehicleSwapsSchema } from './schemas';
 
 /** Everyone who may open some leads (the CRO also sees social media and the salespeople's leads, read-only). */
 const LEAD_VIEWERS = [P.leadsViewAll, P.leadsViewOwn, P.leadsViewConverted, P.leadsViewSocial, P.leadsViewTeam];
@@ -1157,6 +1158,24 @@ const stockActions = new ApiRouter('/sales/stock', 'StockVehicle').route({
   query: z.object({ dealershipId: z.coerce.number().int().positive().optional() }),
   response: ExportRowsSchema,
   handler: (ctx) => svc.exportStockSheet(ctx, ctx.query),
+}).route({
+  method: 'get',
+  path: '/swaps',
+  operationId: 'listVehicleSwaps',
+  summary: 'The cars swapped to other dealerships: received and swapped dates, the dealership and the receiver',
+  permission: [P.stockView, P.stockManage],
+  response: VehicleSwapsSchema,
+  handler: (ctx) => svc.listVehicleSwaps(ctx),
+}).route({
+  method: 'post',
+  path: '/:id/swap',
+  operationId: 'swapStockVehicle',
+  summary: 'Swap a car in open stock to another dealership (records the receiver; the car leaves open stock)',
+  permission: P.stockManage,
+  params: IdParam,
+  body: VehicleSwapBody,
+  response: VehicleSwapResultSchema,
+  handler: (ctx) => svc.swapStockVehicle(ctx, ctx.params.id, ctx.body),
 }).route({
   method: 'post',
   path: '/',

@@ -29,12 +29,24 @@ const FILMS: Record<string, Record<string, Film>> = {
   },
 };
 
-const WITHOUT_HEAT = [25000, 25000, 25000, 35000, 40000];
+/** Taken off when the customer leaves an add-on out (frontend PPF_LEFT_OUT_PRICE), by type. */
+const LEFT_OUT: [RegExp, number[], 'heat' | null][] = [
+  [/heat rejection/i, [25000, 25000, 25000, 41900, 40000], 'heat'],
+  [/trim treat/i, [12500, 12500, 15000, 15000, 25000], null],
+  [/rain coat/i, [2600, 2600, 3100, 3100, 3500], null],
+];
+/** Which add-ons a voucher's note ("without …") leaves out, as a comparable key. */
+export const ppfLeftOutKey = (details: unknown) => {
+  const d = String(details ?? '');
+  return /^\s*without\b/i.test(d) ? LEFT_OUT.map(([re], i) => (re.test(d) ? i : '')).join('') : '';
+};
 
 /** Null when the list has no price for it: another coverage, package or film, or a car whose type is not known. */
 export function ppfListPrice(car: string | null | undefined, coverage: string, pkg: string | null | undefined, brand: string | null | undefined, details: string | null | undefined) {
   const type = TYPES.find(([re]) => re.test(car ?? ''))?.[1];
   const f = coverage === 'full_body' ? FILMS[pkg ?? '']?.[(brand ?? '').trim().toLowerCase()] : undefined;
   if (!f || type === undefined) return null;
-  return f.price[type]! - (f.heatFilm && /without heat rejection/i.test(details ?? '') ? WITHOUT_HEAT[type]! : 0);
+  const d = details ?? '';
+  if (!/^\s*without\b/i.test(d)) return f.price[type]!;
+  return f.price[type]! - LEFT_OUT.reduce((s, [re, price, kind]) => s + (re.test(d) && (kind !== 'heat' || f.heatFilm) ? price[type]! : 0), 0);
 }

@@ -1,5 +1,6 @@
 import { ColorSelect } from '../components/ColorSelect';
 import { ReceiveCarButton } from './VehicleReceived';
+import { SwapCarButton, SwappedVehiclesButton } from './SwapVehicle';
 import { StockReportButtons } from '../exports/BookingsReport';
 import { Link } from 'react-router';
 import { z } from 'zod';
@@ -63,6 +64,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
       <>
         <StockReportButtons />
         <VehicleReceivedButton variant="secondary" />
+        <SwappedVehiclesButton />
       </>
     ),
     searchPlaceholder: 'Search chassis, engine, registration, PBO or customer',
@@ -88,6 +90,7 @@ export const stockView: EntityViewConfig<StockVehicle> = {
       { key: 'stockRemarks', header: 'Remarks', render: (v) => muted(v.stockRemarks) },
       // A car still on its way: the Delivery Team marks it received right here.
       { key: 'receive', header: '', className: 'w-px text-right', render: (v) => <ReceiveCarButton car={v} /> },
+      { key: 'swap', header: '', className: 'w-px text-right', render: (v) => <SwapCarButton car={v} /> },
     ],
   },
   detail: {

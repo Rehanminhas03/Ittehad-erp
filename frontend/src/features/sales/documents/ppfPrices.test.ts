@@ -20,7 +20,7 @@ describe('PPF price list', () => {
   it('takes off the heat rejection film by vehicle type', () => {
     const types = ['sedan', 'sedan_large', 'crossover', 'suv', 'suv_large'];
     const off = types.map((t) => ppfListPrice(t, 'full_body', 'nenotek_prime', 'Platinum')! - ppfListPrice(t, 'full_body', 'nenotek_prime', 'Platinum', true)!);
-    expect(off).toEqual([25000, 25000, 25000, 35000, 40000]);
+    expect(off).toEqual([25000, 25000, 25000, 41900, 40000]);
     // Gold never had it, so there is nothing to take off.
     expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Gold', true)).toBe(330000);
   });

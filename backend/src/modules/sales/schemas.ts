@@ -2150,3 +2150,42 @@ export const PpfCommissionSchema = z
     ),
   })
   .openapi('PpfCommission');
+
+/** A car in open stock swapped to another dealership: the receiver's name is required. */
+export const VehicleSwapBody = z
+  .object({
+    toDealership: requiredText('Dealership swapped with', 160),
+    receiverName: requiredText('Receiver name'),
+    receiverMobile: optionalText(30),
+    receiverCnic: optionalText(30),
+    swappedOn: isoDate.nullish(),
+    notes: optionalText(1000),
+  })
+  .openapi('VehicleSwapRequest');
+export const VehicleSwapResultSchema = z.object({ id: Id }).openapi('VehicleSwapResult');
+export const VehicleSwapsSchema = z
+  .object({
+    items: z.array(
+      z.object({
+        id: Id,
+        vehicleId: Id,
+        model: z.string().nullable(),
+        variant: z.string().nullable(),
+        modelYear: z.number().int().nullable(),
+        color: z.string().nullable(),
+        vin: z.string().nullable(),
+        engineNo: z.string().nullable(),
+        fromDealership: z.string().nullable(),
+        toDealership: z.string(),
+        receiverName: z.string(),
+        receiverMobile: z.string().nullable(),
+        receiverCnic: z.string().nullable(),
+        receivedOn: z.string().nullable(),
+        swappedOn: z.string(),
+        notes: z.string().nullable(),
+        swappedBy: z.string().nullable(),
+        createdAt: Timestamp,
+      }),
+    ),
+  })
+  .openapi('VehicleSwaps');

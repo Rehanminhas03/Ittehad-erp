@@ -1014,6 +1014,24 @@ const injectedRtkApi = api
         }),
         providesTags: ["StockVehicle"],
       }),
+      listVehicleSwaps: build.query<
+        ListVehicleSwapsApiResponse,
+        ListVehicleSwapsApiArg
+      >({
+        query: () => ({ url: `/api/sales/stock/swaps` }),
+        providesTags: ["StockVehicle"],
+      }),
+      swapStockVehicle: build.mutation<
+        SwapStockVehicleApiResponse,
+        SwapStockVehicleApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/stock/${queryArg.id}/swap`,
+          method: "POST",
+          body: queryArg.vehicleSwapRequest,
+        }),
+        invalidatesTags: ["StockVehicle"],
+      }),
       receiveStockVehicle: build.mutation<
         ReceiveStockVehicleApiResponse,
         ReceiveStockVehicleApiArg
@@ -4126,6 +4144,15 @@ export type ExportStockSheetApiResponse = /** status 200 Success */ ExportRows;
 export type ExportStockSheetApiArg = {
   dealershipId?: number;
 };
+export type ListVehicleSwapsApiResponse =
+  /** status 200 Success */ VehicleSwaps;
+export type ListVehicleSwapsApiArg = void;
+export type SwapStockVehicleApiResponse =
+  /** status 200 Success */ VehicleSwapResult;
+export type SwapStockVehicleApiArg = {
+  id: number;
+  vehicleSwapRequest: VehicleSwapRequest;
+};
 export type ReceiveStockVehicleApiResponse =
   /** status 201 Success */ StockVehicle;
 export type ReceiveStockVehicleApiArg = {
@@ -5947,6 +5974,39 @@ export type CompleteDeliveryRequest = {
   customerAcknowledged: boolean;
   notes?: string | null;
 };
+export type VehicleSwaps = {
+  items: {
+    id: number;
+    vehicleId: number;
+    model: string | null;
+    variant: string | null;
+    modelYear: number | null;
+    color: string | null;
+    vin: string | null;
+    engineNo: string | null;
+    fromDealership: string | null;
+    toDealership: string;
+    receiverName: string;
+    receiverMobile: string | null;
+    receiverCnic: string | null;
+    receivedOn: string | null;
+    swappedOn: string;
+    notes: string | null;
+    swappedBy: string | null;
+    createdAt: string;
+  }[];
+};
+export type VehicleSwapResult = {
+  id: number;
+};
+export type VehicleSwapRequest = {
+  toDealership: string;
+  receiverName: string;
+  receiverMobile?: string | null;
+  receiverCnic?: string | null;
+  swappedOn?: string | null;
+  notes?: string | null;
+};
 export type StockVehicle = {
   id: number;
   vin: string | null;
@@ -7262,6 +7322,9 @@ export const {
   useDeliverOrderMutation,
   useExportStockSheetQuery,
   useLazyExportStockSheetQuery,
+  useListVehicleSwapsQuery,
+  useLazyListVehicleSwapsQuery,
+  useSwapStockVehicleMutation,
   useReceiveStockVehicleMutation,
   useListStockVehiclesQuery,
   useLazyListStockVehiclesQuery,

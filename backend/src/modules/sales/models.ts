@@ -68,7 +68,7 @@ export const REQUIRED_PDI_CHECKLIST = ['pdi_done', 'documents_ready'] as const;
 /** Paint Protection Film: coverage the customer agreed to, with its price. */
 export const PPF_COVERAGES = ['full_body', 'front_package', 'partial', 'custom'] as const;
 export const PPF_FINISHES = ['gloss', 'matte'] as const;
-/** Protection packages (film products) offered: Nanotek Prime, ProSkin (Platinum). */
+/** Protection packages (film products) offered: Nanotek, ProSkin. */
 export const PPF_PACKAGES = ['nenotek_prime', 'proskin_platinum'] as const;
 /**
  * The salesperson's commission on one PPF, in rupees: 8,000 sold at the full price, 6,000 with a discount of up to

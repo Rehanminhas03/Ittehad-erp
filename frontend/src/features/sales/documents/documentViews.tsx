@@ -34,7 +34,7 @@ import { EditDocumentLink } from './EditDocumentLink';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES, ppfLabel, ppfPackageText } from './labels';
 import { isCnicOrNtn } from './labels';
 import { filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
-import { PPF_FILMS, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
+import { leftOutOf, PPF_FILMS, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
 import { SelectOrType } from '../components/SelectOrType';
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 
@@ -329,8 +329,7 @@ function PpfModel({ id, value, onChange, invalid }: CustomFieldProps) {
 function PpfPrice({ id, value, onChange, invalid, values }: CustomFieldProps) {
   const models = useLeadModelOptions(undefined, [P.ppfUpdate, P.ppfUpdateOwn]);
   const car = values.modelId ? models.find((m) => String(m.value) === String(values.modelId))?.label : String(values.variant ?? '');
-  const withoutHeat = /without heat rejection/i.test(String(values.coverageDetails ?? ''));
-  const list = ppfListPrice(ppfTypeOfModel(car), String(values.coverage ?? ''), String(values.protectionPackage ?? ''), String(values.filmBrand ?? ''), withoutHeat);
+  const list = ppfListPrice(ppfTypeOfModel(car), String(values.coverage ?? ''), String(values.protectionPackage ?? ''), String(values.filmBrand ?? ''), leftOutOf(String(values.coverageDetails ?? '')));
   // A saved price that is not the list price is replaced by it.
   useEffect(() => {
     if (list !== null && Number(String(value ?? '').replace(/,/g, '')) !== list) onChange(String(list));
@@ -514,7 +513,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'coverage', label: 'Coverage', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_COVERAGES} /> },
       { name: 'finish', label: 'Finish', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_FINISHES} /> },
       { name: 'protectionPackage', label: 'Film brand', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
-      { name: 'coverageDetails', label: 'Film brand note', type: 'text', hint: 'Printed with the film brand, e.g. without heat rejection film' },
+      { name: 'coverageDetails', label: 'Film brand note', type: 'text', hint: 'Printed with the film brand, e.g. without heat rejection film (Nano Cool), Trim Treat, Rain Coat' },
       { name: 'filmBrand', label: 'Protection package', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
       { name: 'amount', label: 'Price before discount (PKR)', type: 'custom', required: true, render: (p) => <PpfPrice {...p} /> },
       { name: 'discount', label: 'Discount (PKR)', type: 'money' },
