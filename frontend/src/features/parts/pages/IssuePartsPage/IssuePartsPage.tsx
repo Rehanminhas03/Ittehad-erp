@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { maskCnic } from '@/features/crm';
 import { Button, Field, Input, PageHeader, Section, Select } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
 import { amountNumber, formatMoney } from '@/shared/lib';
@@ -9,6 +10,7 @@ import { JobCardRequestsList } from '../JobCardRequestsPage';
 import { PartPicker } from '../../components/PartPicker';
 import { StoreTargetFields, useStoreTarget } from '../../components/StoreTarget';
 import { usePrefillPart } from '../../hooks/usePrefillPart';
+import { type CounterCustomerErrors, counterCustomerErrors, issueLineError } from '../../lib/issueValidation';
 import { type DirectIssueResult, useIssueStockMutation, useListOpenJobCardsQuery } from '../../partsApi';
 import { P } from '../../permissions';
 
@@ -47,6 +49,8 @@ export default function IssuePartsPage() {
   const [customerCnic, setCustomerCnic] = useState('');
   const [customerNtn, setCustomerNtn] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [errors, setErrors] = useState<CounterCustomerErrors>({});
+  const clearError = (k: keyof CounterCustomerErrors) => setErrors((e) => ({ ...e, [k]: undefined }));
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<DirectIssueResult | null>(null);
@@ -62,13 +66,21 @@ export default function IssuePartsPage() {
   usePrefillPart((p) => setLines((ls) => (ls.some((l) => l.partNo === p.partNo) ? ls : [...ls, { partNo: p.partNo, description: p.description, quantity: '1', unitPrice: String(Number(p.sellingPrice)), discountPercent: allPct }])));
 
   const submit = async () => {
+    setErrors({});
     if (!t.dealershipId || !t.branchId) return setError('Choose the store');
     const counter = jobCardId === 'counter';
     if (!card && !counter && referenceNo.trim().length < 2) return setError(jobCardId === 'other' ? 'Enter the repair order number' : 'Choose the open job card, or counter sale');
-    if (counter && out && customerMobile.trim() && !customerName.trim()) return setError('Enter the customer name');
+    if (counter && out) {
+      const found = counterCustomerErrors({ mobile: customerMobile, name: customerName, cnic: customerCnic, ntn: customerNtn });
+      const first = Object.values(found)[0];
+      if (first) {
+        setErrors(found);
+        return setError(first);
+      }
+    }
     if (!lines.length) return setError('Add at least one part');
-    const bad = lines.findIndex((l) => !(amountNumber(l.quantity) > 0));
-    if (bad >= 0) return setError(`${lines[bad]!.partNo}: enter the quantity`);
+    const bad = lines.map(issueLineError).find(Boolean);
+    if (bad) return setError(bad);
     setError(null);
     try {
       const r = await issue({
@@ -82,7 +94,7 @@ export default function IssuePartsPage() {
           vehicleRef: card ? undefined : vehicleRef.trim() || null,
           notes: notes.trim() || null,
           ...(counter && out ? { counterSale: true, customerMobile: customerMobile.trim() || null, customerName: customerName.trim() || null, customerCnic: customerCnic.trim() || null, customerNtn: customerNtn.trim() || null, customerAddress: customerAddress.trim() || null } : {}),
-          lines: lines.map((l) => ({ partNo: l.partNo, quantity: l.quantity.trim(), unitPrice: l.unitPrice.trim() || undefined, discountPercent: l.discountPercent.replace('%', '').trim() || undefined })),
+          lines: lines.map((l) => ({ partNo: l.partNo, quantity: l.quantity.replace(/[,\s]/g, ''), unitPrice: l.unitPrice.trim() || undefined, discountPercent: l.discountPercent.replace('%', '').trim() || undefined })),
         },
       }).unwrap();
       setDone(r);
@@ -94,6 +106,9 @@ export default function IssuePartsPage() {
       setInvoiceNo('');
       setCustomerMobile('');
       setCustomerName('');
+      setCustomerCnic('');
+      setCustomerNtn('');
+      setCustomerAddress('');
       toast.success(out ? (r.invoiceNo ? `Parts sold: invoice ${r.invoiceNo} sent to Accounts` : `Parts issued to ${r.referenceNo}`) : `Parts from ${r.referenceNo} are back in stock`);
     } catch (e) {
       toast.error(e);
@@ -158,20 +173,20 @@ export default function IssuePartsPage() {
                 <p className="rounded-lg bg-sky-50 px-3 py-1.5 text-xs text-sky-900 sm:col-span-2 lg:col-span-4">
                   A counter sale makes an <span className="font-semibold">invoice</span> for the customer, sent to Accounts where they pay. Parts issued against a repair order / job card do not: those are billed on the job card.
                 </p>
-                <Field label="Customer mobile" htmlFor="ip-cmobile">
-                  <Input id="ip-cmobile" inputMode="tel" value={customerMobile} onChange={(e) => setCustomerMobile(e.target.value)} placeholder="Optional, e.g. 0300 1234567" />
+                <Field label="Customer mobile" htmlFor="ip-cmobile" error={errors.mobile}>
+                  <Input id="ip-cmobile" inputMode="tel" maxLength={30} invalid={!!errors.mobile} value={customerMobile} onChange={(e) => { setCustomerMobile(e.target.value); clearError('mobile'); }} placeholder="Optional, e.g. 0300 1234567" />
                 </Field>
-                <Field label="Customer name" htmlFor="ip-cname" required={!!customerMobile.trim()}>
-                  <Input id="ip-cname" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Needed with a mobile" />
+                <Field label="Customer name" htmlFor="ip-cname" required={!!customerMobile.trim()} error={errors.name}>
+                  <Input id="ip-cname" maxLength={120} invalid={!!errors.name} value={customerName} onChange={(e) => { setCustomerName(e.target.value); clearError('name'); }} placeholder="Needed with a mobile" />
                 </Field>
-                <Field label="CNIC" htmlFor="ip-ccnic">
-                  <Input id="ip-ccnic" value={customerCnic} onChange={(e) => setCustomerCnic(e.target.value)} placeholder="e.g. 35202-1234567-1" />
+                <Field label="CNIC" htmlFor="ip-ccnic" error={errors.cnic}>
+                  <Input id="ip-ccnic" inputMode="numeric" invalid={!!errors.cnic} value={customerCnic} onChange={(e) => { setCustomerCnic(maskCnic(e.target.value)); clearError('cnic'); }} placeholder="Optional, 13 digits, e.g. 35202-1234567-1" />
                 </Field>
-                <Field label="NTN" htmlFor="ip-cntn">
-                  <Input id="ip-cntn" value={customerNtn} onChange={(e) => setCustomerNtn(e.target.value)} />
+                <Field label="NTN" htmlFor="ip-cntn" error={errors.ntn}>
+                  <Input id="ip-cntn" maxLength={25} invalid={!!errors.ntn} value={customerNtn} onChange={(e) => { setCustomerNtn(e.target.value); clearError('ntn'); }} placeholder="Optional, e.g. 1234567-8" />
                 </Field>
                 <Field label="Address" htmlFor="ip-caddress" className="sm:col-span-2">
-                  <Input id="ip-caddress" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} />
+                  <Input id="ip-caddress" maxLength={300} value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} />
                 </Field>
               </>
             )}
@@ -181,7 +196,7 @@ export default function IssuePartsPage() {
               </Field>
             )}
             <Field label="Remarks" htmlFor="ip-notes" className="sm:col-span-2">
-              <Input id="ip-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Campaign, 3% discount on this RO" />
+              <Input id="ip-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Campaign, 3% discount on this RO" />
             </Field>
           </div>
         </Section>

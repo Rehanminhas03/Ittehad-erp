@@ -7,6 +7,7 @@ import { useListPendingPartReturnsQuery } from '@/features/parts/partsApi';
 import { PeriodicServiceDialog } from '../PeriodicServiceDialog';
 import { ServiceIncludes } from '../ServiceIncludes';
 import { DealershipObservation } from './DealershipObservation';
+import { VoiceOfCustomer } from './VoiceOfCustomer';
 import { LineItemsTable, type LineDraft } from '@/shared/components';
 import { Badge, Button, Checkbox, Section, Spinner } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
@@ -144,6 +145,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
           }
         />
       )}
+      <VoiceOfCustomer jobCard={jobCard} />
       <DealershipObservation jobCard={jobCard} editable={jobCard.status !== 'cancelled' && perm.canIn(P.jobCardsUpdate, jobCard.dealershipId, jobCard.branchId)} />
       {periodic && (
         <PeriodicServiceDialog

@@ -12,6 +12,7 @@ import {
   useUpdatePurchaseOrderLineMutation,
 } from '../../partsApi';
 import { ITEM_TYPES } from '../../lib/itemType';
+import { linesTax, TAX_LABEL, unitTax } from '../../lib/tax';
 import { P } from '../../permissions';
 
 const body = (d: LineDraft) => ({ partNo: d.partNo.trim(), description: d.description.trim(), quantity: d.quantity.trim(), unitPrice: d.unitPrice.replace(/,/g, '') });
@@ -50,6 +51,8 @@ export function PurchaseOrderLines({ po }: { po: PurchaseOrder }) {
             <PartPicker placeholder="Search the part by number or name, then choose it…" onPick={(p) => fill({ kind: itemTypeOf(p), partNo: p.partNo, description: p.description, ...(p.purchasePrice ? { unitPrice: String(Number(p.purchasePrice)) } : {}) })} />
           )}
           priceLabel="Cost from supplier"
+          taxSplit={{ label: TAX_LABEL, priceName: 'Cost', split: unitTax }}
+          taxTotals={{ label: TAX_LABEL, of: linesTax }}
           onAdd={(d) => withToast(add({ id: po.id, purchaseOrderLineCreate: { ...body(d), itemType: d.kind as 'part' | 'accessory' | 'lubricant' } }).unwrap())}
           onUpdate={(lineId, d) => withToast(update({ id: po.id, lineId, purchaseOrderLineUpdate: body(d) }).unwrap())}
           onRemove={(lineId) => withToast(remove({ id: po.id, lineId }).unwrap())}

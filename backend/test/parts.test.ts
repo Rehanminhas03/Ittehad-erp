@@ -258,3 +258,39 @@ describe('transfers between branches', () => {
     expect(await onHand(s.north.id, 'BP-FRONT')).toEqual({ qty: '3.00', avg: '9000.00' });
   });
 });
+
+describe('counter sale', () => {
+  it('takes the CNIC with or without dashes (optional), and says what is wrong instead of a database rule', async () => {
+    const s = await setup();
+    const po = await approvedPo(s, [{ partNo: 'BP-FRONT', quantity: '6', unitPrice: '9000' }]);
+    await receiveAll(s, po, { 'BP-FRONT': '6' }).expect(201);
+    const sell = (customer: Record<string, unknown>, line: Record<string, unknown> = {}) =>
+      api.post('/api/parts/store/issue').set(bearer(s.store.token)).send({ dealershipId: s.d.id, branchId: s.main.id, counterSale: true, lines: [{ partNo: 'BP-FRONT', quantity: '1', ...line }], ...customer });
+    const cnicOf = async (mobileNormalized: string) => (await owner.db.customer.findFirst({ where: { dealershipId: s.d.id, mobileNormalized } }))?.cnic;
+
+    const ali = { customerMobile: '0300-1234567', customerName: 'Ali' };
+    const sold = await sell({ ...ali, customerCnic: '35202-1234567-1', customerNtn: '1234567-8' }).expect(201);
+    expect(sold.body.invoiceNo).toMatch(/^HYD-INV-/);
+    expect(await cnicOf('+923001234567')).toBe('3520212345671');
+    await sell({ customerMobile: '0300-7654321', customerName: 'Omar', customerCnic: '3520276543211' }).expect(201);
+    expect(await cnicOf('+923007654321')).toBe('3520276543211');
+    // Empty: allowed, and the saved CNIC is kept. The same CNIC again for the same customer is fine.
+    await sell({ ...ali, customerCnic: '' }).expect(201);
+    await sell({ ...ali, customerCnic: '3520212345671' }).expect(201);
+    expect(await cnicOf('+923001234567')).toBe('3520212345671');
+    await sell({}).expect(201);
+
+    const refused = async (path: string, customer: Record<string, unknown>, line?: Record<string, unknown>) => {
+      const r = await sell(customer, line);
+      expect(r.status).toBe(422);
+      expect(r.body.error.details[0].path).toBe(path);
+    };
+    await refused('customerCnic', { ...ali, customerCnic: '35202-1234567' });
+    await refused('customerCnic', { ...ali, customerCnic: 'abc' });
+    await refused('customerCnic', { customerMobile: '0300-1111111', customerName: 'Zed', customerCnic: '35202-1234567-1' });
+    await refused('customerNtn', { ...ali, customerNtn: '12' });
+    await refused('lines.0.unitPrice', {}, { unitPrice: '-5' });
+    // Nothing left the store for the refused ones.
+    expect((await onHand(s.main.id, 'BP-FRONT')).qty).toBe('1.00');
+  });
+});

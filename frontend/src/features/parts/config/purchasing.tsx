@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { StatusBadge } from '@/shared/components/ui';
 import { dealershipFilter, type EntityViewConfig, idField, mono, muted, optionalDate, optionalText, statusFilter, strong } from '@/shared/entity';
-import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
+import { formatDate, formatDateTime, formatMoney, withGoodsTax } from '@/shared/lib';
 import { GoodsReceiptLines } from '../components/GoodsReceiptLines';
 import { PurchaseOrderLines } from '../components/PurchaseOrderLines';
 import { PurchaseOrderPrintButton, PurchaseOrderPrintIcon } from '../components/PurchaseOrderPrint';
@@ -47,7 +47,7 @@ export const purchaseOrderView: EntityViewConfig<PurchaseOrder> = {
       { key: 'supplierName', header: 'Supplier', render: (p) => strong(p.supplierName) },
       { key: 'branchName', header: 'Receive at', render: (p) => muted(p.branchName) },
       { key: 'createdAt', header: 'Ordered (date and time)', sortKey: 'createdAt', render: (p) => <span className="whitespace-nowrap">{formatDateTime(p.createdAt)}</span> },
-      { key: 'totalAmount', header: 'Total', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (p) => formatMoney(p.totalAmount) },
+      { key: 'totalAmount', header: 'Total (with 18% tax)', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (p) => formatMoney(withGoodsTax(Number(p.totalAmount))) },
       { key: 'status', header: 'Status', sortKey: 'status', render: (p) => <StatusBadge status={p.status} /> },
       { key: 'print', header: '', className: 'w-10 text-right', render: (p) => <PurchaseOrderPrintIcon po={p} /> },
     ],
@@ -62,7 +62,7 @@ export const purchaseOrderView: EntityViewConfig<PurchaseOrder> = {
       { label: 'Receive at', value: (p) => p.branchName },
       { label: 'Order date', value: (p) => formatDate(p.orderDate) },
       { label: 'Expected', value: (p) => formatDate(p.expectedDate) },
-      { label: 'Total', value: (p) => <span className="font-semibold">{formatMoney(p.totalAmount)}</span> },
+      { label: 'Total without tax', value: (p) => <span className="font-semibold">{formatMoney(p.totalAmount)}</span> },
       { label: 'Notes', value: (p) => p.notes },
     ],
     sections: (p) => (
@@ -120,7 +120,7 @@ export const goodsReceiptView: EntityViewConfig<GoodsReceipt> = {
       { key: 'supplierName', header: 'Supplier', render: (g) => strong(g.supplierName) },
       { key: 'supplierInvoiceNo', header: 'Supplier invoice', render: (g) => muted(g.supplierInvoiceNo) },
       { key: 'createdAt', header: 'Received (date and time)', sortKey: 'createdAt', render: (g) => formatDateTime(g.createdAt) },
-      { key: 'totalCost', header: 'Value', sortKey: 'totalCost', className: 'text-right tabular-nums', render: (g) => formatMoney(g.totalCost) },
+      { key: 'totalCost', header: 'Value (with 18% tax)', sortKey: 'totalCost', className: 'text-right tabular-nums', render: (g) => formatMoney(withGoodsTax(Number(g.totalCost))) },
       { key: 'print', header: '', className: 'w-10 text-right', render: (g) => <GoodsReceiptPrintIcon grn={g} /> },
     ],
   },
@@ -133,7 +133,7 @@ export const goodsReceiptView: EntityViewConfig<GoodsReceipt> = {
       { label: 'Supplier', value: (g) => g.supplierName },
       { label: 'Supplier invoice', value: (g) => g.supplierInvoiceNo },
       { label: 'Received', value: (g) => formatDate(g.receivedDate) },
-      { label: 'Value', value: (g) => formatMoney(g.totalCost) },
+      { label: 'Value without tax', value: (g) => formatMoney(g.totalCost) },
       { label: 'Received by', value: (g) => g.receivedByName },
       { label: 'Received at (date and time)', value: (g) => formatDateTime(g.createdAt) },
     ],

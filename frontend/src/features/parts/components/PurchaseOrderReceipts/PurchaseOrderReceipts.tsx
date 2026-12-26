@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Section } from '@/shared/components/ui';
 import { usePermission } from '@/shared/hooks';
-import { formatDate, formatMoney } from '@/shared/lib';
+import { formatDate, formatMoney, withGoodsTax } from '@/shared/lib';
 import { type PurchaseOrder, useListGoodsReceiptsQuery } from '../../partsApi';
 import { P } from '../../permissions';
 
@@ -20,7 +20,7 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
               {g.grnNo}
             </Link>
             <span className="text-slate-500">
-              {formatDate(g.receivedDate)} · {g.supplierInvoiceNo ?? 'no invoice no.'} · <span className="tabular-nums text-slate-800">{formatMoney(g.totalCost)}</span>
+              {formatDate(g.receivedDate)} · {g.supplierInvoiceNo ?? 'no invoice no.'} · <span className="tabular-nums text-slate-800">{formatMoney(withGoodsTax(Number(g.totalCost)))}</span> with 18% tax
             </span>
           </li>
         ))}

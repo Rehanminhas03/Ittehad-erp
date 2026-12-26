@@ -212,7 +212,7 @@ export interface Col {
  * A bordered table with a grey header row; returns the y under it. `rows` are plain cells (the first column wraps).
  * `size` is the font size of the cells (8.5); `sub` gives a row a second, smaller grey text under its first cell.
  */
-export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], opts: { pageTop?: number; bottom?: number; size?: number; sub?: (string | undefined)[] } = {}): number {
+export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], opts: { pageTop?: number; bottom?: number; size?: number; sub?: (string | undefined)[]; /** Long text in the left-aligned columns goes on more lines (the first column always does). */ wrap?: boolean } = {}): number {
   const text = writer(doc);
   const bottom = opts.bottom ?? 280;
   const top = opts.pageTop ?? 16;
@@ -240,7 +240,9 @@ export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], 
     const subText = opts.sub?.[k];
     doc.setFontSize(subSize);
     const second = subText ? (doc.splitTextToSize(subText, cols[0]!.w - 3) as string[]) : [];
-    const h = Math.max(size * 0.61, first.length * lineH + (second.length ? second.length * subLineH + 0.8 : 0) + 1.6);
+    doc.setFontSize(size);
+    const cells = cols.map((c, i) => (opts.wrap && i > 0 && c.a === 'left' ? (doc.splitTextToSize(r[i] ?? '', c.w - 3) as string[]) : [r[i] ?? '']));
+    const h = Math.max(size * 0.61, Math.max(...cells.map((c) => c.length)) * lineH + (opts.wrap ? 1.6 : 0), first.length * lineH + (second.length ? second.length * subLineH + 0.8 : 0) + 1.6);
     if (y + h > bottom) {
       doc.addPage();
       y = top;
@@ -254,7 +256,7 @@ export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], 
         first.forEach((l, n) => text(l, x + 1.5, firstY + n * lineH, { size }));
         const subY = firstY + (first.length - 1) * lineH + 0.8 + subLineH;
         second.forEach((l, n) => text(l, x + 1.5, subY + n * subLineH, { size: subSize, color: [125, 125, 125] }));
-      } else text(r[i] ?? '', c.a === 'right' ? x + c.w - 1.5 : c.a === 'center' ? x + c.w / 2 : x + 1.5, firstY, { size, align: c.a });
+      } else cells[i]!.forEach((l, n) => text(l, c.a === 'right' ? x + c.w - 1.5 : c.a === 'center' ? x + c.w / 2 : x + 1.5, firstY + n * lineH, { size, align: c.a }));
       x += c.w;
     });
     y += h;

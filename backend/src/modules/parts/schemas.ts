@@ -16,6 +16,21 @@ export const SignedQuantity = z
   .refine((v) => decimal(v) && Number(v) !== 0, 'Quantity must be non-zero, e.g. 2 or -1 (up to 2 decimals)')
   .openapi({ type: 'string', example: '-1' });
 const PartNo = z.string().trim().min(2).max(60);
+/** Counter sale customer's CNIC (optional), typed with or without dashes; kept as its 13 digits. '' is none. */
+const CounterCnic = z
+  .string()
+  .trim()
+  .max(25)
+  .refine((v) => v === '' || (/^[\d\s-]+$/.test(v) && v.replace(/\D/g, '').length === 13), 'CNIC must be 13 digits, e.g. 35202-1234567-1')
+  .transform((v) => v.replace(/\D/g, '') || null)
+  .nullish();
+/** Counter sale customer's NTN (optional): 7 or 8 digits, or the 13-digit CNIC used as the NTN; dashes are allowed. */
+const CounterNtn = z
+  .string()
+  .trim()
+  .max(25)
+  .refine((v) => v === '' || /^(\d{7,8}|\d{13})$/.test(v.replace(/[\s-]/g, '')), 'NTN must be 7 or 8 digits, or a 13-digit CNIC')
+  .nullish();
 
 // ---- Catalogue & suppliers ---------------------------------------------------------------
 export const PartSchema = z.object({
@@ -212,10 +227,10 @@ export const DirectIssueBody = z
     customerMobile: optionalText(30),
     customerName: optionalText(120),
     /** Counter sale customer's CNIC, NTN and address (kept on the customer; the invoice prints them). */
-    customerCnic: optionalText(25),
-    customerNtn: optionalText(25),
+    customerCnic: CounterCnic,
+    customerNtn: CounterNtn,
     customerAddress: optionalText(300),
-    lines: z.array(z.object({ partNo: PartNo, quantity: Quantity, unitPrice: Money.optional(), discountPercent: DiscountPercent.optional() })).min(1).max(100),
+    lines: z.array(z.object({ partNo: PartNo, quantity: Quantity, unitPrice: Money.refine((v) => Number(v) >= 0, 'The price cannot be negative').optional(), discountPercent: DiscountPercent.optional() })).min(1).max(100),
   })
   .openapi('DirectIssueRequest');
 export const DirectIssueResultSchema = z

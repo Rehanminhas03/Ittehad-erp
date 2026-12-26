@@ -1,4 +1,6 @@
 import { drawTable, drawWorkshopLetterhead, M, money, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
+import { GOODS_TAX_PERCENT, goodsTax, withGoodsTax } from '@/shared/lib';
+import { linesTax } from '../../lib/tax';
 import type { GoodsReceipt, GoodsReceiptLine } from '../../partsApi';
 
 export interface GoodsReceiptDocument {
@@ -45,18 +47,32 @@ export async function buildGoodsReceiptPdf(d: GoodsReceiptDocument): Promise<{ d
   y += 10;
 
   const cols = [
-    { h: '#', w: 10, a: 'center' as const },
-    { h: 'Part no.', w: 38, a: 'left' as const },
-    { h: 'Description', w: 68, a: 'left' as const },
-    { h: 'Qty', w: 16, a: 'center' as const },
-    { h: 'Unit cost', w: 26, a: 'right' as const },
-    { h: 'Amount', w: 28, a: 'right' as const },
+    { h: '#', w: 8, a: 'center' as const },
+    { h: 'Part no.', w: 28, a: 'left' as const },
+    { h: 'Description', w: 47, a: 'left' as const },
+    { h: 'Qty', w: 11, a: 'center' as const },
+    { h: 'Unit cost', w: 22, a: 'right' as const },
+    { h: 'Amount', w: 24, a: 'right' as const },
+    { h: `Tax ${GOODS_TAX_PERCENT}%`, w: 21, a: 'right' as const },
+    { h: 'With tax', w: 25, a: 'right' as const },
   ];
-  y = drawTable(doc, y, cols, lines.map((l, i) => [String(i + 1), l.partNo, l.description, String(Number(l.quantity)), money(Number(l.unitCost)), money(Number(l.amount))])) + 6;
+  y = drawTable(doc, y, cols, lines.map((l, i) => [String(i + 1), l.partNo, l.description, String(Number(l.quantity)), money(Number(l.unitCost)), money(Number(l.amount)), money(goodsTax(Number(l.amount))), money(withGoodsTax(Number(l.amount)))]), { wrap: true }) + 6;
   text(`${lines.length} items · total quantity ${lines.reduce((n, l) => n + Number(l.quantity), 0)}`, M + 1, y, { size: 9.5 });
-  text('Total:', M + W - 60, y, { bold: true, size: 12 });
-  text(rs(Number(grn.totalCost)), M + W, y, { bold: true, size: 12, align: 'right' });
-  y += 10;
+  // The totals and the signatures stay together, on a new page when this one is full.
+  if (y > 235) {
+    doc.addPage();
+    y = 24;
+  }
+  const totals = linesTax(lines);
+  const line = (label: string, value: number, bold = false) => {
+    text(label, M + W - 42, y, { bold, size: bold ? 12 : 9.5, align: 'right' });
+    text(rs(value), M + W, y, { bold, size: bold ? 12 : 9.5, align: 'right' });
+    y += 6;
+  };
+  line('Total without tax:', totals.net);
+  line(`Sales tax (${GOODS_TAX_PERCENT}%):`, totals.tax);
+  line('Total with tax:', totals.total, true);
+  y += 4;
   if (grn.notes) {
     const note = doc.splitTextToSize(`Notes : ${grn.notes}`, W) as string[];
     note.forEach((l, i) => text(l, M, y + i * 4.2, { size: 9 }));

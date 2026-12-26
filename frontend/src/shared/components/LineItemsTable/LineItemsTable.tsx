@@ -82,7 +82,9 @@ export interface LineItemsTableProps<L extends DocumentLine> {
    * `split` works out the two others for a kind (null: no sales tax on it, e.g. labour).
    */
   /** Goods priced without tax: the tax and the price with tax are shown after the price (null: no tax on this kind). */
-  taxSplit?: { label: string; split: (kind: string, withoutTax: number) => { tax: number; total: number } | null };
+  taxSplit?: { label: string; /** What the price is, for the headings (default "Price"), e.g. "Unit cost". */ priceName?: string; split: (kind: string, withoutTax: number) => { tax: number; total: number } | null };
+  /** The footer shows the total without tax, the sales tax and the total with it (instead of one total). */
+  taxTotals?: { label: string; of: (lines: L[]) => { net: number; tax: number; total: number } };
 }
 
 /** "Lubricants (engine oil, oil filter ...)" -> "Lubricants": the kind column stays narrow. */
@@ -133,6 +135,15 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
   const partRow = openRow ?? (props.partRows?.alwaysOpen ? freshPartRow() : null);
   const openPartRow = () => setPartRow(freshPartRow());
   const total = lines.reduce((s, l) => s + Math.round(Number(l.amount ?? 0) * 100), 0) / 100;
+
+  const taxed = props.taxTotals?.of(lines);
+  const footer = taxed
+    ? [
+        { label: 'Total without tax', value: taxed.net },
+        { label: props.taxTotals!.label, value: taxed.tax },
+        { label: 'Total with tax', value: taxed.total },
+      ]
+    : [{ label: 'Total', value: total }];
 
   const qtyOk = (q: string) => /^-?\d+(\.\d{1,2})?$/.test(q.trim()) && (allowNegative ? Number(q) !== 0 : Number(q) > 0);
   const priceOk = (p: string) => (priceOptional && clean(p) === '') || /^\d+(\.\d{1,2})?$/.test(clean(p));
@@ -248,15 +259,15 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
             <th className="py-1.5 pr-2 text-right font-medium">Qty</th>
             {priced && (
               <>
-                <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit ? 'Price without tax' : priceLabel}</th>
+                <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit ? `${props.taxSplit.priceName ?? 'Price'} without tax` : priceLabel}</th>
                 {props.taxSplit && (
                   <>
                     <th className="py-1.5 pr-2 text-right font-medium">{props.taxSplit.label}</th>
-                    <th className="py-1.5 pr-2 text-right font-medium">Price with tax</th>
+                    <th className="py-1.5 pr-2 text-right font-medium">{`${props.taxSplit.priceName ?? 'Price'} with tax`}</th>
                   </>
                 )}
                 {discountable && <th className="py-1.5 pr-2 text-right font-medium">Disc. %</th>}
-                <th className="py-1.5 pr-2 text-right font-medium">Amount</th>
+                <th className="py-1.5 pr-2 text-right font-medium">{props.taxTotals ? 'Amount without tax' : 'Amount'}</th>
               </>
             )}
             {renderExtra && <th className="py-1.5 pr-2 font-medium">{extraHeader}</th>}
@@ -472,12 +483,14 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
         </tbody>
         {showTotal && (
           <tfoot>
-            <tr className="border-t border-slate-200">
-              <td colSpan={(kinds ? 1 : 0) + 4 + (discountable ? 1 : 0) + (props.taxSplit ? 2 : 0)} className="py-1.5 pr-2 text-right text-xs font-medium tracking-wide text-slate-500">
-                Total
-              </td>
-              <td className="py-1.5 pr-2 text-right font-semibold tabular-nums">{formatMoney(total.toFixed(2))}</td>
-            </tr>
+            {footer.map((f, i) => (
+              <tr key={f.label} className={i === 0 ? 'border-t border-slate-200' : undefined}>
+                <td colSpan={(kinds ? 1 : 0) + 4 + (discountable ? 1 : 0) + (props.taxSplit ? 2 : 0)} className="py-1.5 pr-2 text-right text-xs font-medium tracking-wide text-slate-500">
+                  {f.label}
+                </td>
+                <td className={`py-1.5 pr-2 text-right tabular-nums ${i === footer.length - 1 ? 'font-semibold' : ''}`}>{formatMoney(f.value.toFixed(2))}</td>
+              </tr>
+            ))}
           </tfoot>
         )}
       </table>

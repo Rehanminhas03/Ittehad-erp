@@ -289,6 +289,11 @@ async function counterCustomer(ctx: EntityCtx, dealershipId: number, name?: stri
   if (given && !normalized) throw validationError([{ in: 'body', path: 'customerMobile', message: 'Enter a valid mobile number' }]);
   const mobileNormalized = normalized ?? '+920000000000';
   const found = await ctx.tx.customer.findFirst({ where: { dealershipId, mobileNormalized }, select: { id: true } });
+  // A CNIC belongs to one customer of the dealership: say so, rather than fail on the database's unique rule.
+  if (normalized && extra.cnic) {
+    const holder = await ctx.tx.customer.findFirst({ where: { dealershipId, cnic: extra.cnic, ...(found ? { id: { not: found.id } } : {}) }, select: { id: true } });
+    if (holder) throw validationError([{ in: 'body', path: 'customerCnic', message: "This CNIC is already saved for another customer with a different mobile number. Use that customer's mobile number, or leave the CNIC empty" }]);
+  }
   if (found) {
     if (normalized && Object.keys(extra).length) await ctx.tx.customer.update({ where: { id: found.id }, data: { ...extra, updatedById: ctx.access.userId } });
     return Number(found.id);

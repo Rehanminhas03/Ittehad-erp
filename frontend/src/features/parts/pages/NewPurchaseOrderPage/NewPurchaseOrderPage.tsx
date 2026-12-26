@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Button, Field, Input, PageHeader, Section, Select } from '@/shared/components/ui';
 import { useToast } from '@/shared/hooks';
 import { amountNumber, formatMoney } from '@/shared/lib';
+import { linesTax, TAX_LABEL } from '../../lib/tax';
 import { ITEM_TYPES, type ItemType, itemTypeOf } from '../../lib/itemType';
 import { PartPicker } from '../../components/PartPicker';
 import { StoreTargetFields, useStoreTarget } from '../../components/StoreTarget';
@@ -41,7 +42,7 @@ export default function NewPurchaseOrderPage() {
 
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const filled = lines;
-  const total = filled.reduce((s, l) => s + amountNumber(l.quantity) * amountNumber(l.unitCost), 0);
+  const totals = linesTax(filled.map((l) => ({ amount: amountNumber(l.quantity) * amountNumber(l.unitCost) })));
 
   const submit = async () => {
     if (!t.dealershipId || !t.branchId || !supplier) return setError('Choose the store and the supplier');
@@ -137,8 +138,10 @@ export default function NewPurchaseOrderPage() {
             ))}
           </tbody>
         </table>
-        <div className="mt-3 flex justify-end">
-          <span className="text-sm font-semibold">Total {formatMoney(total)}</span>
+        <div className="mt-3 space-y-1 text-right text-sm tabular-nums">
+          <p className="text-slate-600">Total without tax {formatMoney(totals.net)}</p>
+          <p className="text-slate-600">{TAX_LABEL} {formatMoney(totals.tax)}</p>
+          <p className="font-semibold">Total with tax {formatMoney(totals.total)}</p>
         </div>
       </Section>
 

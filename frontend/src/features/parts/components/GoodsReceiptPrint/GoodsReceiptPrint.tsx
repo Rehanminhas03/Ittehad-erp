@@ -4,6 +4,7 @@ import { PdfDialog, usePdf } from '@/features/sales/documents/DocumentPreview';
 import { workshopBrand } from '@/features/sales/documents/workshopPdf';
 import { downloadCsv } from '@/features/sales/exports/exporters';
 import { Button } from '@/shared/components/ui';
+import { GOODS_TAX_PERCENT, goodsTax, withGoodsTax } from '@/shared/lib';
 import { type GoodsReceipt, useListGoodsReceiptLinesQuery } from '../../partsApi';
 import { buildGoodsReceiptPdf } from './goodsReceiptPdf';
 
@@ -32,7 +33,9 @@ function Viewer({ grn, onClose }: { grn: GoodsReceipt; onClose: () => void }) {
                 { header: 'Description', value: (r) => String(r.description) },
                 { header: 'Quantity', value: (r) => Number(r.quantity) },
                 { header: 'Unit cost', value: (r) => Number(r.unitCost) },
-                { header: 'Amount', value: (r) => Number(r.amount) },
+                { header: 'Amount without tax', value: (r) => Number(r.amount) },
+                { header: `Sales tax ${GOODS_TAX_PERCENT}%`, value: (r) => goodsTax(Number(r.amount)) },
+                { header: 'Amount with tax', value: (r) => withGoodsTax(Number(r.amount)) },
               ],
               (lines ?? []) as unknown as Record<string, unknown>[],
             )

@@ -1,5 +1,7 @@
 import { drawTable, drawWorkshopLetterhead, M, money, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import { ITEM_TYPES } from '../../lib/itemType';
+import { GOODS_TAX_PERCENT, goodsTax, withGoodsTax } from '@/shared/lib';
+import { linesTax } from '../../lib/tax';
 import type { PurchaseOrder, PurchaseOrderLine, Supplier } from '../../partsApi';
 
 export interface PurchaseOrderDocument {
@@ -55,12 +57,14 @@ export async function buildPurchaseOrderPdf(d: PurchaseOrderDocument): Promise<{
   y += 10;
 
   const cols = [
-    { h: '#', w: 10, a: 'center' as const },
-    { h: 'Part no.', w: 36, a: 'left' as const },
-    { h: 'Description', w: 62, a: 'left' as const },
-    { h: 'Qty', w: 16, a: 'center' as const },
-    { h: 'Unit cost', w: 30, a: 'right' as const },
-    { h: 'Amount', w: 32, a: 'right' as const },
+    { h: '#', w: 8, a: 'center' as const },
+    { h: 'Part no.', w: 28, a: 'left' as const },
+    { h: 'Description', w: 47, a: 'left' as const },
+    { h: 'Qty', w: 11, a: 'center' as const },
+    { h: 'Unit cost', w: 22, a: 'right' as const },
+    { h: 'Amount', w: 24, a: 'right' as const },
+    { h: `Tax ${GOODS_TAX_PERCENT}%`, w: 21, a: 'right' as const },
+    { h: 'With tax', w: 25, a: 'right' as const },
   ];
   // Parts, accessories and lubricants each have their own block (a block only when the order has it).
   const plural: Record<string, string> = { part: 'Parts', accessory: 'Accessories', lubricant: 'Lubricants' };
@@ -68,13 +72,25 @@ export async function buildPurchaseOrderPdf(d: PurchaseOrderDocument): Promise<{
     const of = lines.filter((l) => l.itemType === t.value);
     if (!of.length) continue;
     text(plural[t.value]!, M, y, { bold: true, size: 11 });
-    y = drawTable(doc, y + 3, cols, of.map((l, i) => [String(i + 1), l.partNo, l.description, String(Number(l.quantity)), money(Number(l.unitPrice)), money(Number(l.amount))])) + 3;
-    text(`Sub-total ${plural[t.value]!.toLowerCase()}: ${rs(of.reduce((n, l) => n + Number(l.amount), 0))}`, M + W, y + 1, { bold: true, size: 9, align: 'right' });
+    y = drawTable(doc, y + 3, cols, of.map((l, i) => [String(i + 1), l.partNo, l.description, String(Number(l.quantity)), money(Number(l.unitPrice)), money(Number(l.amount)), money(goodsTax(Number(l.amount))), money(withGoodsTax(Number(l.amount)))]), { wrap: true }) + 3;
+    text(`Sub-total ${plural[t.value]!.toLowerCase()} (without tax): ${rs(of.reduce((n, l) => n + Number(l.amount), 0))}`, M + W, y + 1, { bold: true, size: 9, align: 'right' });
     y += 9;
   }
-  text('Total:', M + 1, y, { bold: true, size: 12 });
-  text(rs(Number(po.totalAmount)), M + W, y, { bold: true, size: 12, align: 'right' });
-  y += 10;
+  // The totals and the signatures stay together, on a new page when this one is full.
+  if (y > 235) {
+    doc.addPage();
+    y = 24;
+  }
+  const totals = linesTax(lines);
+  const line = (label: string, value: number, bold = false) => {
+    text(label, M + W - 42, y, { bold, size: bold ? 12 : 9.5, align: 'right' });
+    text(rs(value), M + W, y, { bold, size: bold ? 12 : 9.5, align: 'right' });
+    y += 6;
+  };
+  line('Total without tax:', totals.net);
+  line(`Sales tax (${GOODS_TAX_PERCENT}%):`, totals.tax);
+  line('Total with tax:', totals.total, true);
+  y += 4;
   if (po.notes) {
     const note = doc.splitTextToSize(`Notes : ${po.notes}`, W) as string[];
     note.forEach((l, i) => text(l, M, y + i * 4.2, { size: 9 }));
