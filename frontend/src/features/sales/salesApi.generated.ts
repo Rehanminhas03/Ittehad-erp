@@ -256,6 +256,37 @@ const injectedRtkApi = api
         }),
         providesTags: ["PPF commission"],
       }),
+      payPpfCommission: build.mutation<
+        PayPpfCommissionApiResponse,
+        PayPpfCommissionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-commission/pay`,
+          method: "POST",
+          body: queryArg.ppfCommissionPayRequest,
+        }),
+        invalidatesTags: ["PPF commission"],
+      }),
+      reversePpfCommission: build.mutation<
+        ReversePpfCommissionApiResponse,
+        ReversePpfCommissionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-commission/${queryArg.id}/reverse`,
+          method: "POST",
+          body: queryArg.ppfCommissionReverseRequest,
+        }),
+        invalidatesTags: ["PPF commission"],
+      }),
+      getPpfCommissionHistory: build.query<
+        GetPpfCommissionHistoryApiResponse,
+        GetPpfCommissionHistoryApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-commission/${queryArg.id}/history`,
+        }),
+        providesTags: ["PPF commission"],
+      }),
       getPpfPayments: build.query<
         GetPpfPaymentsApiResponse,
         GetPpfPaymentsApiArg
@@ -2289,6 +2320,7 @@ export type CreateLeadPpfFormApiResponse = /** status 201 Success */ {
     amount: string;
   }[];
   commissionAmount?: string | null;
+  commissionStatus?: ("pending" | "unpaid" | "paid" | null) | null;
   commissionEarnedOn?: string | null;
   receivedAmount?: string;
   balanceAmount?: string;
@@ -2787,6 +2819,23 @@ export type ListPpfCommissionApiResponse =
 export type ListPpfCommissionApiArg = {
   month?: string;
 };
+export type PayPpfCommissionApiResponse =
+  /** status 200 Success */ PpfCommissionPayResult;
+export type PayPpfCommissionApiArg = {
+  ppfCommissionPayRequest: PpfCommissionPayRequest;
+};
+export type ReversePpfCommissionApiResponse = /** status 200 Success */ {
+  id: number;
+};
+export type ReversePpfCommissionApiArg = {
+  id: number;
+  ppfCommissionReverseRequest: PpfCommissionReverseRequest;
+};
+export type GetPpfCommissionHistoryApiResponse =
+  /** status 200 Success */ PpfCommissionHistory;
+export type GetPpfCommissionHistoryApiArg = {
+  id: number;
+};
 export type GetPpfPaymentsApiResponse = /** status 200 Success */ PpfPayments;
 export type GetPpfPaymentsApiArg = {
   id: number;
@@ -2834,6 +2883,7 @@ export type CreateStandalonePpfFormApiResponse = /** status 201 Success */ {
     amount: string;
   }[];
   commissionAmount?: string | null;
+  commissionStatus?: ("pending" | "unpaid" | "paid" | null) | null;
   commissionEarnedOn?: string | null;
   receivedAmount?: string;
   balanceAmount?: string;
@@ -5027,22 +5077,37 @@ export type QuotationDocument = {
 export type PpfCommission = {
   month: string;
   all: boolean;
+  structure: "old" | "new";
+  rates: {
+    upTo: number | null;
+    amount: string;
+  }[];
+  canPay: boolean;
   count: number;
   total: string;
+  paidTotal: string;
+  unpaidTotal: string;
+  owedCount: number;
+  owedTotal: string;
   pendingCount: number;
   pendingTotal: string;
   staff: string[];
   names: string[];
   people: {
+    key: string;
     name: string | null;
     sales: string;
     commission: string;
+    paid: string;
+    unpaid: string;
     pendingCommission: string;
     vouchers: {
       id: number;
+      commissionId: number | null;
       formNo: string;
       soldOn: string;
       customer: string | null;
+      dealershipId: number;
       dealershipName: string;
       amount: string;
       discount: string;
@@ -5052,13 +5117,23 @@ export type PpfCommission = {
       unpaid: string;
       commission: string;
       deliveredOn: string | null;
-      earnedOn: string | null;
+      status: "pending" | "unpaid" | "paid";
+      blocked: string | null;
+      canPay: boolean;
+      paidOn: string | null;
+      paidMethod: string | null;
+      paidReference: string | null;
+      paidByName: string | null;
+      paidSource: ("individual" | "bulk" | "reconciliation" | null) | null;
+      review: string | null;
     }[];
     pending: {
       id: number;
+      commissionId: number | null;
       formNo: string;
       soldOn: string;
       customer: string | null;
+      dealershipId: number;
       dealershipName: string;
       amount: string;
       discount: string;
@@ -5068,8 +5143,47 @@ export type PpfCommission = {
       unpaid: string;
       commission: string;
       deliveredOn: string | null;
-      earnedOn: string | null;
+      status: "pending" | "unpaid" | "paid";
+      blocked: string | null;
+      canPay: boolean;
+      paidOn: string | null;
+      paidMethod: string | null;
+      paidReference: string | null;
+      paidByName: string | null;
+      paidSource: ("individual" | "bulk" | "reconciliation" | null) | null;
+      review: string | null;
     }[];
+  }[];
+};
+export type PpfCommissionPayResult = {
+  count: number;
+  total: string;
+  batchId: string;
+};
+export type PpfCommissionPayRequest = {
+  ids: number[];
+  paidOn: string;
+  method: "pay_order" | "bank_draft" | "cheque" | "online_transfer" | "cash";
+  reference?: string | null;
+};
+export type PpfCommissionReverseRequest = {
+  reason: string;
+};
+export type PpfCommissionHistory = {
+  formNo: string;
+  salespersonName: string | null;
+  entries: {
+    id: number;
+    action: "paid" | "reversed";
+    source: "individual" | "bulk" | "reconciliation" | "reversal";
+    batchId: string | null;
+    amount: string;
+    paidOn: string | null;
+    method: string | null;
+    reference: string | null;
+    reason: string | null;
+    at: string;
+    byName: string | null;
   }[];
 };
 export type PpfPayments = {
@@ -7068,6 +7182,7 @@ export type PpfForm = {
     amount: string;
   }[];
   commissionAmount?: string | null;
+  commissionStatus?: ("pending" | "unpaid" | "paid" | null) | null;
   commissionEarnedOn?: string | null;
   receivedAmount?: string;
   balanceAmount?: string;
@@ -7222,6 +7337,10 @@ export const {
   useLazyListReferrersQuery,
   useListPpfCommissionQuery,
   useLazyListPpfCommissionQuery,
+  usePayPpfCommissionMutation,
+  useReversePpfCommissionMutation,
+  useGetPpfCommissionHistoryQuery,
+  useLazyGetPpfCommissionHistoryQuery,
   useGetPpfPaymentsQuery,
   useLazyGetPpfPaymentsQuery,
   useAddPpfPaymentMutation,

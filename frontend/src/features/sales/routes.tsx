@@ -178,7 +178,7 @@ export default function SalesRoutes() {
       <Route
         path="ppf-commission"
         element={
-          <RequirePermission any={[P.ppfViewAll, P.ppfViewOwn, P.ppfSlots]}>
+          <RequirePermission any={[P.ppfViewAll, P.ppfViewOwn, P.ppfSlots, P.ppfCommissionPay]}>
             <Suspense fallback={<PageSpinner />}>
               <PpfCommissionPage />
             </Suspense>

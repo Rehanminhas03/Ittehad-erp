@@ -3,6 +3,7 @@ import './activityLabels'; // readable names of sales records in the activity lo
 import { ApiRouter } from '../../http/apiRouter';
 import { IdParam, z } from '../../lib/zod';
 import { deliveryEntity, leadEntity, ppfFormEntity, quotationEntity, salesOrderEntity, stockVehicleEntity, vehicleVariantEntity } from './entities';
+import { CorePerm } from '../core/permissions';
 import { SalesPerm as P } from './permissions';
 import { EmiChequeStatusBody, EmiInstallmentParams, EmiInstallmentsBody, EmiOrdersQuery, EmiOrdersSchema, EmiPayOrderBody, EmiPayOrderParams, EmiPlanCreate, EmiPlanListQuery, EmiPlanSchema, EmiPlansSchema, EmiPlanUpdate, EmiScheduleBody, OrderEmiSchema, SetOrderEmiBody } from './emiSchemas';
 import { CustomerLookupQuery, CustomerLookupSchema, AccessoryPaymentCreate, AccessoryPaymentParams, AccessoriesSchema, AccessoryCreate, AccessoryListQuery, AccessorySchema, AccessoryUpdate, AccessoryConvertBody, AccessoryStockCreate, AccessoryStockEntries, AccessoryStockResult, AccessoryVoucherCreate, AccessoryVoucherListQuery, AccessoryVoucherSchema, AccessoryVouchersSchema, AccessoryVoucherUpdate } from './accessorySchemas';
@@ -44,7 +45,11 @@ import {
   CancelOrderBody,
   CommissionListQuery,
   CommissionListSchema,
+  PpfCommissionHistorySchema,
+  PpfCommissionPayBody,
+  PpfCommissionPayResult,
   PpfCommissionQuery,
+  PpfCommissionReverseBody,
   PpfCommissionSchema,
   CommissionRateBody,
   CommissionReceiveBody,
@@ -363,12 +368,43 @@ const ppfCommissionRoutes = new ApiRouter('/sales/ppf-commission', 'PPF commissi
   method: 'get',
   path: '/',
   operationId: 'listPpfCommission',
-  summary: "The salespeople's commission on the PPF sold in a month: everyone's for the PPF team and the commission right, else your own",
-  permission: [P.ppfViewAll, P.ppfViewOwn, P.ppfSlots],
+  summary: "The salespeople's commission on the PPF cars delivered in a month and whether it is paid: everyone's for the PPF team, Accounts and managers, else your own",
+  permission: [P.ppfViewAll, P.ppfViewOwn, P.ppfSlots, P.ppfCommissionPay],
   query: PpfCommissionQuery,
   response: PpfCommissionSchema,
   handler: (ctx) => svc.listPpfCommission(ctx, ctx.query),
-});
+})
+  .route({
+    method: 'post',
+    path: '/pay',
+    operationId: 'payPpfCommission',
+    summary: 'Accounts, Sales Manager, System Admin: mark one or several commissions of a salesperson as paid',
+    permission: P.ppfCommissionPay,
+    body: PpfCommissionPayBody,
+    response: PpfCommissionPayResult,
+    handler: (ctx) => svc.payPpfCommission(ctx, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/reverse',
+    operationId: 'reversePpfCommission',
+    summary: 'System Admin: a paid commission goes back to unpaid, with the reason',
+    permission: CorePerm.ppfCommissionReverse,
+    params: IdParam,
+    body: PpfCommissionReverseBody,
+    response: z.object({ id: z.number().int() }),
+    handler: (ctx) => svc.reversePpfCommission(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'get',
+    path: '/:id/history',
+    operationId: 'getPpfCommissionHistory',
+    summary: 'Every payment and reversal of one PPF commission',
+    permission: [P.ppfViewAll, P.ppfViewOwn, P.ppfSlots, P.ppfCommissionPay],
+    params: IdParam,
+    response: PpfCommissionHistorySchema,
+    handler: (ctx) => svc.ppfCommissionHistory(ctx, ctx.params.id),
+  });
 
 const ppfActions = new ApiRouter('/sales/ppf-forms', 'PPF form')
   .route({

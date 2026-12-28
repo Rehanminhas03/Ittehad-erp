@@ -39,7 +39,7 @@ function categoryCondition(category: z.output<typeof ActivityQuery>['category'])
     case 'leads':
       return eq(auditLog.entityType, 'sales.lead');
     case 'documents':
-      return inArray(auditLog.entityType, ['sales.quotation', 'sales.ppf_form', 'sales.document_template', 'sales.vehicle_variant']);
+      return inArray(auditLog.entityType, ['sales.quotation', 'sales.ppf_form', 'sales.ppf_commission', 'sales.document_template', 'sales.vehicle_variant']);
     case 'orders':
       return eq(auditLog.entityType, 'sales.order');
     case 'deliveries':

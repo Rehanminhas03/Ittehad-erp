@@ -425,7 +425,9 @@ export const PpfFormSchema = z.object({
   addOns: z.array(z.object({ name: z.string(), amount: z.string() })),
   /** The Sales Executive's commission on this voucher (null: no name on it). Never printed. */
   commissionAmount: z.string().nullable().optional(),
-  /** The day it was earned (paid in full and the car delivered); null: still pending. */
+  /** Pending until the car is delivered to the customer, then unpaid until it is paid to the salesperson. */
+  commissionStatus: z.enum(['pending', 'unpaid', 'paid']).nullable().optional(),
+  /** The day it was earned (the car delivered to the customer); null: still pending. */
   commissionEarnedOn: z.string().nullable().optional(),
   /** Everything received (with the voucher and later), and what is still due. */
   receivedAmount: z.string().optional(),
@@ -2110,9 +2112,12 @@ export const CommissionReceiveMonthResult = z.object({ cars: z.number(), total: 
 export const PpfCommissionQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'A month, e.g. 2026-12').optional() });
 const ppfCommissionVoucher = z.object({
   id: Id,
+  /** The stored commission; null before the car is delivered. */
+  commissionId: Id.nullable(),
   formNo: z.string(),
   soldOn: Timestamp,
   customer: z.string().nullable(),
+  dealershipId: Id,
   dealershipName: z.string(),
   amount: z.string(),
   discount: z.string(),
@@ -2121,18 +2126,66 @@ const ppfCommissionVoucher = z.object({
   price: z.string(),
   unpaid: z.string(),
   commission: z.string(),
+  /** Delivered to the customer: decides the month and the rates. */
   deliveredOn: z.string().nullable(),
-  earnedOn: z.string().nullable(),
+  status: z.enum(['pending', 'unpaid', 'paid']),
+  /** Why it cannot be paid yet. */
+  blocked: z.string().nullable(),
+  /** The caller can mark it paid now. */
+  canPay: z.boolean(),
+  paidOn: z.string().nullable(),
+  paidMethod: z.string().nullable(),
+  paidReference: z.string().nullable(),
+  paidByName: z.string().nullable(),
+  paidSource: z.enum(['individual', 'bulk', 'reconciliation']).nullable(),
+  /** Something about this record to check. */
+  review: z.string().nullable(),
 });
+export const PpfCommissionPayBody = z
+  .object({ ids: z.array(Id).min(1, 'Choose the commissions to pay').max(200), paidOn: isoDate, method: z.enum(PAYMENT_INSTRUMENTS), reference: optionalText(80) })
+  .openapi('PpfCommissionPayRequest');
+export const PpfCommissionPayResult = z.object({ count: z.number().int(), total: z.string(), batchId: z.string() }).openapi('PpfCommissionPayResult');
+export const PpfCommissionReverseBody = z.object({ reason: z.string({ error: 'Write the reason' }).trim().min(3, 'Write the reason').max(300) }).openapi('PpfCommissionReverseRequest');
+export const PpfCommissionHistorySchema = z
+  .object({
+    formNo: z.string(),
+    salespersonName: z.string().nullable(),
+    entries: z.array(
+      z.object({
+        id: Id,
+        action: z.enum(['paid', 'reversed']),
+        source: z.enum(['individual', 'bulk', 'reconciliation', 'reversal']),
+        batchId: z.string().nullable(),
+        amount: z.string(),
+        paidOn: z.string().nullable(),
+        method: z.string().nullable(),
+        reference: z.string().nullable(),
+        reason: z.string().nullable(),
+        at: Timestamp,
+        byName: z.string().nullable(),
+      }),
+    ),
+  })
+  .openapi('PpfCommissionHistory');
 export const PpfCommissionSchema = z
   .object({
     month: z.string(),
     /** Everyone's (the PPF team, the commission right); otherwise only the caller's own. */
     all: z.boolean(),
-    /** Earned in the month. */
+    /** The rates of the month: the old structure before December 2026. */
+    structure: z.enum(['old', 'new']),
+    /** The rates by discount for a car delivered from now on (upTo null: any bigger discount). */
+    rates: z.array(z.object({ upTo: z.number().nullable(), amount: z.string() })),
+    canPay: z.boolean(),
+    /** Cars delivered in the month. */
     count: z.number().int(),
     total: z.string(),
-    /** Not earned yet, from any month: waiting for the full payment or the delivery. */
+    paidTotal: z.string(),
+    unpaidTotal: z.string(),
+    /** Delivered in any month and not paid to the salesperson yet. */
+    owedCount: z.number().int(),
+    owedTotal: z.string(),
+    /** Not earned yet, from any month: the car is not delivered. */
     pendingCount: z.number().int(),
     pendingTotal: z.string(),
     staff: z.array(z.string()),
@@ -2140,9 +2193,12 @@ export const PpfCommissionSchema = z
     names: z.array(z.string()),
     people: z.array(
       z.object({
+        key: z.string(),
         name: z.string().nullable(),
         sales: z.string(),
         commission: z.string(),
+        paid: z.string(),
+        unpaid: z.string(),
         pendingCommission: z.string(),
         vouchers: z.array(ppfCommissionVoucher),
         pending: z.array(ppfCommissionVoucher),

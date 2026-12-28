@@ -346,6 +346,7 @@ function PpfPrice({ id, value, onChange, invalid, values }: CustomFieldProps) {
 function PpfChoice({ id, value, onChange, invalid, options }: CustomFieldProps & { options: readonly { value: string; label: string }[] }) {
   return <SelectOrType id={id} value={String(value ?? '')} onChange={onChange} options={options} invalid={invalid} placeholder="Choose…" />;
 }
+const COMMISSION_STATUS = { pending: { label: 'Pending', tone: 'text-amber-700' }, unpaid: { label: 'Unpaid', tone: 'text-red-700' }, paid: { label: 'Paid', tone: 'text-emerald-700' } } as const;
 /** Who sold or referred the car: the names already used (as on the new voucher), or a new one typed in. */
 function PpfNameChoice({ id, value, onChange, invalid, placeholder, typePlaceholder }: CustomFieldProps & { placeholder: string; typePlaceholder: string }) {
   const { data } = useListPpfCommissionQuery({}, { refetchOnMountOrArgChange: true });
@@ -417,7 +418,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
         f.commissionAmount ? (
           <span>
             {formatMoney(f.commissionAmount)}
-            <span className={`block text-xs ${f.commissionEarnedOn ? 'text-emerald-700' : 'text-amber-700'}`}>{f.commissionEarnedOn ? 'Earned' : 'Pending'}</span>
+            <span className={`block text-xs ${COMMISSION_STATUS[f.commissionStatus ?? 'pending'].tone}`}>{COMMISSION_STATUS[f.commissionStatus ?? 'pending'].label}</span>
           </span>
         ) : (
           '—'
@@ -447,7 +448,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
         label: 'Sales commission',
         value: (f) =>
           f.commissionAmount
-            ? `${formatMoney(f.commissionAmount)} to ${f.salesExecutiveName}: ${f.commissionEarnedOn ? `earned on ${formatDate(f.commissionEarnedOn)}` : 'pending until paid in full and the car is delivered'}`
+            ? `${formatMoney(f.commissionAmount)} to ${f.salesExecutiveName}: ${f.commissionEarnedOn ? `earned on ${formatDate(f.commissionEarnedOn)}, ${f.commissionStatus === 'paid' ? 'paid' : 'not paid yet'}` : 'pending until the car is delivered to the customer'}`
             : null,
       },
       { label: 'Car', value: (f) => [f.modelName, f.variant, f.color].filter(Boolean).join(' · ') || null },

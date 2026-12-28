@@ -71,6 +71,7 @@ export const PPF_FINISHES = ['gloss', 'matte'] as const;
 /** Protection packages (film products) offered: Nanotek, ProSkin. */
 export const PPF_PACKAGES = ['nenotek_prime', 'proskin_platinum'] as const;
 /**
+ * The old structure, for cars delivered before 1 December 2026 (see ppfCommissionRules.ts for the current one).
  * The salesperson's commission on one PPF, in rupees: 8,000 sold at the full price, 6,000 with a discount of up to
  * 30,000, 4,000 with more. Nothing on a voucher with no price (given free).
  */

@@ -90,7 +90,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Leads report', to: '/sales/leads-report', any: ['sales.leads.view_social', 'sales.leads.view_team', 'sales.leads.view_all'] },
       { label: 'Delivery report', to: '/sales/delivery-report', any: ['sales.deliveries.view_all'] },
       { label: 'Commission', to: '/sales/commission', any: ['sales.commission.view'] },
-      { label: 'PPF commission', to: '/sales/ppf-commission', any: ['sales.ppf.view_all', 'sales.ppf.view_own', 'sales.ppf.slots'], hideIf: ['sales.orders.create'], unlessAlso: ['sales.ppf.slots', 'sales.ppf.create'] },
+      { label: 'PPF commission', to: '/sales/ppf-commission', any: ['sales.ppf.view_all', 'sales.ppf.view_own', 'sales.ppf.slots', 'sales.ppf_commission.pay'], hideIf: ['sales.orders.create'], unlessAlso: ['sales.ppf.slots', 'sales.ppf.create', 'sales.ppf_commission.pay'] },
       { label: 'Track record', to: '/sales/track-record', any: ['sales.ppf.view_all', 'sales.ppf.view_own', 'sales.reports.view'] },
       { label: 'Team report', to: '/sales/team', any: ['sales.reports.view'] },
     ],
@@ -169,6 +169,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: 'Legal entities', to: '/admin/legal-entities', any: ['core.entities.view'] },
       { label: 'Accounting entities', to: '/admin/accounting-entities', any: ['core.entities.view'] },
       { label: 'Audit log', to: '/admin/audit', any: ['core.audit.view'] },
+      { label: 'Reverse PPF commission', to: '/admin/ppf-commission', any: ['core.ppf_commission.reverse'] },
     ],
   },
 ];

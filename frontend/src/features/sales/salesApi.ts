@@ -74,6 +74,9 @@ export const salesApi = enhancedApi
       // Cancelling frees the car and returns the lead; the refund cheque steps change the cancellation.
       listCommission: { providesTags: ['SalesOrder'] },
       listPpfCommission: { providesTags: ['PPF form'] },
+      getPpfCommissionHistory: { providesTags: ['PPF form'] },
+      payPpfCommission: { invalidatesTags: ['PPF form'] },
+      reversePpfCommission: { invalidatesTags: ['PPF form'] },
       receiveCommission: { invalidatesTags: ['SalesOrder'] },
       undoCommissionReceived: { invalidatesTags: ['SalesOrder'] },
       receiveCommissionMonth: { invalidatesTags: ['SalesOrder'] },

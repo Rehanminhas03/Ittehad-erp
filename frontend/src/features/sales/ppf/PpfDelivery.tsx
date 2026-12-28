@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button, Dialog, Field, Input, Section, Textarea } from '@/shared/components/ui';
 import { useAuth, useToast } from '@/shared/hooks';
-import { formatDate } from '@/shared/lib';
+import { formatDate, formatMoney } from '@/shared/lib';
 import { Panel } from '../dashboard/components';
-import { type PpfDeliveries, useDeliverPpfCarMutation, useListPpfDeliveriesQuery, useMarkPpfMaintenanceMutation } from '../salesApi';
+import { type PpfDeliveries, useDeliverPpfCarMutation, useGetPpfPaymentsQuery, useListPpfDeliveriesQuery, useMarkPpfMaintenanceMutation } from '../salesApi';
 import { PpfPaymentButton } from './PpfPayments';
 
 type Delivered = PpfDeliveries['delivered'][number];
@@ -19,6 +19,9 @@ export function DeliverCarButton({ ppfFormId, bookingId, who, variant, size }: {
   const [deliveredOn, setDeliveredOn] = useState(todayPk);
   const [note, setNote] = useState('');
   const [deliver, { isLoading }] = useDeliverPpfCarMutation();
+  // The car leaves only once its voucher is paid in full (the server checks it too).
+  const { data: payments, isFetching: checking } = useGetPpfPaymentsQuery({ id: ppfFormId! }, { skip: !open || !ppfFormId, refetchOnMountOrArgChange: true });
+  const due = payments?.balance ?? 0;
   const save = async () => {
     try {
       await deliver({ ppfDeliverRequest: { ppfFormId: ppfFormId ?? undefined, bookingId: bookingId ?? undefined, deliveredOn, note: note.trim() || null } }).unwrap();
@@ -43,13 +46,21 @@ export function DeliverCarButton({ ppfFormId, bookingId, who, variant, size }: {
               <Button variant="secondary" onClick={() => setOpen(false)}>
                 Back
               </Button>
-              <Button loading={isLoading} disabled={!deliveredOn} onClick={() => void save()}>
+              <Button loading={isLoading} disabled={!deliveredOn || due > 0 || checking} onClick={() => void save()}>
                 Mark as delivered
               </Button>
             </>
           }
         >
           <div className="space-y-3">
+            {due > 0 && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200">
+                <span>
+                  <b>Total amount is not paid.</b> {formatMoney(String(due))} is still due, so the car cannot be delivered yet.
+                </span>
+                {payments?.canAdd && <PpfPaymentButton formId={ppfFormId!} />}
+              </div>
+            )}
             <Field label="Delivered on" htmlFor="ppf-delivered-on">
               <Input id="ppf-delivered-on" type="date" max={todayPk()} value={deliveredOn} onChange={(e) => setDeliveredOn(e.target.value)} />
             </Field>

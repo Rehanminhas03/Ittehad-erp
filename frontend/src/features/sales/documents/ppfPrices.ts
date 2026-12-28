@@ -82,9 +82,6 @@ export const leftOutOf = (details: string | null | undefined): PpfOptional[] => 
 /** Written on the voucher when the heat rejection film is left out. */
 export const WITHOUT_HEAT_TEXT = leftOutText(['heat'])!;
 
-/** The salesperson's commission on one PPF (the server's ppfCommission): by the discount given, or 10,000 above the price. `above`: the extra amount and add-ons. */
-export const ppfCommission = (discount: number, total: number, above = 0) => (total <= 0 ? 0 : above > discount ? 10000 : discount <= 0 ? 8000 : discount <= 30000 ? 6000 : 4000);
-
 export const filmOf = (pkg: string, brand: string) => (pkg === 'nenotek_prime' || pkg === 'proskin_platinum' ? PPF_FILMS[pkg].find((f) => f.name.toLowerCase() === brand.trim().toLowerCase()) : undefined);
 
 /**

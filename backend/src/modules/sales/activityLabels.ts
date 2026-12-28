@@ -29,6 +29,10 @@ registerActivityLabels('sales.ppf_form', async (ex, ids) => {
   const rows = await ex.ppfForm.findMany({ where: { id: { in: numeric(ids) } }, select: { id: true, formNo: true } });
   return new Map(rows.map((r) => [String(r.id), r.formNo]));
 });
+registerActivityLabels('sales.ppf_commission', async (ex, ids) => {
+  const rows = await ex.ppfCommission.findMany({ where: { id: { in: numeric(ids) } }, select: { id: true, formNo: true } });
+  return new Map(rows.map((r) => [String(r.id), r.formNo]));
+});
 registerActivityLabels('sales.document_template', async (ex, ids) => {
   const rows = await ex.documentTemplate.findMany({ where: { id: { in: numeric(ids) } }, select: { id: true, kind: true } });
   return new Map(rows.map((r) => [String(r.id), r.kind === 'ppf' ? 'PPF voucher format' : 'Quotation format']));

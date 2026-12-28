@@ -11,6 +11,8 @@ export interface RoleTemplate {
   name: string;
   description: string;
   patterns: readonly string[];
+  /** Permissions the patterns would match but this role does not get. */
+  except?: readonly string[];
   /** Permission that lets its holders assign this role and manage its holders (see role.delegatedBy). */
   delegatedBy?: string;
 }
@@ -42,6 +44,8 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
       'core.users.*', 'core.roles.view', 'core.audit.view', 'core.activity.*',
       'master.*', 'sales.*', 'service.*', 'parts.*', 'accounts.*', 'reports.*',
     ],
+    // PPF commission is paid by Accounts, the Sales Manager and the System Admin.
+    except: ['sales.ppf_commission.pay'],
   },
   // ---- Sales department: always assigned per dealership (see sales/permissions.ts) ----
   {
@@ -106,7 +110,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
       'sales.leads.reassign', 'sales.leads.appointment', 'sales.leads.correct_conversion', 'sales.orders.view_all', 'sales.orders.update', 'sales.orders.cancel', 'sales.emi.manage', 'sales.orders.dispatch', 'sales.orders.invoice', 'sales.deliveries.view_all', 'sales.deliveries.schedule', 'sales.stock.view',
       'sales.quotations.view_all', 'sales.quotations.create', 'sales.quotations.update_own', 'sales.ppf.view_all', 'sales.ppf.create', 'sales.ppf.update_own',
       'sales.templates.manage', 'sales.variants.view',
-      'sales.reports.view',
+      'sales.reports.view', 'sales.ppf_commission.pay',
     ],
   },
   {
@@ -195,7 +199,7 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
   },
   {
     name: 'Accountant',
-    description: 'Invoices, payments and the general ledger. Approves the store\'s purchase orders.',
-    patterns: ['core.dealerships.view', 'core.branches.view', 'core.entities.view', 'master.customers.view', 'parts.suppliers.view', 'parts.purchase_orders.view', 'parts.purchase_orders.approve', 'accounts.*', 'reports.accounts.*'],
+    description: 'Invoices, payments and the general ledger. Approves the store\'s purchase orders. Marks the salespeople\'s PPF commission as paid.',
+    patterns: ['core.dealerships.view', 'core.branches.view', 'core.entities.view', 'master.customers.view', 'parts.suppliers.view', 'parts.purchase_orders.view', 'parts.purchase_orders.approve', 'accounts.*', 'reports.accounts.*', 'sales.ppf_commission.pay'],
   },
 ];
