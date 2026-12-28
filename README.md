@@ -312,6 +312,17 @@ Every lead row ends with a document icon, and the lead's page has a **Quotations
 
 There is a sample preview before saving. Every voucher prints with the saved format, and the letterhead is the quotation format's. API: `GET|PUT /api/sales/document-templates/ppf`; a voucher's own-field values are in `extraFields`.
 
+**PPF commission** (Our reports → PPF commission, `/sales/ppf-commission`). Each PPF voucher earns its Sales Executive one commission, stored in `sales.ppf_commission` when the car is delivered to the customer. The month is the month of that delivery, never of the sale or the payment.
+
+- **Delivery needs the full payment.** "Car delivered to the customer" is refused with "Total amount is not paid." and the amount still due while the voucher has a balance, on the screen and by the server.
+- **Rates** (`backend/src/modules/sales/ppfCommissionRules.ts`, the only place they are written; the website receives them with the list). Cars delivered from 1 December 2026: 10,000 without a discount, 8,000 with a discount up to 30,000, 6,000 above; the extra amount and the add-ons do not count. Cars delivered before keep the old structure. A voucher given free earns nothing.
+- **Status**: *Pending* (not delivered), *Unpaid*, *Paid*. Accounts, the Sales Manager and the System Admin (`sales.ppf_commission.pay`) mark one or several commissions of a salesperson paid, with the date, method and reference; several are paid together or not at all. Salespeople see the status only.
+- **Taking a payment back**: only the System Admin, in Administration → Reverse PPF commission (`core.ppf_commission.reverse`, held for all dealerships), with a reason. Every payment and reversal stays in `sales.ppf_commission_payment` (append-only) and in the audit log.
+- Correcting the voucher changes an unpaid commission, never a paid one. A voucher with a commission payment on record cannot be deleted.
+- **Once, after the migration**: `npm run ppf:reconcile` (in `backend`) shows what it would do; `-- --apply` saves it. It records the commission of cars already delivered and marks those delivered in November 2026 as paid. A November delivery the PPF team did not enter is only paid when named: `-- --confirm JET-ITH-PF-2026-00020 --apply`. Whatever is uncertain is listed for review and left unpaid. Running it again changes nothing.
+
+API: `GET /api/sales/ppf-commission`, `POST /api/sales/ppf-commission/pay`, `POST /api/sales/ppf-commission/:id/reverse`, `GET /api/sales/ppf-commission/:id/history`.
+
 **Document formats** (menu → Document formats; Assistant Manager, Sales Manager, Dealership Manager and System Admin, `sales.templates.manage`). It has two tabs, **Quotation** and **PPF voucher** (above). The Quotation tab edits a dealership's quotation format:
 
 - the letterhead (company name, tagline, address, tel, e-mail);

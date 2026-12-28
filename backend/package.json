@@ -15,6 +15,7 @@
     "db:migrate": "tsx src/scripts/dbMigrate.ts",
     "db:migration": "tsx src/scripts/dbMigration.ts",
     "db:reset": "tsx src/scripts/dbReset.ts",
+    "ppf:reconcile": "tsx src/scripts/reconcilePpfCommission.ts",
     "db:seed": "tsx src/scripts/seed.ts",
     "db:fresh": "npm run db:reset && npm run db:seed",
     "openapi": "tsx src/scripts/exportOpenapi.ts ../frontend/openapi.json",

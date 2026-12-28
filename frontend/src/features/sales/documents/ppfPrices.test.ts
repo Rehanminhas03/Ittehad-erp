@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ppfCommission, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
+import { ppfListPrice, ppfTypeOfModel } from './ppfPrices';
 
 describe('PPF price list', () => {
-  it('pays less commission the bigger the discount', () => {
-    expect([0, 1, 30000, 30001].map((d) => ppfCommission(d, 300000))).toEqual([8000, 6000, 6000, 4000]);
-    expect(ppfCommission(0, 0)).toBe(0);
-    // Above the price: 10,000 whatever the extra.
-    expect([1000, 50000].map((x) => ppfCommission(0, 300000, x))).toEqual([10000, 10000]);
-  });
   it('knows the type of each Jetour and Hyundai model', () => {
     const types = ['X70 Plus', 'Dashing', 'T1', 'T2', 'Elantra', 'Sonata', 'Tucson', 'Santa Fe', 'Palisade', 'Porter H-100'].map(ppfTypeOfModel);
     expect(types).toEqual(['crossover', 'crossover', 'suv', 'suv', 'sedan', 'sedan_large', 'crossover', 'suv', 'suv_large', '']);

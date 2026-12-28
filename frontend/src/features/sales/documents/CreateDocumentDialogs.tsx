@@ -27,10 +27,11 @@ import { VariantPicker } from '../leads/components/VariantPicker';
 import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch';
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 import { PPF_COMMISSION_CLAUSE } from '../commission/clause';
+import { commissionFor } from '../commission/ppfCommissionView';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
 import { isCnicOrNtn } from './labels';
 import { addOnsTotal, filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
-import { filmOf, leftOutText, PPF_FILMS, PPF_INCLUDED, PPF_LEFT_OUT_PRICE, PPF_OPTIONAL, PPF_VEHICLE_TYPES, ppfCommission, ppfListPrice, ppfTypeOfModel, type PpfOptional, type PpfVehicleType } from './ppfPrices';
+import { filmOf, leftOutText, PPF_FILMS, PPF_INCLUDED, PPF_LEFT_OUT_PRICE, PPF_OPTIONAL, PPF_VEHICLE_TYPES, ppfListPrice, ppfTypeOfModel, type PpfOptional, type PpfVehicleType } from './ppfPrices';
 
 /** Jetour's usual tentative delivery period (its quotations print a sentence, not a number of days). */
 const P_QUOTATIONS_CREATE = 'sales.quotations.create';
@@ -499,6 +500,8 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   const addOnsSum = addOnsTotal(addOns);
   const rupees = (n: number) => `PKR ${n.toLocaleString('en-GB')}`;
   const { data: commission } = useListPpfCommissionQuery({}, { skip: !open, refetchOnMountOrArgChange: true });
+  // At today's rates; the ones that count are those of the delivery day.
+  const salesCommission = commissionFor(commission?.rates, price, price - afterDiscount);
   const nameOptions = (commission?.names ?? []).map((n) => ({ value: n, label: n }));
   // A name typed again instead of picked from the list.
   const [typedAgain, setTypedAgain] = useState(false);
@@ -788,9 +791,11 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             <span className="text-emerald-700">
               Customer pays <b>{rupees(afterDiscount + extraCharged + addOnsSum)}</b>
             </span>
-            <span className="text-slate-600">
-              Sales commission <b>{rupees(ppfCommission(price - afterDiscount, afterDiscount + extraCharged + addOnsSum, extraCharged + addOnsSum))}</b>
-            </span>
+            {salesCommission !== null && (
+              <span className="text-slate-600">
+                Sales commission <b>{rupees(salesCommission)}</b>
+              </span>
+            )}
             <span className="w-full text-xs text-amber-800">{PPF_COMMISSION_CLAUSE}</span>
           </div>
         )}

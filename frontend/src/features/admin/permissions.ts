@@ -15,4 +15,6 @@ export const P = {
   rolesView: 'core.roles.view',
   rolesManage: 'core.roles.manage',
   auditView: 'core.audit.view',
+  /** Takes a paid PPF commission back to unpaid (System Admin). */
+  ppfCommissionReverse: 'core.ppf_commission.reverse',
 } as const;

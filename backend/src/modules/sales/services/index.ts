@@ -12,7 +12,7 @@
 //   trackRecord.ts Monthly cars booked / delivered, PPF sold (count and amount), quotations; per salesperson
 // Plain CRUD (list / get / create / update / workflow actions) comes from the entity configs in ../entities.ts.
 export { deliverPpfCar, listPpfDeliveries, markPpfMaintenance } from './ppfDelivery';
-export { listPpfCommission } from './ppfCommission';
+export { listPpfCommission, payPpfCommission, ppfCommissionHistory, reversePpfCommission } from './ppfCommission';
 export { listReferrers } from './referrers';
 export { addPpfPayment, getPpfPayments, removePpfPayment } from './ppfPayments';
 export { addPpfPhoto, getPpfCar, getPpfPhoto, markBayReceived, markHandoverReceived, removePpfPhoto } from './ppfCar';

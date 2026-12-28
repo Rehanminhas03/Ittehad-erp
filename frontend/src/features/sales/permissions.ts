@@ -71,6 +71,8 @@ export const P = {
   ppfUpdate: 'sales.ppf.update',
   ppfUpdateOwn: 'sales.ppf.update_own',
   ppfSlots: 'sales.ppf.slots',
+  /** Marks PPF commission as paid (Accounts, Sales Manager, System Admin). */
+  ppfCommissionPay: 'sales.ppf_commission.pay',
 } as const;
 
 export const LEAD_STATES = ['new', 'follow_up', 'visited', 'converted', 'processing', 'completed', 'exhausted', 'lost'] as const;

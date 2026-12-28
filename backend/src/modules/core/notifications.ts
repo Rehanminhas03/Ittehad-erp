@@ -113,6 +113,13 @@ export function describeChange(e: AuditEntry): Spec | null {
       if (e.action === 'car_delivered') return { title: 'PPF: the car was delivered to the customer', weight: 70, href: `/sales/ppf-forms/${id}` };
       if (e.action === 'payment_received') return { title: 'PPF: a payment was received', weight: 55, href: `/sales/ppf-forms/${id}` };
       break;
+    case 'sales.ppf_commission': {
+      const href = '/sales/ppf-commission';
+      if (e.action === 'paid' || e.action === 'bulk_paid') return { title: 'PPF commission marked paid', weight: 60, href, detail: str(c.formNo) };
+      if (e.action === 'reversed') return { title: 'PPF commission payment taken back', weight: 65, href, detail: str(c.formNo) };
+      // Earned or recalculated: the delivery or the voucher change that caused it is what is announced.
+      return null;
+    }
     case 'sales.leave':
       if (e.action === 'create') return { title: 'Leave application submitted: please approve or reject', weight: 70, href: `/sales/leave/${id}`, detail: str(c.applicationNo) };
       if (e.action === 'approve') return { title: 'Leave application approved', weight: 70, href: `/sales/leave/${id}`, detail: str(c.applicationNo) };
@@ -244,6 +251,11 @@ async function audienceOf(ex: Executor, e: AuditEntry): Promise<Audience | null>
     case 'sales.ppf_form': {
       const p = await one<{ ownerId: number | null }>(sql`select owner_id as "ownerId" from sales.ppf_form where id = ${id}`);
       return { codes: ['sales.ppf.view_all'], ownerCodes: ['sales.ppf.view_own'], ownerId: p?.ownerId };
+    }
+    // Someone's commission: only that salesperson and those who pay it.
+    case 'sales.ppf_commission': {
+      const p = await one<{ ownerId: number | null }>(sql`select salesperson_id as "ownerId" from sales.ppf_commission where id = ${id}`);
+      return { codes: ['sales.ppf_commission.pay'], ownerCodes: ['sales.ppf.view_own', 'sales.ppf.view_all'], ownerId: p?.ownerId };
     }
     case 'sales.vehicle_variant':
     case 'sales.document_template':

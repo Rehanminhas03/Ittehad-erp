@@ -142,6 +142,21 @@ export function describeActivity(e: ActivityLike): Described {
     }
   }
 
+  if (e.entityType === 'sales.ppf_commission') {
+    const x = e.entityLabel ?? (typeof c.formNo === 'string' ? c.formNo : 'a PPF voucher');
+    const titles: Record<string, string> = {
+      create: `PPF commission earned — voucher ${x}`,
+      recalculate: `PPF commission recalculated — voucher ${x}`,
+      paid: `Marked the PPF commission of ${x} as paid`,
+      bulk_paid: `Marked the PPF commission of ${x} as paid (with others)`,
+      reversed: `Took the PPF commission of ${x} back to unpaid`,
+      remove: `PPF commission of ${x} removed`,
+    };
+    const amount = c.amount && typeof c.amount === 'object' ? obj(c.amount).to : c.amount;
+    const detail = [c.salesperson, amount != null && `PKR ${Number(amount).toLocaleString('en-PK')}`, c.reason].filter((v) => typeof v === 'string' && v).join(' · ');
+    if (titles[e.action]) return { title: titles[e.action]!, detail: detail || undefined, kind: 'document', href: '/sales/ppf-commission' };
+  }
+
   if (e.entityType === 'sales.order') {
     const x = e.entityLabel ?? 'a sales order';
     const href = `/sales/orders/${e.entityId}`;

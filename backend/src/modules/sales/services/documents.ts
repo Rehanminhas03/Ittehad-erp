@@ -336,7 +336,7 @@ export async function ppfDocument(ctx: EntityCtx, id: number) {
     extraFields: (f.extraFields as Record<string, string> | null) ?? {},
     ...p,
     // Sales Executive: the ticked "referred by", else whoever created the voucher (see ppfSalesExecutives).
-    salesperson: { ...(await ppfSalesExecutives(ctx, [f]))[0]!, email: null },
+    salesperson: await ppfSalesExecutives(ctx, [f]).then(([e]) => ({ name: e!.name, phone: e!.phone, email: null })),
     // As written on the voucher (older vouchers: the lead's).
     customer: {
       ...p.customer,

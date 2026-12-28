@@ -6,6 +6,7 @@
 import type { EntityCtx } from '../../../entity/types';
 import { forbidden, notFound, validationError } from '../../../lib/errors';
 import { pakistanToday } from '../../../lib/dates';
+import { addMoney, subMoney } from '../../../lib/money';
 import type { z } from '../../../lib/zod';
 import { ppfForms } from '../entities';
 import { SalesPerm as P } from '../permissions';
@@ -19,6 +20,13 @@ async function open(ctx: EntityCtx, formId: number) {
   const canAdd = holds(P.ppfSlots) || holds(P.ppfUpdate) || (own && holds(P.ppfUpdateOwn));
   const canRemove = holds(P.ppfUpdate) && !(holds(P.ppfSlots) && !holds(P.leadsViewAll));
   return { form, dealershipId, canAdd, canRemove };
+}
+
+/** What the customer still owes on a voucher (the caller has checked the right to see it). */
+export async function ppfBalance(ctx: Pick<EntityCtx, 'tx'>, formId: number) {
+  const form = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { totalAmount: true, advancePaid: true } });
+  const later = await ctx.tx.ppfPayment.findMany({ where: { ppfFormId: formId }, select: { amount: true } });
+  return Number(subMoney(String(form.totalAmount), addMoney(String(form.advancePaid ?? '0'), ...later.map((p) => String(p.amount)))));
 }
 
 export async function getPpfPayments(ctx: EntityCtx, formId: number) {
@@ -71,6 +79,7 @@ export async function addPpfPayment(ctx: EntityCtx, formId: number, input: z.out
 export async function removePpfPayment(ctx: EntityCtx, formId: number, paymentId: number) {
   const { dealershipId, canRemove } = await open(ctx, formId);
   if (!canRemove) throw forbidden('Only a Manager removes a recorded payment');
+  await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7002}::int, ${formId}::int)`;
   const p = await ctx.tx.ppfPayment.findUnique({ where: { id: paymentId } });
   if (!p || Number(p.ppfFormId) !== formId) throw notFound('Payment not found');
   await ctx.tx.ppfPayment.delete({ where: { id: paymentId } });

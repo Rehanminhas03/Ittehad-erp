@@ -5624,10 +5624,51 @@
           "all": {
             "type": "boolean"
           },
+          "structure": {
+            "type": "string",
+            "enum": [
+              "old",
+              "new"
+            ]
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "upTo": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "amount": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "upTo",
+                "amount"
+              ]
+            }
+          },
+          "canPay": {
+            "type": "boolean"
+          },
           "count": {
             "type": "integer"
           },
           "total": {
+            "type": "string"
+          },
+          "paidTotal": {
+            "type": "string"
+          },
+          "unpaidTotal": {
+            "type": "string"
+          },
+          "owedCount": {
+            "type": "integer"
+          },
+          "owedTotal": {
             "type": "string"
           },
           "pendingCount": {
@@ -5653,6 +5694,9 @@
             "items": {
               "type": "object",
               "properties": {
+                "key": {
+                  "type": "string"
+                },
                 "name": {
                   "type": "string",
                   "nullable": true
@@ -5661,6 +5705,12 @@
                   "type": "string"
                 },
                 "commission": {
+                  "type": "string"
+                },
+                "paid": {
+                  "type": "string"
+                },
+                "unpaid": {
                   "type": "string"
                 },
                 "pendingCommission": {
@@ -5676,75 +5726,9 @@
                         "minimum": 0,
                         "exclusiveMinimum": true
                       },
-                      "formNo": {
-                        "type": "string"
-                      },
-                      "soldOn": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "customer": {
-                        "type": "string",
-                        "nullable": true
-                      },
-                      "dealershipName": {
-                        "type": "string"
-                      },
-                      "amount": {
-                        "type": "string"
-                      },
-                      "discount": {
-                        "type": "string"
-                      },
-                      "extra": {
-                        "type": "string"
-                      },
-                      "addOns": {
-                        "type": "string"
-                      },
-                      "price": {
-                        "type": "string"
-                      },
-                      "unpaid": {
-                        "type": "string"
-                      },
-                      "commission": {
-                        "type": "string"
-                      },
-                      "deliveredOn": {
-                        "type": "string",
-                        "nullable": true
-                      },
-                      "earnedOn": {
-                        "type": "string",
-                        "nullable": true
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "formNo",
-                      "soldOn",
-                      "customer",
-                      "dealershipName",
-                      "amount",
-                      "discount",
-                      "extra",
-                      "addOns",
-                      "price",
-                      "unpaid",
-                      "commission",
-                      "deliveredOn",
-                      "earnedOn"
-                    ]
-                  }
-                },
-                "pending": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
+                      "commissionId": {
                         "type": "integer",
+                        "nullable": true,
                         "minimum": 0,
                         "exclusiveMinimum": true
                       },
@@ -5759,6 +5743,11 @@
                         "type": "string",
                         "nullable": true
                       },
+                      "dealershipId": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
                       "dealershipName": {
                         "type": "string"
                       },
@@ -5787,16 +5776,59 @@
                         "type": "string",
                         "nullable": true
                       },
-                      "earnedOn": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "unpaid",
+                          "paid"
+                        ]
+                      },
+                      "blocked": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "canPay": {
+                        "type": "boolean"
+                      },
+                      "paidOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidMethod": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidReference": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidByName": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidSource": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "individual",
+                          "bulk",
+                          "reconciliation",
+                          null
+                        ]
+                      },
+                      "review": {
                         "type": "string",
                         "nullable": true
                       }
                     },
                     "required": [
                       "id",
+                      "commissionId",
                       "formNo",
                       "soldOn",
                       "customer",
+                      "dealershipId",
                       "dealershipName",
                       "amount",
                       "discount",
@@ -5806,15 +5838,160 @@
                       "unpaid",
                       "commission",
                       "deliveredOn",
-                      "earnedOn"
+                      "status",
+                      "blocked",
+                      "canPay",
+                      "paidOn",
+                      "paidMethod",
+                      "paidReference",
+                      "paidByName",
+                      "paidSource",
+                      "review"
+                    ]
+                  }
+                },
+                "pending": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "commissionId": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "formNo": {
+                        "type": "string"
+                      },
+                      "soldOn": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "customer": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "dealershipId": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "dealershipName": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      },
+                      "discount": {
+                        "type": "string"
+                      },
+                      "extra": {
+                        "type": "string"
+                      },
+                      "addOns": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "string"
+                      },
+                      "unpaid": {
+                        "type": "string"
+                      },
+                      "commission": {
+                        "type": "string"
+                      },
+                      "deliveredOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "unpaid",
+                          "paid"
+                        ]
+                      },
+                      "blocked": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "canPay": {
+                        "type": "boolean"
+                      },
+                      "paidOn": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidMethod": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidReference": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidByName": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "paidSource": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "individual",
+                          "bulk",
+                          "reconciliation",
+                          null
+                        ]
+                      },
+                      "review": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "commissionId",
+                      "formNo",
+                      "soldOn",
+                      "customer",
+                      "dealershipId",
+                      "dealershipName",
+                      "amount",
+                      "discount",
+                      "extra",
+                      "addOns",
+                      "price",
+                      "unpaid",
+                      "commission",
+                      "deliveredOn",
+                      "status",
+                      "blocked",
+                      "canPay",
+                      "paidOn",
+                      "paidMethod",
+                      "paidReference",
+                      "paidByName",
+                      "paidSource",
+                      "review"
                     ]
                   }
                 }
               },
               "required": [
+                "key",
                 "name",
                 "sales",
                 "commission",
+                "paid",
+                "unpaid",
                 "pendingCommission",
                 "vouchers",
                 "pending"
@@ -5825,13 +6002,181 @@
         "required": [
           "month",
           "all",
+          "structure",
+          "rates",
+          "canPay",
           "count",
           "total",
+          "paidTotal",
+          "unpaidTotal",
+          "owedCount",
+          "owedTotal",
           "pendingCount",
           "pendingTotal",
           "staff",
           "names",
           "people"
+        ]
+      },
+      "PpfCommissionPayResult": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "string"
+          },
+          "batchId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "batchId"
+        ]
+      },
+      "PpfCommissionPayRequest": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "pay_order",
+              "bank_draft",
+              "cheque",
+              "online_transfer",
+              "cash"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "ids",
+          "paidOn",
+          "method"
+        ]
+      },
+      "PpfCommissionReverseRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "PpfCommissionHistory": {
+        "type": "object",
+        "properties": {
+          "formNo": {
+            "type": "string"
+          },
+          "salespersonName": {
+            "type": "string",
+            "nullable": true
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "paid",
+                    "reversed"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "individual",
+                    "bulk",
+                    "reconciliation",
+                    "reversal"
+                  ]
+                },
+                "batchId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "paidOn": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "method": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reference": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "byName": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "action",
+                "source",
+                "batchId",
+                "amount",
+                "paidOn",
+                "method",
+                "reference",
+                "reason",
+                "at",
+                "byName"
+              ]
+            }
+          }
+        },
+        "required": [
+          "formNo",
+          "salespersonName",
+          "entries"
         ]
       },
       "PpfPayments": {
@@ -15009,6 +15354,16 @@
           "commissionAmount": {
             "type": "string",
             "nullable": true
+          },
+          "commissionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "pending",
+              "unpaid",
+              "paid",
+              null
+            ]
           },
           "commissionEarnedOn": {
             "type": "string",
@@ -34296,6 +34651,16 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "commissionStatus": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        "pending",
+                        "unpaid",
+                        "paid",
+                        null
+                      ]
+                    },
                     "commissionEarnedOn": {
                       "type": "string",
                       "nullable": true
@@ -36885,8 +37250,8 @@
     "/api/sales/ppf-commission": {
       "get": {
         "operationId": "listPpfCommission",
-        "summary": "The salespeople's commission on the PPF sold in a month: everyone's for the PPF team and the commission right, else your own",
-        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own | sales.ppf.slots",
+        "summary": "The salespeople's commission on the PPF cars delivered in a month and whether it is paid: everyone's for the PPF team, Accounts and managers, else your own",
+        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own | sales.ppf.slots | sales.ppf_commission.pay",
         "tags": [
           "PPF commission"
         ],
@@ -36913,6 +37278,227 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PpfCommission"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-commission/pay": {
+      "post": {
+        "operationId": "payPpfCommission",
+        "summary": "Accounts, Sales Manager, System Admin: mark one or several commissions of a salesperson as paid",
+        "description": "Requires: sales.ppf_commission.pay",
+        "tags": [
+          "PPF commission"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfCommissionPayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfCommissionPayResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-commission/{id}/reverse": {
+      "post": {
+        "operationId": "reversePpfCommission",
+        "summary": "System Admin: a paid commission goes back to unpaid, with the reason",
+        "description": "Requires: core.ppf_commission.reverse",
+        "tags": [
+          "PPF commission"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfCommissionReverseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-commission/{id}/history": {
+      "get": {
+        "operationId": "getPpfCommissionHistory",
+        "summary": "Every payment and reversal of one PPF commission",
+        "description": "Requires: sales.ppf.view_all | sales.ppf.view_own | sales.ppf.slots | sales.ppf_commission.pay",
+        "tags": [
+          "PPF commission"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PpfCommissionHistory"
                 }
               }
             }
@@ -37338,6 +37924,16 @@
                     "commissionAmount": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "commissionStatus": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        "pending",
+                        "unpaid",
+                        "paid",
+                        null
+                      ]
                     },
                     "commissionEarnedOn": {
                       "type": "string",

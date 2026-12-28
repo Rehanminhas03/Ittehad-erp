@@ -6,10 +6,14 @@
  */
 import type { EntityCtx } from '../../../entity/types';
 import { conflict, forbidden, notFound, validationError } from '../../../lib/errors';
+import { query } from '../../../db/client';
+import { sql } from '../../../db/sql';
 import { addDays, pakistanToday } from '../../../lib/dates';
 import type { z } from '../../../lib/zod';
 import { SalesPerm as P } from '../permissions';
 import type { PpfDeliverBody, PpfMaintenanceBody } from '../schemas';
+import { syncPpfCommission } from './ppfCommission';
+import { ppfBalance } from './ppfPayments';
 
 export const PPF_MAINTENANCE_DAYS = [10, 30] as const;
 /** The 2nd maintenance comes this many days after the 1st was done. */
@@ -53,7 +57,17 @@ export async function deliverPpfCar(ctx: EntityCtx, input: z.output<typeof PpfDe
   if (deliveredOn > today) throw path('The delivery date cannot be in the future');
   if (deliveredOn < day(received)) throw path('The delivery date cannot be before the car was received');
   const either = [...(formId ? [{ ppfFormId: formId }] : []), ...(slot ? [{ ppfSlotId: slot.id }] : [])];
+  if (formId) {
+    // The voucher and its payments stay as they are until the delivery is saved (the same lock as adding a payment).
+    await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7002}::int, ${formId}::int)`;
+    await query(ctx.tx, sql`select id from sales.ppf_form where id = ${formId} for update`);
+  }
   if (await ctx.tx.ppfDelivery.findFirst({ where: { OR: either }, select: { id: true } })) throw conflict('This car is already marked delivered');
+  // The car leaves only once its voucher is paid in full.
+  if (formId) {
+    const balance = await ppfBalance(ctx, formId);
+    if (balance > 0) throw conflict(`Total amount is not paid. PKR ${balance.toLocaleString('en-US')} is still due`, { balance });
+  }
 
   const row = await ctx.tx.ppfDelivery.create({
     data: { dealershipId, ppfFormId: formId, ppfSlotId: slot?.id ?? null, deliveredOn: asDate(deliveredOn), note: input.note || null, createdById: ctx.access.userId },
@@ -73,6 +87,8 @@ export async function deliverPpfCar(ctx: EntityCtx, input: z.output<typeof PpfDe
     branchId: null,
     changes: { deliveredOn, note: input.note || null },
   });
+  // The salesperson's commission is earned now, in the month of the delivery.
+  if (formId) await syncPpfCommission(ctx, formId);
   return { id: Number(row.id) };
 }
 

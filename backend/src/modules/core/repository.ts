@@ -102,7 +102,7 @@ export async function syncPermissionsAndRoles(ex: Executor): Promise<{ added: st
       // A delegation introduced by a newer template is filled in; one an admin set is kept.
       if (tpl.delegatedBy && !r.delegatedBy) await ex.role.update({ where: { id: r.id }, data: { delegatedBy: tpl.delegatedBy } });
     }
-    const grant = candidates.filter((p) => tpl.patterns.some((pat) => matchesPattern(p.code, pat)));
+    const grant = candidates.filter((p) => tpl.patterns.some((pat) => matchesPattern(p.code, pat)) && !tpl.except?.includes(p.code));
     if (grant.length) {
       await ex.rolePermission.createMany({ data: grant.map((p) => ({ roleId: r!.id, permissionId: p.id })), skipDuplicates: true });
     }

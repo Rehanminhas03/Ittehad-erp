@@ -17,7 +17,7 @@ import { customer, vehicle, vehicleDealership, VEHICLE_STATUSES } from '../maste
 import { CUSTOMER_ADDRESS, CUSTOMER_CNIC, CUSTOMER_EMAIL, CUSTOMER_FILER_STATUS, CUSTOMER_MOBILE, CUSTOMER_NTN, CUSTOMER_OCCUPATION, CUSTOMER_NAME, MODEL_NAME, USER_NAME, VEHICLE_LABEL, VEHICLE_STATUS } from '../master/nameSources';
 import { mobileSearchTerm, normalizeCnic, normalizeIdentifier, normalizeMobile } from '../master/normalize';
 import { findVehicleByIdentifiers, vehicleVisibility } from '../master/repository';
-import { ACTIVE_LEAD_STATES, delivery, lead, LEAD_STATES, LEAD_TEMPERATURES, nextFollowUpAfter, ppfCommission, ppfForm, quotation, salesOrder, vehicleVariant } from './models';
+import { ACTIVE_LEAD_STATES, delivery, lead, LEAD_STATES, LEAD_TEMPERATURES, nextFollowUpAfter, ppfForm, quotation, salesOrder, vehicleVariant } from './models';
 import { ppfLeftOutKey, ppfListPrice } from './ppfPrices';
 import { SalesPerm as P } from './permissions';
 import { detectModel } from './variantCatalog';
@@ -1190,10 +1190,10 @@ export async function ppfSalesExecutives(ctx: EntityCtx, vouchers: Row[]) {
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true, phone: true } }) : [];
   const userOf = new Map(users.map((u) => [Number(u.id), u]));
   return vouchers.map((v) => {
-    if (v.referredAsExecutive && v.referredBy) return { name: (v.referredBy as string).toUpperCase(), phone: null };
-    if (team.has(creatorOf(v))) return { name: ((v.salespersonName as string | null) ?? '').toUpperCase(), phone: null };
+    if (v.referredAsExecutive && v.referredBy) return { name: (v.referredBy as string).toUpperCase(), phone: null, userId: null };
+    if (team.has(creatorOf(v))) return { name: ((v.salespersonName as string | null) ?? '').toUpperCase(), phone: null, userId: null };
     const u = userOf.get(creatorOf(v));
-    return { name: (u?.fullName ?? '').toUpperCase(), phone: u?.phone ?? null };
+    return { name: (u?.fullName ?? '').toUpperCase(), phone: u?.phone ?? null, userId: u ? Number(u.id) : null };
   });
 }
 
@@ -1204,31 +1204,6 @@ export async function ppfSalesStaff(ctx: EntityCtx) {
   const team = await ppfTeamIds(ctx, ids);
   const users = await ctx.tx.user.findMany({ where: { id: { in: ids.filter((id) => !team.has(id)) }, isActive: true }, select: { fullName: true } });
   return [...new Set(users.map((u) => u.fullName.trim().replace(/\s+/g, ' ')))].sort((a, b) => a.localeCompare(b));
-}
-
-/**
- * When each voucher's commission is earned: the day it is both paid in full and its car is back with the customer after
- * PPF (the later of the two); null while either is missing.
- */
-export async function ppfCommissionDates(ctx: EntityCtx, vouchers: Row[]) {
-  const ids = vouchers.map((v) => Number(v.id));
-  const payments = ids.length ? await ctx.tx.ppfPayment.findMany({ where: { ppfFormId: { in: ids } }, select: { ppfFormId: true, amount: true, receivedOn: true }, orderBy: [{ receivedOn: 'asc' }, { id: 'asc' }] }) : [];
-  const deliveries = ids.length ? await ctx.tx.ppfDelivery.findMany({ where: { ppfFormId: { in: ids } }, select: { ppfFormId: true, deliveredOn: true } }) : [];
-  const delivered = new Map(deliveries.map((d) => [Number(d.ppfFormId), String(d.deliveredOn).slice(0, 10)]));
-  return vouchers.map((v) => {
-    const id = Number(v.id);
-    const total = String(v.totalAmount ?? '0');
-    let received = String(v.advancePaid ?? '0');
-    // Paid with the voucher: the day it was made; otherwise the day of the payment that completed it.
-    let paidOn = cmpMoney(received, total) >= 0 ? new Date(v.createdAt as string | Date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }) : null;
-    for (const p of payments) {
-      if (paidOn || Number(p.ppfFormId) !== id) continue;
-      received = addMoney(received, String(p.amount));
-      if (cmpMoney(received, total) >= 0) paidOn = String(p.receivedOn).slice(0, 10);
-    }
-    const deliveredOn = delivered.get(id) ?? null;
-    return { paidOn, deliveredOn, earnedOn: paidOn && deliveredOn ? (paidOn > deliveredOn ? paidOn : deliveredOn) : null };
-  });
 }
 
 /** What was received on each voucher after what was paid with it. */
@@ -1272,6 +1247,8 @@ export const ppfFormEntity: EntityConfig = {
   hooks: {
     // Deleting a voucher frees its PPF bay day (the booking is cancelled); its payments, photos and delivery go with it.
     beforeDelete: async (ctx, row) => {
+      const { dropPpfCommission } = await import('./services/ppfCommission');
+      await dropPpfCommission(ctx, Number(row.id));
       const slots = await ctx.tx.ppfSlot.findMany({ where: { ppfFormId: row.id as number, cancelledAt: null }, select: { id: true, slotDate: true, dealershipId: true } });
       if (!slots.length) return;
       await ctx.tx.ppfSlot.updateMany({ where: { id: { in: slots.map((s) => s.id) } }, data: { cancelledAt: new Date() } });
@@ -1322,11 +1299,17 @@ export const ppfFormEntity: EntityConfig = {
       if (cmpMoney(received, priced.totalAmount) > 0) throw validationError([{ in: 'body', path: patch.advancePaid !== undefined ? 'advancePaid' : 'amount', message: `PKR ${Number(received).toLocaleString('en-US')} has already been received on this voucher` }]);
       return priced;
     },
+    // A corrected discount or Sales Executive also corrects the commission of a delivered car, while it is unpaid.
+    afterUpdate: async (ctx, row) => {
+      const { syncPpfCommission } = await import('./services/ppfCommission');
+      await syncPpfCommission(ctx, Number(row.id));
+    },
     // The customer's name as written on the voucher; older vouchers: the lead's.
     decorate: async (ctx, rows) => {
       const executives = await ppfSalesExecutives(ctx, rows);
       const later = await ppfLaterPayments(ctx, rows.map((r) => Number(r.id)));
-      const earned = await ppfCommissionDates(ctx, rows);
+      const { ppfCommissionOf } = await import('./services/ppfCommission');
+      const commissions = await ppfCommissionOf(ctx, rows);
       const leadIds = rows.flatMap((r) => (r.leadId ? [Number(r.leadId)] : []));
       const leads = leadIds.length ? await ctx.tx.lead.findMany({ where: { id: { in: leadIds } }, select: { id: true, interestedModelId: true, variant: true, preferredColor: true, salesOrderId: true } }) : [];
       // The ordered car wins over the one first asked about, as on the printed voucher.
@@ -1348,8 +1331,9 @@ export const ppfFormEntity: EntityConfig = {
         ...r,
         customerName: (rows[i]!.customerName as string | null) || r.customerName,
         salesExecutiveName: executives[i]!.name || null,
-        commissionAmount: executives[i]!.name ? ppfCommission(String(rows[i]!.discount ?? '0'), String(rows[i]!.totalAmount ?? '0'), String(rows[i]!.extraAmount ?? '0'), rows[i]!.addOns) : null,
-        commissionEarnedOn: earned[i]!.earnedOn,
+        commissionAmount: commissions[i]!.status ? commissions[i]!.amount : null,
+        commissionStatus: commissions[i]!.status,
+        commissionEarnedOn: commissions[i]!.status ? commissions[i]!.deliveredOn : null,
         receivedAmount: addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0'),
         balanceAmount: subMoney(String(rows[i]!.totalAmount ?? '0'), addMoney(String(rows[i]!.advancePaid ?? '0'), later.get(Number(rows[i]!.id)) ?? '0')),
       }));

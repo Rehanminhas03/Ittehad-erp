@@ -16,5 +16,6 @@ export const CorePerm = definePermissions('core', {
   rolesView: ['core.roles.view', 'View roles and the permission catalog'],
   rolesManage: ['core.roles.manage', 'Create/edit/delete roles and their permissions (global grant required)'],
   auditView: ['core.audit.view', 'View the audit log'],
+  ppfCommissionReverse: ['core.ppf_commission.reverse', 'Take a paid PPF commission back to unpaid (System Admin only; global grant required)'],
   activityViewTeam: ['core.activity.view_team', 'View the activity of everyone in your scope (sign-ins, changes); everyone always sees their own'],
 });

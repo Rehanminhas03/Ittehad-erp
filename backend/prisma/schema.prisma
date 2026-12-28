@@ -2417,6 +2417,64 @@ model PpfPayment {
   @@schema("sales")
 }
 
+/// The salesperson's commission on one PPF voucher, made when the car is delivered to the customer (its month is the delivery's).
+model PpfCommission {
+  id              BigInt    @id @default(autoincrement())
+  dealershipId    BigInt    @map("dealership_id")
+  ppfFormId       BigInt    @unique(map: "ppf_commission_ppf_form_id_unique") @map("ppf_form_id")
+  formNo          String    @map("form_no")
+  salespersonName String?   @map("salesperson_name")
+  salespersonId   BigInt?   @map("salesperson_id")
+  deliveredOn     DateTime  @map("delivered_on") @db.Date
+  /// old | new: the rates it was worked out with
+  structure       String
+  discount        Decimal   @db.Decimal(14, 2)
+  amount          Decimal   @db.Decimal(14, 2)
+  /// unpaid | paid
+  status          String    @default("unpaid")
+  paidOn          DateTime? @map("paid_on") @db.Date
+  paidMethod      String?   @map("paid_method")
+  paidReference   String?   @map("paid_reference")
+  paidById        BigInt?   @map("paid_by_id")
+  /// individual | bulk | reconciliation
+  paidSource      String?   @map("paid_source")
+  /// Why someone should check this record.
+  reviewNote      String?   @map("review_note")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([dealershipId, deliveredOn], map: "ppf_commission_dealership_id_delivered_on_index")
+  @@map("ppf_commission")
+  @@schema("sales")
+}
+
+/// Every payment of a PPF commission and every reversal (append-only).
+model PpfCommissionPayment {
+  id              BigInt    @id @default(autoincrement())
+  dealershipId    BigInt    @map("dealership_id")
+  ppfCommissionId BigInt    @map("ppf_commission_id")
+  /// paid | reversed
+  action          String
+  /// individual | bulk | reconciliation | reversal
+  source          String
+  /// The same for all the commissions paid together.
+  batchId         String?   @map("batch_id")
+  formNo          String    @map("form_no")
+  salespersonName String?   @map("salesperson_name")
+  amount          Decimal   @db.Decimal(14, 2)
+  paidOn          DateTime? @map("paid_on") @db.Date
+  method          String?
+  reference       String?
+  reason          String?
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById     BigInt?   @map("created_by_id")
+
+  @@index([ppfCommissionId], map: "ppf_commission_payment_ppf_commission_id_index")
+  @@index([dealershipId], map: "ppf_commission_payment_dealership_id_index")
+  @@map("ppf_commission_payment")
+  @@schema("sales")
+}
+
 /// A picture of a car on a PPF voucher (the file is in UPLOAD_DIR, not here).
 model PpfPhoto {
   id           BigInt   @id @default(autoincrement())

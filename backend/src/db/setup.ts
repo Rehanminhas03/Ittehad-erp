@@ -36,7 +36,8 @@ begin
     'core.domain_event',
     'parts.inventory_transaction',
     'accounts.journal_entry',
-    'accounts.journal_line'
+    'accounts.journal_line',
+    'sales.ppf_commission_payment'
   ] loop
     execute format('revoke update, delete, truncate on %s from dms_app', t);
     execute format('drop trigger if exists append_only on %s', t);
