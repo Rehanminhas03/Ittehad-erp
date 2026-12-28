@@ -335,7 +335,7 @@ export const JobCardSchema = z.object({
   technicianId: Id.nullable(),
   technicianName: z.string().nullable().optional(),
   notes: z.string().nullable(),
-  /** The "Dealership observation" printed on the repair order. Empty: the standard periodic-maintenance note. */
+  /** The "Dealership observation" printed on the repair order (the standard periodic-maintenance note is always printed as well). */
   dealershipObservation: z.string().nullable(),
   startedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),

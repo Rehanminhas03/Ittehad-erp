@@ -268,10 +268,10 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
       yy += noteLines.length * 4.2 + 2;
     }
     yy += 4;
-    // The advisor's "Dealership observation" on the job card; none written: the standard periodic-maintenance note.
+    // The advisor's "Dealership observation" on the job card (blank when none is written), then the standard note, always.
     target.setFont('helvetica', 'normal');
     target.setFontSize(8.5);
-    const observation = target.splitTextToSize(`Dealership observation : ${jc.dealershipObservation?.trim() || PERIODIC_NOTE}`, W) as string[];
+    const observation = [`Dealership observation : ${jc.dealershipObservation?.trim() ?? ''}`, `Note : ${PERIODIC_NOTE}`].flatMap((t) => target.splitTextToSize(t, W) as string[]);
     observation.forEach((l, i) => put(l, M, yy + i * 3.9, { size: 8.5 }));
     yy += (observation.length - 1) * 3.9;
     return yy;

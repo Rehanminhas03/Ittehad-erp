@@ -21,10 +21,12 @@ describe('Repair order print', () => {
     expect(await print([{ ...service('Wheel alignment'), source: 'manual', scheduleItemId: null }])).toContain('WHEEL ALIGNMENT');
   });
 
-  it('prints the dealership observation, or the standard note when none is written', async () => {
-    expect(await print([service('Wheel alignment')])).toContain('Dealership observation : Periodic Maintenance as per Manual / Warranty Book is mandatory');
+  it('always prints the standard note, apart from the dealership observation', async () => {
+    const none = await print([service('Wheel alignment')]);
+    expect(none).toContain('Note : Periodic Maintenance as per Manual / Warranty Book is mandatory');
+    expect(none).not.toContain('Dealership observation : Periodic');
     const written = (await buildRepairOrderPdf({ jobCard: { ...jobCard, dealershipObservation: 'Front tyres worn' } as JobCard, visit, lines: [service('Wheel alignment')], brand })).doc.internal.pages.flat().join('\n');
     expect(written).toContain('Dealership observation : Front tyres worn');
-    expect(written).not.toContain('Warranty Book');
+    expect(written).toContain('Note : Periodic Maintenance as per Manual / Warranty Book is mandatory');
   });
 });
