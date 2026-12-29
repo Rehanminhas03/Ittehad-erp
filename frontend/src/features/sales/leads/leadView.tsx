@@ -35,7 +35,7 @@ import { LeadDocuments, LeadDocumentsButton } from '../documents';
 import { WhatsAppButton } from './components/LeadWhatsApp/LeadWhatsApp';
 import { formatExpectedDelivery } from '../orders/components/ExpectedDelivery';
 import { useLeadOwnerOptions } from '../team/useLeadOwnerOptions';
-import { useSalespersonOptions } from '../team/useSalespersonOptions';
+import { useSalespersonOptionsFor } from '../team/useSalespersonOptions';
 import { LAST_ACTIVITY, labelOf, LEAD_SOURCES, LEAD_STATES, LEAD_TEMPERATURES, OPEN_LEAD_STATES, P, PAYMENT_INSTRUMENTS, showsVisited } from '../permissions';
 import {
   type Lead,
@@ -171,7 +171,7 @@ export const leadView: EntityViewConfig<Lead> = {
       { param: 'source', label: 'Source', type: 'select', options: LEAD_SOURCES },
       // The CRO's tabs: social media (Meta ad) leads, or the salespeople's leads.
       { param: 'group', label: 'Leads from', type: 'select', options: [{ value: 'social', label: 'Social media (Meta ads)' }, { value: 'salespeople', label: 'Salespeople (walk-in, calls…)' }, { value: 'all', label: 'All leads' }], visible: (perm) => perm.can([P.leadsViewSocial, P.leadsViewTeam, P.leadsViewAll]) },
-      { param: 'ownerId', label: 'Salesperson', type: 'select', useOptions: useSalespersonOptions, visible: (perm) => perm.can([P.leadsViewAll, P.leadsViewConverted, P.leadsViewTeam]) },
+      { param: 'ownerId', label: 'Salesperson', type: 'select', useFilteredOptions: useSalespersonOptionsFor, visible: (perm) => perm.can([P.leadsViewAll, P.leadsViewConverted, P.leadsViewTeam]) },
       { param: 'testDriveDone', label: 'Test drive done', type: 'boolean', visible: (perm) => perm.can(WORKS_LEADS) },
       { param: 'escalated', label: 'Sent to AM', type: 'boolean', visible: (perm) => perm.can(WORKS_LEADS) },
       { param: 'upcomingAppointment', label: 'Appointment (today on)', type: 'boolean', visible: (perm) => perm.can(WORKS_LEADS) },

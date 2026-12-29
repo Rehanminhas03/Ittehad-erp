@@ -258,6 +258,22 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     }
     people.set(key, person);
   });
+  // Everyone who sells PPF has a row, even with nothing this month: the names on any voucher and those the PPF team writes.
+  if (all) {
+    // "ANAS" is "MR ANAS", "RAHEEL" is "RAHEEL AHMED": a typed name that is someone's name without the title, or their first name, is them.
+    const bare = (n: string) => clean(n).replace(/^(mr|mrs|ms|miss|sir|dr)\.?\s+/, '');
+    const seen: string[] = [];
+    const known = { has: (k: string) => seen.some((s) => s === bare(k) || s.split(' ')[0] === bare(k) || bare(k).split(' ')[0] === s), add: (k: string) => seen.push(bare(k)) };
+    for (const p of people.values()) if (p.name) known.add(p.name);
+    const everyone = [...commissions.filter((c) => !c.excluded && c.name).map((c) => ({ name: c.name!, userId: c.userId })), ...names.map((n) => ({ name: n, userId: null }))];
+    for (const e of everyone) {
+      const k = clean(e.name);
+      if (!k || known.has(k)) continue;
+      known.add(k);
+      const key = e.userId != null ? `user-${e.userId}` : k;
+      if (!people.has(key)) people.set(key, { key, name: e.name.toUpperCase(), vouchers: [], pending: [], sales: '0', commission: '0', paid: '0', unpaid: '0', pendingCommission: '0' });
+    }
+  }
   // By name; the vouchers with no salesperson last.
   const list = [...people.values()].sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : a.name.localeCompare(b.name)));
   const total = (pick: (p: Person) => string) => list.reduce((s, p) => addMoney(s, pick(p)), '0');

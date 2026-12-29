@@ -65,7 +65,7 @@ export const PPF_OPTIONAL = [
 ] as const;
 export type PpfOptional = (typeof PPF_OPTIONAL)[number]['key'];
 export const PPF_LEFT_OUT_PRICE: Record<PpfOptional, Record<PpfVehicleType, number>> = {
-  heat: { sedan: 25000, sedan_large: 25000, crossover: 25000, suv: 41900, suv_large: 40000 },
+  heat: { sedan: 25000, sedan_large: 25000, crossover: 26900, suv: 41900, suv_large: 41500 },
   trim: { sedan: 12500, sedan_large: 12500, crossover: 15000, suv: 15000, suv_large: 25000 },
   rain: { sedan: 2600, sedan_large: 2600, crossover: 3100, suv: 3100, suv_large: 3500 },
 };

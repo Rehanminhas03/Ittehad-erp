@@ -18,10 +18,10 @@ import {
 const PAGE_SIZE = 25;
 
 /** Options of a filter loaded from the API (its own component so the hook runs unconditionally). */
-function RemoteOptions({ useOptions }: { useOptions: () => { value: string; label: string }[] }) {
+function RemoteOptions({ useOptions, filters }: { useOptions: (filters: Record<string, string>) => { value: string; label: string }[]; filters: Record<string, string> }) {
   return (
     <>
-      {useOptions().map((o) => (
+      {useOptions(filters).map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
@@ -184,7 +184,8 @@ export function EntityListView<T extends { id: number }>({ config }: { config: E
                       {d.name}
                     </option>
                   ))}
-                {f.type === 'select' && f.useOptions && <RemoteOptions useOptions={f.useOptions} />}
+                {f.type === 'select' && f.useOptions && <RemoteOptions useOptions={() => f.useOptions!()} filters={filterValues} />}
+                {f.type === 'select' && f.useFilteredOptions && <RemoteOptions useOptions={f.useFilteredOptions} filters={filterValues} />}
                 {f.type === 'select' &&
                   f.options?.map((o) => (
                     <option key={o.value} value={o.value}>

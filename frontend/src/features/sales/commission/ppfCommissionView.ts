@@ -20,7 +20,8 @@ export function ratesText(structure: PpfCommission['structure'], rates: Commissi
 }
 
 /** The people and vouchers that match the filters, with the totals of what is shown. */
-export function narrowPeople(people: PpfCommission['people'], f: { dealershipId: string; person: string; status: string }) {
+/** keepEmpty: someone with nothing this month stays (the every-salesperson table), unless a dealership or status is chosen. */
+export function narrowPeople(people: PpfCommission['people'], f: { dealershipId: string; person: string; status: string }, keepEmpty = false) {
   const keep = (v: CommissionVoucher) => (!f.dealershipId || v.dealershipId === Number(f.dealershipId)) && (!f.status || v.status === f.status);
   return people
     .filter((p) => !f.person || p.key === f.person)
@@ -39,7 +40,7 @@ export function narrowPeople(people: PpfCommission['people'], f: { dealershipId:
         pendingTotal: sum(pending, (v) => v.commission),
       };
     })
-    .filter((p) => p.vouchers.length || p.pending.length);
+    .filter((p) => p.vouchers.length || p.pending.length || (keepEmpty && !f.dealershipId && !f.status));
 }
 
 export const commissionTotals = (people: ReturnType<typeof narrowPeople>) =>

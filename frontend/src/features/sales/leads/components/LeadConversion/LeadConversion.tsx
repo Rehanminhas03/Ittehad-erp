@@ -75,6 +75,9 @@ export function LeadConversion({ lead }: { lead: Lead }) {
   const plan = plans.find((p) => String(p.id) === v.emiPlanId) ?? null;
   const emi = v.paymentType === 'emi';
   const emiPaidNow = emi && amountNumber(v.paymentAmount) > 0;
+  // The booking date: today, or an earlier day for an old booking entered late (Pakistan time).
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+  const [bookedOn, setBookedOn] = useState(today);
   const [expected, setExpected] = useState<ExpectedDeliveryValue>({ date: lead.expectedDeliveryDate ?? '', byMonth: lead.expectedDeliveryDate ? !!lead.expectedDeliveryByMonth : true });
 
   const isOpenLead = (OPEN_LEAD_STATES as readonly string[]).includes(lead.status);
@@ -143,6 +146,7 @@ export function LeadConversion({ lead }: { lead: Lead }) {
           paymentAmount: emi ? v.paymentAmount.trim() || '0' : v.paymentAmount.trim(),
           vehiclePrice: v.paymentType === 'partial' ? v.vehiclePrice.trim() : undefined,
           expectedDeliveryDate: expected.date || null,
+          bookedOn: bookedOn || today,
           expectedDeliveryByMonth: !!expected.date && expected.byMonth,
           customerCnic: cnic || undefined,
           ntn: ntn.trim() || null,
@@ -420,6 +424,9 @@ export function LeadConversion({ lead }: { lead: Lead }) {
           </Field>
           <Field label="Filer status" htmlFor="cv-filer" hint="Tick one: active filer or inactive (non-filer). If you leave it, the Sales Admin must enter it with the PBO number.">
             <FilerStatusInput id="cv-filer" value={filer} onChange={setFiler} />
+          </Field>
+          <Field label="Booking date" htmlFor="cv-booked" required error={errors.bookedOn} hint="Today by default. For an old booking entered late, choose the day the car was booked: the sales order is booked on it.">
+            <Input id="cv-booked" type="date" value={bookedOn} max={today} onChange={(e) => setBookedOn(e.target.value)} invalid={!!errors.bookedOn} />
           </Field>
           <Field label="Expected delivery" htmlFor="cv-expected" className="sm:col-span-2" error={errors.expectedDeliveryDate} hint="What the customer is told: a month (some cars take 3–5 months) or an exact date. Goes on the sales order.">
             <ExpectedDeliveryInput id="cv-expected" value={expected} onChange={setExpected} invalid={!!errors.expectedDeliveryDate} />

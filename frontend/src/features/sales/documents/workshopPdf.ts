@@ -162,6 +162,9 @@ export function writer(doc: jsPDF) {
 }
 export type Writer = ReturnType<typeof writer>;
 
+/** A service of the schedule ("2nd service (5,000 km)"): always its own row, even when it is free, never folded into the included text. */
+export const isScheduledServiceName = (d: string) => /^\d+(st|nd|rd|th) service\b/i.test(d.trim());
+
 /** "Included in the service: a • b • c" for the checks and work a service includes (no charge), or '' when there are none. */
 export function includedText(items: string[]): string {
   const names = [...new Set(items.map((i) => i.replace(/\s*\(free of charge\)\s*$/i, '').replace(/\s*\(included\)\s*$/i, '').trim()).filter(Boolean))];

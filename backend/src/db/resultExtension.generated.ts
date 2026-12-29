@@ -366,6 +366,7 @@ export const resultExtension = {
     testDriveOn: { needs: { testDriveOn: true }, compute: (r: { testDriveOn: Date | null }) => fromDate(r.testDriveOn) },
     dealtById: { needs: { dealtById: true }, compute: (r: { dealtById: bigint | null }) => fromBigInt(r.dealtById) },
     convertedById: { needs: { convertedById: true }, compute: (r: { convertedById: bigint | null }) => fromBigInt(r.convertedById) },
+    bookedOn: { needs: { bookedOn: true }, compute: (r: { bookedOn: Date | null }) => fromDate(r.bookedOn) },
     salesOrderId: { needs: { salesOrderId: true }, compute: (r: { salesOrderId: bigint | null }) => fromBigInt(r.salesOrderId) },
     createdById: { needs: { createdById: true }, compute: (r: { createdById: bigint | null }) => fromBigInt(r.createdById) },
     updatedById: { needs: { updatedById: true }, compute: (r: { updatedById: bigint | null }) => fromBigInt(r.updatedById) },

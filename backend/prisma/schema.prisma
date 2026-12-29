@@ -1486,6 +1486,8 @@ model Lead {
   referredBy               String?        @map("referred_by")
   convertedAt              DateTime?      @map("converted_at") @db.Timestamptz(6)
   convertedById            BigInt?        @map("converted_by_id")
+  /// The booking date given at conversion (default today; earlier for an old booking): the order raised from the lead is booked on it.
+  bookedOn                 DateTime?      @map("booked_on") @db.Date
   status                   String         @default("new")
   salesOrderId             BigInt?        @map("sales_order_id")
   createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)

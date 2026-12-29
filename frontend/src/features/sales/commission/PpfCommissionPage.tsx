@@ -137,7 +137,8 @@ export default function PpfCommissionPage() {
     setChosen([]);
   };
 
-  const everyone = data?.people ?? [];
+  // Only cars delivered to the customer count here (unpaid or paid): a car not delivered yet is not shown.
+  const everyone = (data?.people ?? []).map((p) => ({ ...p, pending: [] }));
   const dealerships = [...new Map(everyone.flatMap((p) => [...p.vouchers, ...p.pending]).map((v) => [v.dealershipId, v.dealershipName]))].sort((a, b) => a[1].localeCompare(b[1]));
   // Someone or a dealership with nothing in this month is not in the lists: that filter is off.
   const filter = {
@@ -146,6 +147,8 @@ export default function PpfCommissionPage() {
     dealershipId: dealerships.some(([id]) => String(id) === picked.dealershipId) ? picked.dealershipId : '',
   };
   const people = narrowPeople(everyone, filter);
+  // The table lists every salesperson, even with nothing this month.
+  const rows = narrowPeople(everyone, filter, true);
   const totals = commissionTotals(people);
   const filtered = !!(filter.dealershipId || filter.person || filter.status);
 
@@ -204,7 +207,6 @@ export default function PpfCommissionPage() {
             <option value="">All</option>
             <option value="unpaid">Unpaid</option>
             <option value="paid">Paid</option>
-            <option value="pending">Pending</option>
           </Select>
         </Field>
       </div>
@@ -214,16 +216,15 @@ export default function PpfCommissionPage() {
           {card('Paid', totals.paid, `of ${monthName(data.month)}`, 'text-emerald-700')}
           {card('Unpaid', totals.unpaid, `of ${monthName(data.month)}`, 'text-red-700')}
           {!filtered && card('Unpaid (all months)', data.owedTotal, `${data.owedCount} PPF delivered and not paid yet`, 'text-red-700')}
-          {card('Pending (all months)', totals.pending, `${totals.pendingCount} PPF not delivered yet`, 'text-amber-700')}
         </div>
       )}
-      {data && !isFetching && data.all && people.some((p) => p.name) && (
+      {data && !isFetching && data.all && rows.some((p) => p.name) && (
         <Section title={`Every salesperson, ${monthName(data.month)}`}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-500">
-                  {['Salesperson', 'PPF delivered', 'Sold for', 'Commission', 'Paid', 'Unpaid', 'PPF pending', 'Commission pending'].map((h, i) => (
+                  {['Salesperson', 'PPF delivered', 'Sold for', 'Commission', 'Paid', 'Unpaid'].map((h, i) => (
                     <th key={h} className={`py-1 pr-3 font-medium ${i ? 'text-right' : ''}`}>
                       {h}
                     </th>
@@ -231,7 +232,7 @@ export default function PpfCommissionPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {people
+                {rows
                   .filter((p) => p.name)
                   .map((p) => (
                     <tr key={p.key}>
@@ -241,8 +242,6 @@ export default function PpfCommissionPage() {
                       <td className="py-1.5 pr-3 text-right font-semibold tabular-nums">{formatMoney(String(p.total))}</td>
                       <td className="py-1.5 pr-3 text-right text-emerald-700 tabular-nums">{formatMoney(String(p.paid))}</td>
                       <td className="py-1.5 pr-3 text-right text-red-700 tabular-nums">{formatMoney(String(p.unpaid))}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{p.pending.length}</td>
-                      <td className="py-1.5 pr-3 text-right text-amber-700 tabular-nums">{formatMoney(String(p.pendingTotal))}</td>
                     </tr>
                   ))}
               </tbody>
@@ -271,8 +270,7 @@ export default function PpfCommissionPage() {
                     <b className="text-slate-900">
                       {monthName(data.month)}: {formatMoney(String(p.total))}
                     </b>{' '}
-                    ({p.vouchers.length} PPF) · <b className="text-emerald-700">Paid: {formatMoney(String(p.paid))}</b> · <b className="text-red-700">Unpaid: {formatMoney(String(p.unpaid))}</b> ·{' '}
-                    <b className="text-amber-700">Pending: {formatMoney(String(p.pendingTotal))}</b> ({p.pending.length} PPF)
+                    ({p.vouchers.length} PPF) · <b className="text-emerald-700">Paid: {formatMoney(String(p.paid))}</b> · <b className="text-red-700">Unpaid: {formatMoney(String(p.unpaid))}</b>
                   </>
                 ) : (
                   <b className="text-amber-700">Enter the salesperson on the voucher to count it</b>

@@ -24,7 +24,8 @@ import {
   useListPpfCommissionQuery,
   useListPpfFormsQuery,
   useListQuotationsQuery,
-  useListSalesTeamMembersQuery,
+  useListDocumentOwnersQuery,
+  useListPpfExecutivesQuery,
   useListVariantCodesQuery,
   useUpdatePpfFormMutation,
   useUpdateQuotationMutation,
@@ -47,12 +48,13 @@ const isCsmStaff = (perm: ReturnType<typeof usePermission>) =>
   [P.quotationsViewAll, P.quotationsViewOwn].flatMap((c) => perm.dealershipsFor(c)).some((d) => d.brand === 'Capital Smart Motors');
 
 /** Salesperson filter for team views (the dealership's sales staff). */
-function useSalespersonOptions() {
-  const perm = usePermission();
-  const dealershipId = [P.quotationsViewAll, P.ppfViewAll].flatMap((c) => perm.dealershipsFor(c))[0]?.id;
-  const { data } = useListSalesTeamMembersQuery({ dealershipId: dealershipId ?? 0 }, { skip: !dealershipId });
-  return (data ?? []).map((m) => ({ value: String(m.id), label: m.fullName }));
-}
+/** The Salesperson filter: whoever owns vouchers / quotations of the chosen dealership, or of every dealership when it is "all". */
+const ownerOptions = (kind: 'ppf' | 'quotation') =>
+  function useOwnerOptions(filters: Record<string, string>) {
+    const dealershipId = Number(filters.dealershipId) || undefined;
+    const { data } = useListDocumentOwnersQuery({ kind, dealershipId });
+    return (data ?? []).map((m) => ({ value: String(m.id), label: m.fullName }));
+  };
 /** The dealership's active variant codes (Hyundai), for the quotation edit form. */
 function useVariantCodeOptions() {
   const perm = usePermission();
@@ -60,7 +62,14 @@ function useVariantCodeOptions() {
   const { data } = useListVariantCodesQuery({ dealershipId, isActive: 'true', pageSize: 100, sort: 'code' }, { skip: !dealershipId });
   return (data?.items ?? []).map((c) => ({ value: c.code, label: `${c.code} — ${c.description}` }));
 }
-const salespersonFilter: FilterDef = { param: 'ownerId', label: 'Salesperson', type: 'select', useOptions: useSalespersonOptions };
+/** PPF vouchers: the Sales executive filter (logins and the names the PPF team typed), of the chosen dealership or of all. */
+function usePpfExecutiveOptions(filters: Record<string, string>) {
+  const dealershipId = Number(filters.dealershipId) || undefined;
+  const { data } = useListPpfExecutivesQuery({ dealershipId });
+  return (data ?? []).map((name) => ({ value: name, label: name }));
+}
+const ppfExecutiveFilter: FilterDef = { param: 'executive', label: 'Sales executive', type: 'select', useFilteredOptions: usePpfExecutiveOptions };
+const salespersonFilter = (kind: 'ppf' | 'quotation'): FilterDef => ({ param: 'ownerId', label: 'Salesperson', type: 'select', useFilteredOptions: ownerOptions(kind) });
 const teamOnly = (codes: string[]) => (perm: { can: (c: string[]) => boolean }) => perm.can(codes);
 
 /** "Created by Ali · changed by Sara" — who issued the document and who last corrected it. */
@@ -149,7 +158,7 @@ export const quotationView: EntityViewConfig<Quotation> = {
     defaultSort: '-createdAt',
     dateRange,
     searchPlaceholder: 'Search quotation no., customer name, phone or PBO',
-    filters: [salespersonFilter, dealershipFilter],
+    filters: [salespersonFilter('quotation'), dealershipFilter],
     columns: [
       { key: 'quotationNo', header: 'Quotation', sortKey: 'quotationNo', render: (q) => mono(q.quotationNo) },
       { key: 'customerName', header: 'Customer', render: (q) => strong(q.customerName) },
@@ -402,9 +411,10 @@ export const ppfView: EntityViewConfig<PpfForm> = {
     defaultSort: '-createdAt',
     dateRange,
     searchPlaceholder: 'Search voucher no., customer name, phone, PBO or chassis',
-    filters: [salespersonFilter, dealershipFilter],
+    filters: [ppfExecutiveFilter, dealershipFilter],
     columns: [
       { key: 'formNo', header: 'Voucher', sortKey: 'formNo', render: (f) => mono(f.formNo) },
+      { key: 'pboNo', header: 'PBO', render: (f) => mono(f.pboNo ?? '—') },
       { key: 'customerName', header: 'Customer', render: (f) => strong(f.customerName) },
       { key: 'vehicle', header: 'Car', render: (f) => [f.modelName, f.variant, f.color].filter(Boolean).join(' · ') || '—' },
       { key: 'chassisNo', header: 'Chassis no.', render: (f) => mono(f.chassisNo ?? '—') },

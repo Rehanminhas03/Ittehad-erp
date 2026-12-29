@@ -1,5 +1,5 @@
 import type { Customer, Vehicle } from '@/features/crm/crmApi';
-import { carName, drawIncluded, drawTable, drawWorkshopLetterhead, fieldGrid, M, money, PERIODIC_NOTE, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
+import { carName, drawIncluded, drawTable, isScheduledServiceName, drawWorkshopLetterhead, fieldGrid, M, money, PERIODIC_NOTE, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import type { InvoiceLine } from '../../accountsApi';
 import type { InvoiceDocument } from './invoicePdf';
 
@@ -54,7 +54,7 @@ export async function buildSalesInvoicePdf(d: InvoiceDocument & { customer?: Cus
   const accessories = accessoryRows.length ? group('Accessories', accessoryRows, 'Sub-total accessories:') : { ex: 0, tax: 0 };
   const lubricants = lubricantRows.length ? group('Lubricants', lubricantRows, 'Sub-total lubricants:') : { ex: 0, tax: 0 };
   // Services: the 5% is its own column; the "Sales tax" line of the job card and the no-charge checklist tasks are not rows.
-  const services = group('Services', lines.filter((l) => !['part', 'lubricant', 'accessory'].includes(l.kind) && !/^sales tax/i.test(l.description) && Number(l.amount) > 0), 'Sub-total services:', 'Sales Tax 5%', lines.filter((l) => !['part', 'lubricant', 'accessory'].includes(l.kind) && Number(l.amount) === 0).map((l) => l.description));
+  const services = group('Services', lines.filter((l) => !['part', 'lubricant', 'accessory'].includes(l.kind) && !/^sales tax/i.test(l.description) && (Number(l.amount) > 0 || isScheduledServiceName(l.description))), 'Sub-total services:', 'Sales Tax 5%', lines.filter((l) => !['part', 'lubricant', 'accessory'].includes(l.kind) && Number(l.amount) === 0 && !isScheduledServiceName(l.description)).map((l) => l.description));
   const ex = parts.ex + accessories.ex + lubricants.ex + services.ex;
   const tax = parts.tax + accessories.tax + lubricants.tax + services.tax;
   const total = (label: string, v: string, big = false) => {

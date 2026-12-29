@@ -4,7 +4,9 @@
  * Computed from the records, one dealership at a time.
  */
 import { query } from '../../../db/client';
-import { sql, raw } from '../../../db/sql';
+import { and, sql, raw, type SQL } from '../../../db/sql';
+import { ppfExecutiveSql, ppfForms, quotations } from '../entities';
+import { ppfForm, quotation } from '../models';
 import type { EntityCtx } from '../../../entity/types';
 import { forbidden, validationError } from '../../../lib/errors';
 import type { z } from '../../../lib/zod';
@@ -115,4 +117,29 @@ export async function teamReport(ctx: EntityCtx, q: z.output<typeof TeamReportQu
     members,
     daily,
   };
+}
+
+/**
+ * The people who own PPF vouchers or quotations the caller can see (the list's Salesperson filter): those of the chosen
+ * dealership, or of every dealership the caller sees when none is chosen.
+ */
+export async function documentOwners(ctx: EntityCtx, kind: 'ppf' | 'quotation', dealershipId?: number) {
+  const [svc, table] = kind === 'ppf' ? [ppfForms, ppfForm] : [quotations, quotation];
+  const conds: (SQL | undefined)[] = [svc.viewCondition(ctx.access)];
+  if (dealershipId) conds.push(sql`${table.dealershipId} = ${dealershipId}`);
+  return query<{ id: number; fullName: string }>(
+    ctx.tx,
+    sql`select distinct u.id::int as id, u.full_name as "fullName"
+          from ${table} join core."user" u on u.id = ${table.ownerId}
+         where ${and(...conds)}
+         order by u.full_name limit 300`,
+  );
+}
+
+/** The Sales executives on the PPF vouchers the caller sees (the list's filter): of the chosen dealership, or of all. */
+export async function ppfExecutives(ctx: EntityCtx, dealershipId?: number) {
+  const conds: (SQL | undefined)[] = [ppfForms.viewCondition(ctx.access), sql`${ppfExecutiveSql} <> ''`];
+  if (dealershipId) conds.push(sql`${ppfForm.dealershipId} = ${dealershipId}`);
+  const rows = await query<{ name: string }>(ctx.tx, sql`select distinct ${ppfExecutiveSql} as name from ${ppfForm} where ${and(...conds)} order by 1 limit 500`);
+  return rows.map((r) => r.name);
 }

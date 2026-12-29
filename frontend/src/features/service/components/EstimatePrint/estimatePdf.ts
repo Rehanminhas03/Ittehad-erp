@@ -1,4 +1,4 @@
-import { drawIncluded, drawTable, drawWorkshopLetterhead, fieldGrid, M, money as fmt, repairOrderTerms, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
+import { drawIncluded, drawTable, isScheduledServiceName, drawWorkshopLetterhead, fieldGrid, M, money as fmt, repairOrderTerms, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import type { Estimate, EstimateLine } from '../../serviceApi';
 
 /** The estimate number as printed: the running number only ("ES-2026-00004" -> "00004"). */
@@ -66,7 +66,7 @@ export async function buildEstimatePdf(d: { estimate: Estimate; lines: EstimateL
   block('Accessories', of(['accessory']), 'Sub-total accessories:', GOODS_TAX, goodsCols);
   block('Lubricants', of(['lubricant']), 'Sub-total lubricants:', GOODS_TAX, goodsCols);
   // Services: the 5% is its own column, so a "Sales tax" line (added with a periodic service) is not printed as a row.
-  block('Services', of(['labour', 'sublet']).filter((l) => !/^sales tax/i.test(l.description) && Number(l.amount) > 0), 'Sub-total services:', SERVICE_TAX, serviceCols, of(['labour', 'sublet']).filter((l) => Number(l.amount) === 0).map((l) => l.description));
+  block('Services', of(['labour', 'sublet']).filter((l) => !/^sales tax/i.test(l.description) && (Number(l.amount) > 0 || isScheduledServiceName(l.description))), 'Sub-total services:', SERVICE_TAX, serviceCols, of(['labour', 'sublet']).filter((l) => Number(l.amount) === 0 && !isScheduledServiceName(l.description)).map((l) => l.description));
   if (!lines.length) {
     text('No parts or services have been added yet.', M, y, { size: 10, color: [120, 120, 120] });
     y += 10;

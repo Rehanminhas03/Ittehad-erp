@@ -619,6 +619,31 @@ const injectedRtkApi = api
         }),
         providesTags: ["SalesTeam"],
       }),
+      listDocumentOwners: build.query<
+        ListDocumentOwnersApiResponse,
+        ListDocumentOwnersApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/team/document-owners`,
+          params: {
+            kind: queryArg.kind,
+            dealershipId: queryArg.dealershipId,
+          },
+        }),
+        providesTags: ["SalesTeam"],
+      }),
+      listPpfExecutives: build.query<
+        ListPpfExecutivesApiResponse,
+        ListPpfExecutivesApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/team/ppf-executives`,
+          params: {
+            dealershipId: queryArg.dealershipId,
+          },
+        }),
+        providesTags: ["SalesTeam"],
+      }),
       getSalesTeamReport: build.query<
         GetSalesTeamReportApiResponse,
         GetSalesTeamReportApiArg
@@ -1790,6 +1815,7 @@ const injectedRtkApi = api
             ownerId: queryArg.ownerId,
             createdFrom: queryArg.createdFrom,
             createdTo: queryArg.createdTo,
+            executive: queryArg.executive,
             dealershipId: queryArg.dealershipId,
           },
         }),
@@ -3078,6 +3104,16 @@ export type ListSalesTeamMembersApiResponse =
   /** status 200 Success */ SalesTeamMember[];
 export type ListSalesTeamMembersApiArg = {
   dealershipId: number;
+};
+export type ListDocumentOwnersApiResponse =
+  /** status 200 Success */ DocumentOwner[];
+export type ListDocumentOwnersApiArg = {
+  kind: "ppf" | "quotation";
+  dealershipId?: number;
+};
+export type ListPpfExecutivesApiResponse = /** status 200 Success */ string[];
+export type ListPpfExecutivesApiArg = {
+  dealershipId?: number;
 };
 export type GetSalesTeamReportApiResponse =
   /** status 200 Success */ SalesTeamReport;
@@ -4689,6 +4725,7 @@ export type ListPpfFormsApiArg = {
   ownerId?: number;
   createdFrom?: string;
   createdTo?: string;
+  executive?: string;
   dealershipId?: number;
 };
 export type GetPpfFormApiResponse = /** status 200 Success */ PpfForm;
@@ -4940,6 +4977,7 @@ export type ConvertLeadRequest = {
   vehiclePrice?: string;
   expectedDeliveryDate?: string | null;
   expectedDeliveryByMonth?: boolean;
+  bookedOn?: string | null;
   customerCnic?: string;
   ntn?: string | null;
   customerAddress: string;
@@ -5635,6 +5673,10 @@ export type SalesTeamMember = {
   fullName: string;
   sellsCars: boolean;
   takesLeads: boolean;
+};
+export type DocumentOwner = {
+  id: number;
+  fullName: string;
 };
 export type SalesTeamReport = {
   dealershipId: number;
@@ -7387,6 +7429,10 @@ export const {
   useLazyGetSalesTodayQuery,
   useListSalesTeamMembersQuery,
   useLazyListSalesTeamMembersQuery,
+  useListDocumentOwnersQuery,
+  useLazyListDocumentOwnersQuery,
+  useListPpfExecutivesQuery,
+  useLazyListPpfExecutivesQuery,
   useGetSalesTeamReportQuery,
   useLazyGetSalesTeamReportQuery,
   useGetSalesTrackRecordQuery,

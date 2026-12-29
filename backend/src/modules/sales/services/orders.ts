@@ -6,7 +6,7 @@
 import { query } from '../../../db/client';
 import { and, eq, isNull, sql } from '../../../db/sql';
 import type { EntityCtx } from '../../../entity/types';
-import { expectedDelivery } from '../../../lib/dates';
+import { expectedDelivery, pakistanToday } from '../../../lib/dates';
 import { cmpMoney } from '../../../lib/money';
 import { conflict, forbidden, notFound, validationError } from '../../../lib/errors';
 import type { z } from '../../../lib/zod';
@@ -99,7 +99,11 @@ export async function raiseOrder(ctx: EntityCtx, leadId: number, input: z.output
     // The order is credited to the salesperson who owns the lead.
     salespersonId: l.ownerId,
   });
-  await ctx.tx.salesOrder.update({ where: { id: order.id as number }, data: { leadId } });
+  // Booked on the booking date given at conversion (an old booking entered late), at the time it is raised.
+  const bookedOn = l.bookedOn ? String(l.bookedOn instanceof Date ? l.bookedOn.toISOString() : l.bookedOn).slice(0, 10) : null;
+  const today = pakistanToday();
+  const bookedAt = bookedOn && bookedOn < today ? new Date(`${bookedOn}T${new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour12: false })}+05:00`) : null;
+  await ctx.tx.salesOrder.update({ where: { id: order.id as number }, data: { leadId, ...(bookedAt ? { createdAt: bookedAt } : {}) } });
   await ctx.tx.lead.update({ where: { id: leadId }, data: { salesOrderId: order.id as number } });
   // EMI (chosen at conversion): the order takes the plan's terms, its total, the TPL pay orders and the cheques.
   const emi = l.paymentType === 'emi' && l.emiPlanId != null;

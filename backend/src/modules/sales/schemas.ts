@@ -905,6 +905,8 @@ export const ConvertLeadBody = z
     /** Expected delivery told to the customer (carried to the sales order): a date, or a month. */
     expectedDeliveryDate: isoDate.nullish(),
     expectedDeliveryByMonth: z.boolean().optional(),
+    /** The booking date (default today): an earlier day for an old booking entered late. The sales order is booked on it. */
+    bookedOn: isoDate.nullish(),
     /** The CNIC: required for an individual, optional for a company. Saved on the customer; the Admin checks it against the copy. */
     customerCnic: z
       .string()

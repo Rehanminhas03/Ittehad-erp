@@ -230,6 +230,7 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
   // The customer's address (required at conversion): kept on the customer (orders, PPF vouchers, delivery).
   await ctx.tx.customer.update({ where: { id: customerId }, data: { address: input.customerAddress, occupation: input.customerOccupation, ...(input.filerStatus ? { filerStatus: input.filerStatus } : {}), ...(input.ntn ? { ntn: input.ntn } : {}), updatedById: ctx.access.userId } });
 
+  if (input.bookedOn && input.bookedOn > pakistanToday()) throw validationError([{ in: 'body', path: 'bookedOn', message: 'The booking date cannot be in the future' }]);
   await ctx.tx.lead.update({
     where: { id: leadId },
     data: {
@@ -259,6 +260,8 @@ export async function convertLead(ctx: EntityCtx, leadId: number, input: z.outpu
       purchaseOrderNo: input.customerType === 'corporate' ? (input.purchaseOrderNo ?? null) : null,
       // Told to the customer; copied to the sales order when the Admin raises it.
       ...expectedDelivery(input.expectedDeliveryDate ?? (l.expectedDeliveryDate as string | null), input.expectedDeliveryDate ? input.expectedDeliveryByMonth : (l.expectedDeliveryByMonth as boolean)),
+      // The booking date: today unless an earlier day is given (an old booking entered late).
+      bookedOn: new Date(`${input.bookedOn ?? pakistanToday()}T00:00:00Z`),
       notes: input.notes ?? (l.notes as string | null),
       convertedAt: new Date(),
       convertedById: ctx.access.userId,

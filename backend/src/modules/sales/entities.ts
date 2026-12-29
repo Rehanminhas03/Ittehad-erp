@@ -1164,6 +1164,20 @@ export async function assertPpfListPrice(ctx: EntityCtx, f: Record<string, unkno
 }
 
 /** Which of these users are the PPF team's own login: it runs the bay and does no selling. */
+/**
+ * The voucher's Sales executive in SQL, as ppfSalesExecutives works it out: the executive it was referred as, the name the
+ * PPF team typed (a voucher the PPF team made), else the name of whoever made it. In capitals; '' when unknown.
+ */
+export const ppfExecutiveSql = sql`upper(trim(case
+    when ${ppfForm.referredAsExecutive} and ${ppfForm.referredBy} is not null then ${ppfForm.referredBy}
+    when exists (select 1 from core.user_role ur join core.role_permission rp on rp.role_id = ur.role_id join core.permission p on p.id = rp.permission_id
+                  where ur.user_id = coalesce(${ppfForm.createdById}, ${ppfForm.ownerId}) and p.code = ${P.ppfSlots})
+     and not exists (select 1 from core.user_role ur join core.role_permission rp on rp.role_id = ur.role_id join core.permission p on p.id = rp.permission_id
+                  where ur.user_id = coalesce(${ppfForm.createdById}, ${ppfForm.ownerId}) and p.code in (${P.leadsViewAll}, ${P.leadsViewOwn}))
+      then coalesce(${ppfForm.salespersonName}, '')
+    else coalesce((select u.full_name from core."user" u where u.id = coalesce(${ppfForm.createdById}, ${ppfForm.ownerId})), '')
+  end))`;
+
 async function ppfTeamIds(ctx: EntityCtx, userIds: number[]) {
   if (!userIds.length) return new Set<number>();
   const held = await ctx.tx.userRole.findMany({
@@ -1242,7 +1256,11 @@ export const ppfFormEntity: EntityConfig = {
       leadMatches(ppfForm.leadId, s),
     )!;
   },
-  filters: docFilters(ppfForm),
+  filters: {
+    ...docFilters(ppfForm),
+    // The Sales executive shown on the list (a login, or a name typed by the PPF team).
+    executive: { key: 'salespersonName', schema: z.string().trim().min(1).max(120), where: (v: unknown) => sql`${ppfExecutiveSql} = upper(trim(${v}::text))` },
+  },
   sort: { default: '-createdAt', keys: ['createdAt', 'updatedAt', 'formNo', 'installationDate', 'totalAmount'] },
   hooks: {
     // Deleting a voucher frees its PPF bay day (the booking is cancelled); its payments, photos and delivery go with it.

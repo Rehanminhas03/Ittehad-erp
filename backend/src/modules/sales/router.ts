@@ -769,6 +769,26 @@ const teamActions = new ApiRouter('/sales/team', 'SalesTeam')
   })
   .route({
     method: 'get',
+    path: '/document-owners',
+    operationId: 'listDocumentOwners',
+    summary: 'Who owns the PPF vouchers or quotations the caller sees (the Salesperson filter): of one dealership, or all',
+    permission: [P.ppfViewAll, P.ppfViewOwn, P.quotationsViewAll, P.quotationsViewOwn],
+    query: z.object({ kind: z.enum(['ppf', 'quotation']), dealershipId: z.coerce.number().int().positive().optional() }),
+    response: z.array(z.object({ id: z.number().int(), fullName: z.string() }).openapi('DocumentOwner')),
+    handler: (ctx) => svc.documentOwners(ctx, ctx.query.kind, ctx.query.dealershipId),
+  })
+  .route({
+    method: 'get',
+    path: '/ppf-executives',
+    operationId: 'listPpfExecutives',
+    summary: 'The Sales executives on the PPF vouchers the caller sees (logins and names typed by the PPF team), for the filter',
+    permission: [P.ppfViewAll, P.ppfViewOwn],
+    query: z.object({ dealershipId: z.coerce.number().int().positive().optional() }),
+    response: z.array(z.string()),
+    handler: (ctx) => svc.ppfExecutives(ctx, ctx.query.dealershipId),
+  })
+  .route({
+    method: 'get',
     path: '/report',
     operationId: 'getSalesTeamReport',
     summary: 'Track record per person, daily walk-ins, orders raised and completed',

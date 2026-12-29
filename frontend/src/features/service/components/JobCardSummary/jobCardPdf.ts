@@ -1,6 +1,6 @@
 import type { Customer, Vehicle } from '@/features/crm/crmApi';
 import {
-  carName, drawTable, drawVehicleChecklist, drawWorkshopLetterhead, fieldGrid, includedText, loadSignatureFont, M, money as fmt, PERIODIC_NOTE, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
+  carName, drawTable, drawVehicleChecklist, drawWorkshopLetterhead, fieldGrid, includedText, isScheduledServiceName, loadSignatureFont, M, money as fmt, PERIODIC_NOTE, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import type { JobCard, JobCardLine, Visit } from '../../serviceApi';
 import { jobCardServiceName } from '../../lib/serviceLabels';
 
@@ -192,7 +192,9 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   // service (the 1st at 1,000 km, the 2nd at 5,000 km): no sales tax on it.
   // The no-charge tasks ticked from a service's checklist (zero price) are the workshop's to-do list, not a charge: they are left off the print.
   const SERVICE_TAX = 5;
-  const serviceRows = lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && !(l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0));
+  // A no-charge task of the service goes into the included text; the service's own line (its schedule item) is always a row, free or not.
+  const isIncludedTask = (l: JobCardLine) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0 && !l.scheduleItemId && !isScheduledServiceName(l.description);
+  const serviceRows = lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && !isIncludedTask(l));
   const isTaxLine = (l: JobCardLine) => /^sales tax/i.test(l.description);
   const charged = serviceRows.filter((l) => !isTaxLine(l));
   const hasTaxLine = serviceRows.some(isTaxLine);
@@ -209,7 +211,7 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   ];
   // The checks and work of the service (no charge) go inside the description cell of the service's own row (the one
   // from the service schedule), under its name in smaller grey text; with no such row, in a row of their own.
-  const included = includedText(lines.filter((l) => ['labour', 'sublet'].includes(l.kind) && l.source === 'schedule' && !l.billable && Number(l.unitPrice) === 0).map((l) => l.description));
+  const included = includedText(lines.filter(isIncludedTask).map((l) => l.description));
   const serviceRow = charged.find((l) => l.scheduleItemId) ?? charged.find((l) => l.source === 'schedule') ?? charged[0];
   // A service of the schedule prints as "3rd Service (10,000 KM)", the 1st and 2nd as "FFS (1000 KM)" and
   // "SFS (5000 KM)"; any other job in capitals.

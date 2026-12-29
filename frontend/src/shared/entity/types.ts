@@ -82,6 +82,8 @@ export interface FilterDef {
   options?: { value: string; label: string }[];
   /** For 'select': options loaded from the API (a hook; keep it stable per filter). */
   useOptions?: () => { value: string; label: string }[];
+  /** For 'select': like useOptions, given the list's current filter values (e.g. the people of the chosen dealership). */
+  useFilteredOptions?: (filters: Record<string, string>) => { value: string; label: string }[];
   /** Show the filter only to some users (e.g. "Salesperson" only to those who see the team). */
   visible?: (perm: PermissionApi) => boolean;
 }
