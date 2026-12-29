@@ -836,7 +836,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
           </>
         )}
         <Field label="PPF bay day" htmlFor="ppf-slot" required className="sm:col-span-2" hint="One car starts per day, shared by Hyundai, Jetour and CSM. A booked day is taken for everyone; the estimated delivery date is set 4 working days after the day you pick.">
-          <PpfSlotPicker dealershipId={dealershipId} value={v.slotDate} onChange={(slotDate, estimateDate) => setV((s) => ({ ...s, slotDate, installationDate: slotDate ? (estimateDate ?? s.installationDate) : '' }))} error={errors.slotDate} />
+          <PpfSlotPicker team={access.can(P.ppfSlots)} dealershipId={dealershipId} value={v.slotDate} onChange={(slotDate, estimateDate) => setV((s) => ({ ...s, slotDate, installationDate: slotDate ? (estimateDate ?? s.installationDate) : '' }))} error={errors.slotDate} />
         </Field>
         <Field label="Estimated delivery date" htmlFor="ppf-delivery" error={errors.installationDate} hint="Set to 4 working days after the bay day. Change it if the car will be ready on another day">
           <Input id="ppf-delivery" type="date" value={v.installationDate} min={v.slotDate || undefined} disabled={!v.slotDate} onChange={set('installationDate')} invalid={!!errors.installationDate} />

@@ -190,11 +190,16 @@ async function issuePpf(
     const vehicle = [model?.name, standalone ? standalone.variant : (l?.variant as string | null), standalone ? standalone.color : (l?.preferredColor as string | null), chassisNo && `Chassis ${chassisNo}`]
       .filter(Boolean)
       .join(' · ');
-    const slot = await bookPpfDay(ctx, target.dealershipId, input.slotDate, {
-      customerName: input.customerName,
-      customerMobile: standalone?.customerMobile ?? (l?.prospectMobile as string | null) ?? null,
-      vehicle: vehicle || null,
-    });
+    // The PPF team may pick any day since the bay opened (a voucher entered late), and a day that already has a car
+    // (this one is added as one more car that day).
+    const team = ctx.access.canIn(P.ppfSlots, { dealershipId: target.dealershipId, branchId: null });
+    const slot = await bookPpfDay(
+      ctx,
+      target.dealershipId,
+      input.slotDate,
+      { customerName: input.customerName, customerMobile: standalone?.customerMobile ?? (l?.prospectMobile as string | null) ?? null, vehicle: vehicle || null, extra: team },
+      team ? 'any' : false,
+    );
     slotId = slot.id;
   }
   const form = await ppfForms.create(ctx, {

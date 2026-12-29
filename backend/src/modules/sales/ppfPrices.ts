@@ -31,7 +31,7 @@ const FILMS: Record<string, Record<string, Film>> = {
 
 /** Taken off when the customer leaves an add-on out (frontend PPF_LEFT_OUT_PRICE), by type. */
 const LEFT_OUT: [RegExp, number[], 'heat' | null][] = [
-  [/heat rejection/i, [25000, 25000, 26900, 41900, 41500], 'heat'],
+  [/heat rejection/i, [25000, 25000, 31900, 41900, 46500], 'heat'],
   [/trim treat/i, [12500, 12500, 15000, 15000, 25000], null],
   [/rain coat/i, [2600, 2600, 3100, 3100, 3500], null],
 ];

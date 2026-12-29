@@ -499,7 +499,7 @@ export const PpfSlotsQuery = z.object({
   from: isoDate.optional(),
   days: z.coerce.number().int().min(1).max(90).default(21),
   /** Also the cars that started up to this many days ago and are still in the bay (their estimate date has not passed). */
-  back: z.coerce.number().int().min(0).max(14).default(0),
+  back: z.coerce.number().int().min(0).max(120).default(0),
 });
 export const PpfSlotExtraSchema = z.object({
   bookingId: Id,

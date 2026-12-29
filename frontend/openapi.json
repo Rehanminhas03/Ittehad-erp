@@ -38733,7 +38733,7 @@
               "type": "integer",
               "nullable": true,
               "minimum": 0,
-              "maximum": 14,
+              "maximum": 120,
               "default": 0
             },
             "required": false,

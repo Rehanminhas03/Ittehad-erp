@@ -151,12 +151,12 @@ export async function bookPpfDay(
     /** An extra car on a taken day (the PPF team). */
     extra?: boolean;
   },
-  /** The PPF team may book a day up to a week back (a car that was started early). */
-  allowPast = false,
+  /** The PPF team may book a day up to a week back (a car that was started early); 'any': any day since the bay opened (a voucher entered late). */
+  allowPast: boolean | 'any' = false,
 ) {
   const today = pakistanToday();
   if (asked < PPF_BAY_OPENS) throw validationError([{ in: 'body', path: 'slotDate', message: `The PPF bay opens on ${PPF_BAY_OPENS.split('-').reverse().join('-')}` }]);
-  if (allowPast ? asked < addDays(today, -7) : asked < today) throw validationError([{ in: 'body', path: 'slotDate', message: 'Choose today or a later day' }]);
+  if (allowPast === 'any' ? false : allowPast ? asked < addDays(today, -7) : asked < today) throw validationError([{ in: 'body', path: 'slotDate', message: 'Choose today or a later day' }]);
   if (isSunday(asked)) throw validationError([{ in: 'body', path: 'slotDate', message: 'The PPF bay is closed on Sundays' }]);
   // One booking at a time for the whole bay, so two people cannot take the same day.
   await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7001}::int, ${0}::int)`;
