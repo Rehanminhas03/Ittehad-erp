@@ -576,6 +576,10 @@ export const PpfSlotBookBody = z
     blocked: z.boolean().optional(),
   })
   .openapi('PpfSlotBook');
+/** The day the PPF team received the car: empty is today; an earlier day is allowed, a later one is not. */
+export const PpfReceiveBody = z.object({ receivedOn: isoDate.nullish() }).openapi('PpfReceive');
+/** The day the PPF work on the car was finished: empty is today; not before the car was received, not a later day. */
+export const PpfDoneBody = z.object({ finishedOn: isoDate.nullish() }).openapi('PpfDone');
 /** Correct a booking: only what is sent changes (an empty text clears it). */
 export const PpfSlotUpdateBody = z
   .object({
@@ -659,6 +663,8 @@ export const PpfCarSchema = z
     salesReceivedByName: z.string().nullable(),
     bayReceivedOn: z.string().nullable(),
     bayReceivedByName: z.string().nullable(),
+    /** The day the PPF team finished the work on the car (null: not yet). */
+    bayDoneOn: z.string().nullable(),
     /** Which side the caller is (null: may only look). */
     side: z.enum(['sales', 'ppf']).nullable(),
     maxPerSide: z.number().int(),

@@ -95,6 +95,8 @@ import {
   PpfDocumentSchema,
   PpfSlotBookBody, PpfSlotOpenBody,
   PpfSlotUpdateBody,
+  PpfReceiveBody,
+  PpfDoneBody,
   PpfSlotBookedSchema,
   PpfSlotsQuery,
   PpfSlotsSchema,
@@ -516,11 +518,33 @@ const ppfActions = new ApiRouter('/sales/ppf-forms', 'PPF form')
     method: 'post',
     path: '/:id/bay-received',
     operationId: 'markPpfBayReceived',
-    summary: 'The PPF team received the car',
+    summary: 'The PPF team received the car (today, or the day given)',
+    permission: P.ppfSlots,
+    params: IdParam,
+    body: PpfReceiveBody.optional(),
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.markBayReceived(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/bay-done',
+    operationId: 'markPpfBayDone',
+    summary: 'The PPF team finished the work on the received car (today, or the day given); it can then be delivered',
+    permission: P.ppfSlots,
+    params: IdParam,
+    body: PpfDoneBody.optional(),
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.markBayDone(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/bay-unreceived',
+    operationId: 'undoPpfBayReceived',
+    summary: 'The PPF team undoes a received mark made by mistake (not once the work is done or the car delivered)',
     permission: P.ppfSlots,
     params: IdParam,
     response: z.object({ ok: z.literal(true) }),
-    handler: (ctx) => svc.markBayReceived(ctx, ctx.params.id),
+    handler: (ctx) => svc.undoBayReceived(ctx, ctx.params.id),
   });
 
 // ---- PPF bay slots: one car starts per day; the salesperson sees the free days, the PPF team books and cancels ----
@@ -606,8 +630,19 @@ const ppfSlotActions = new ApiRouter('/sales/ppf-slots', 'PpfSlot')
     summary: 'The PPF team marks that the car has come to the bay; the salesperson of its voucher sees the status',
     permission: P.ppfSlots,
     params: IdParam,
+    body: PpfReceiveBody.optional(),
     response: z.object({ ok: z.literal(true) }),
-    handler: (ctx) => svc.receivePpfSlot(ctx, ctx.params.id),
+    handler: (ctx) => svc.receivePpfSlot(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/unreceive',
+    operationId: 'unreceivePpfSlot',
+    summary: 'The PPF team undoes a received mark made by mistake (not once the work is done or the car delivered)',
+    permission: P.ppfSlots,
+    params: IdParam,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.unreceivePpfSlot(ctx, ctx.params.id),
   })
   .route({
     method: 'post',
@@ -616,8 +651,9 @@ const ppfSlotActions = new ApiRouter('/sales/ppf-slots', 'PpfSlot')
     summary: 'The PPF team marks the work on a booked car as finished today (before its estimate date, if so); the estimate date of its voucher follows',
     permission: P.ppfSlots,
     params: IdParam,
+    body: PpfDoneBody.optional(),
     response: z.object({ ok: z.literal(true) }),
-    handler: (ctx) => svc.finishPpfSlot(ctx, ctx.params.id),
+    handler: (ctx) => svc.finishPpfSlot(ctx, ctx.params.id, ctx.body),
   })
   .route({
     method: 'delete',

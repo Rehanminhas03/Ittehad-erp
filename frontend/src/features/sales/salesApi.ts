@@ -25,6 +25,11 @@ export const salesApi = enhancedApi
       createStandalonePpfForm: { invalidatesTags: ['PPF form', 'SalesTeam', 'PpfSlot'] },
       markPpfHandoverReceived: { invalidatesTags: ['PPF form'] },
       markPpfBayReceived: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      undoPpfBayReceived: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      markPpfBayDone: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      finishPpfSlot: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      receivePpfSlot: { invalidatesTags: ['PPF form', 'PpfSlot'] },
+      unreceivePpfSlot: { invalidatesTags: ['PPF form', 'PpfSlot'] },
       // Delivering a car also shows on its voucher.
       deliverPpfCar: { invalidatesTags: ['PPF form', 'PpfSlot'] },
       markPpfMaintenance: { invalidatesTags: ['PPF form', 'PpfSlot'] },

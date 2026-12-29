@@ -7,12 +7,14 @@ import {
   useAddPpfPhotoMutation,
   useGetPpfCarQuery,
   useGetPpfPhotoQuery,
+  useMarkPpfBayDoneMutation,
   useMarkPpfBayReceivedMutation,
   useMarkPpfHandoverReceivedMutation,
   useRemovePpfPhotoMutation,
 } from '../salesApi';
 import { DeliverCarButton, PpfMaintenanceSection } from './PpfDelivery';
 import { PpfPaymentButton } from './PpfPayments';
+import { ReceivedOnDialog, UndoReceivedButton } from './PpfReceive';
 
 type Photo = PpfCar['photos'][number];
 const SIDES = [
@@ -107,6 +109,9 @@ export function PpfCarPanel({ formId }: { formId: number }) {
   const [add] = useAddPpfPhotoMutation();
   const [sending, setSending] = useState<string | null>(null);
   const [opened, setOpened] = useState<Photo | null>(null);
+  const [askDay, setAskDay] = useState(false);
+  const [askDone, setAskDone] = useState(false);
+  const [markDone, { isLoading: markingDone }] = useMarkPpfBayDoneMutation();
   const input = useRef<HTMLInputElement>(null);
 
   if (isLoading) return <Spinner className="mx-auto my-6 size-5 text-slate-400" />;
@@ -116,10 +121,21 @@ export function PpfCarPanel({ formId }: { formId: number }) {
   // Pictures are added once that side has marked the car received.
   const received = car.side === 'ppf' ? !!car.bayReceivedOn : !!car.salesReceivedAt;
 
-  const mark = async () => {
+  const mark = async (receivedOn?: string) => {
     try {
-      await (car.side === 'ppf' ? markBay({ id: formId }) : markSales({ id: formId })).unwrap();
+      await (car.side === 'ppf' ? markBay({ id: formId, ppfReceive: { receivedOn } }) : markSales({ id: formId })).unwrap();
+      setAskDay(false);
       toast.success('Car marked received: add its pictures now');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+
+  const done = async (finishedOn: string) => {
+    try {
+      await markDone({ id: formId, ppfDone: { finishedOn } }).unwrap();
+      setAskDone(false);
+      toast.success('PPF marked done: the car can be delivered to the customer now');
     } catch (e) {
       toast.error(e);
     }
@@ -150,6 +166,7 @@ export function PpfCarPanel({ formId }: { formId: number }) {
     ['Hand-over details', car.handoverNote ?? '—'],
     ['Received by the salesperson', car.salesReceivedAt ? `${formatDateTime(car.salesReceivedAt)}${car.salesReceivedByName ? ` · ${car.salesReceivedByName}` : ''}` : 'Not yet'],
     ['Received by the PPF team', car.bayReceivedOn ? `${formatDate(car.bayReceivedOn)}${car.bayReceivedByName ? ` · ${car.bayReceivedByName}` : ''}` : 'Not yet'],
+    ['PPF done on', car.bayDoneOn ? formatDate(car.bayDoneOn) : 'Not yet'],
     ['Delivered to the customer', car.delivery ? `${formatDate(car.delivery.deliveredOn)}${car.delivery.byName ? ` · ${car.delivery.byName}` : ''}` : 'Not yet'],
     ...(car.delivery ? [['Delivery notes', car.delivery.note ?? '—'] as [string, string]] : []),
   ];
@@ -169,7 +186,7 @@ export function PpfCarPanel({ formId }: { formId: number }) {
       {car.side && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {!received ? (
-            <Button loading={markingSales || markingBay} onClick={() => void mark()}>
+            <Button loading={markingSales || markingBay} onClick={() => (car.side === 'ppf' ? setAskDay(true) : void mark())}>
               Mark as received
             </Button>
           ) : (
@@ -190,14 +207,30 @@ export function PpfCarPanel({ formId }: { formId: number }) {
                 Add pictures
               </Button>
               <span className="text-sm text-slate-600">{sending ?? `${mine} of ${car.maxPerSide} added by your side`}</span>
+              {car.side === 'ppf' && !car.delivery && !car.bayDoneOn && <UndoReceivedButton formId={formId} />}
             </>
           )}
         </div>
       )}
 
+      {askDone && (
+        <ReceivedOnDialog
+          title="PPF applied: the car is ready"
+          action="PPF done (car ready)"
+          label="PPF done on"
+          hint="The day the PPF was applied and the car was ready. Today by default; change it if it was an earlier day."
+          min={car.bayReceivedOn ?? undefined}
+          busy={markingDone}
+          onClose={() => setAskDone(false)}
+          onSave={done}
+        />
+      )}
+      {askDay && <ReceivedOnDialog busy={markingBay} onClose={() => setAskDay(false)} onSave={(d) => mark(d)} />}
+
       <div className="mt-3 flex flex-wrap gap-2">
         <PpfPaymentButton formId={formId} />
-        {car.side === 'ppf' && !!car.bayReceivedOn && !car.delivery && <DeliverCarButton ppfFormId={formId} />}
+        {car.side === 'ppf' && !!car.bayReceivedOn && !car.bayDoneOn && !car.delivery && <Button onClick={() => setAskDone(true)}>PPF done (car ready)</Button>}
+        {car.side === 'ppf' && !!car.bayDoneOn && !car.delivery && <DeliverCarButton ppfFormId={formId} />}
       </div>
 
       {SIDES.map(({ key, title }) => {

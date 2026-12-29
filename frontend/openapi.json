@@ -6653,6 +6653,10 @@
             "type": "string",
             "nullable": true
           },
+          "bayDoneOn": {
+            "type": "string",
+            "nullable": true
+          },
           "side": {
             "type": "string",
             "nullable": true,
@@ -6772,6 +6776,7 @@
           "salesReceivedByName",
           "bayReceivedOn",
           "bayReceivedByName",
+          "bayDoneOn",
           "side",
           "maxPerSide",
           "delivery",
@@ -6805,6 +6810,26 @@
           "data",
           "thumb"
         ]
+      },
+      "PpfReceive": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          }
+        }
+      },
+      "PpfDone": {
+        "type": "object",
+        "properties": {
+          "finishedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          }
+        }
       },
       "PpfSlots": {
         "type": "object",
@@ -38607,7 +38632,185 @@
     "/api/sales/ppf-forms/{id}/bay-received": {
       "post": {
         "operationId": "markPpfBayReceived",
-        "summary": "The PPF team received the car",
+        "summary": "The PPF team received the car (today, or the day given)",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfReceive"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/bay-done": {
+      "post": {
+        "operationId": "markPpfBayDone",
+        "summary": "The PPF team finished the work on the received car (today, or the day given); it can then be delivered",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PPF form"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfDone"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-forms/{id}/bay-unreceived": {
+      "post": {
+        "operationId": "undoPpfBayReceived",
+        "summary": "The PPF team undoes a received mark made by mistake (not once the work is done or the car delivered)",
         "description": "Requires: sales.ppf.slots",
         "tags": [
           "PPF form"
@@ -39336,6 +39539,95 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfReceive"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/ppf-slots/{id}/unreceive": {
+      "post": {
+        "operationId": "unreceivePpfSlot",
+        "summary": "The PPF team undoes a received mark made by mistake (not once the work is done or the car delivered)",
+        "description": "Requires: sales.ppf.slots",
+        "tags": [
+          "PpfSlot"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -39416,6 +39708,15 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpfDone"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",

@@ -174,7 +174,7 @@ export default function PpfSlotDayPage() {
                   <Button
                     variant="secondary"
                     loading={finishing}
-                    onClick={() => window.confirm('Mark the work on this car as done today? Its salesperson is told, and the estimated delivery date becomes today.') && void run(() => finish({ id: day.bookingId! }).unwrap(), 'Marked as done')}
+                    onClick={() => window.confirm('Mark the work on this car as done today? Its salesperson is told, and the estimated delivery date becomes today.') && void run(() => finish({ id: day.bookingId!, ppfDone: {} }).unwrap(), 'Marked as done')}
                   >
                     Mark done
                   </Button>

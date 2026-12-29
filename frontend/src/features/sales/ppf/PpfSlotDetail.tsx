@@ -6,6 +6,7 @@ import { formatDate } from '@/shared/lib';
 import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useReceivePpfSlotMutation, useUpdatePpfSlotMutation } from '../salesApi';
 import type { PpfSlotDay } from './PpfDayList';
 import { BookingDelivery } from './PpfDelivery';
+import { ReceivedOnDialog, UndoReceivedButton } from './PpfReceive';
 
 const Row = ({ label, value }: { label: string; value: string | null | undefined }) => (
   <div className="flex gap-3 py-1 text-sm">
@@ -25,6 +26,7 @@ export function PpfSlotDetail({ day, onClose, onAddExtra, startEditing = false }
   const [cancel] = useCancelPpfSlotMutation();
   const [update, { isLoading: saving }] = useUpdatePpfSlotMutation();
   const [editing, setEditing] = useState(startEditing);
+  const [receiving, setReceiving] = useState(false);
   const [f, setF] = useState({ customerName: '', customerMobile: '', vehicle: '', engineNo: '', chassisNo: '', registrationNo: '', salespersonName: '', amount: '' });
   useEffect(() => {
     setEditing(startEditing);
@@ -154,10 +156,12 @@ export function PpfSlotDetail({ day, onClose, onAddExtra, startEditing = false }
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {!day.blocked && <BookingDelivery bookingId={id} ppfFormId={day.ppfFormId} received={!!day.receivedOn} who={day.customerName} />}
             {!day.blocked && !day.finishedOn && !day.receivedOn && (
-              <Button onClick={() => run(() => receive({ id }).unwrap(), 'Car marked as received', true)}>Mark car received</Button>
+              <Button onClick={() => setReceiving(true)}>Mark car received</Button>
             )}
+            {!day.blocked && !day.finishedOn && !!day.receivedOn && <UndoReceivedButton formId={day.ppfFormId} bookingId={id} onDone={onClose} />}
+            {receiving && <ReceivedOnDialog onClose={() => setReceiving(false)} onSave={(receivedOn) => run(() => receive({ id, ppfReceive: { receivedOn } }).unwrap(), 'Car marked as received', true)} />}
             {!day.blocked && !day.finishedOn && (
-              <Button variant="secondary" onClick={() => run(() => finish({ id }).unwrap(), 'Marked as done', true)}>
+              <Button variant="secondary" onClick={() => run(() => finish({ id, ppfDone: {} }).unwrap(), 'Marked as done', true)}>
                 Mark done
               </Button>
             )}

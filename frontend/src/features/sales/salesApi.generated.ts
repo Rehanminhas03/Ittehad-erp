@@ -384,6 +384,28 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/sales/ppf-forms/${queryArg.id}/bay-received`,
           method: "POST",
+          body: queryArg.ppfReceive,
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      markPpfBayDone: build.mutation<
+        MarkPpfBayDoneApiResponse,
+        MarkPpfBayDoneApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/bay-done`,
+          method: "POST",
+          body: queryArg.ppfDone,
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      undoPpfBayReceived: build.mutation<
+        UndoPpfBayReceivedApiResponse,
+        UndoPpfBayReceivedApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/bay-unreceived`,
+          method: "POST",
         }),
         invalidatesTags: ["PPF form"],
       }),
@@ -472,6 +494,17 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/sales/ppf-slots/${queryArg.id}/receive`,
           method: "POST",
+          body: queryArg.ppfReceive,
+        }),
+        invalidatesTags: ["PpfSlot"],
+      }),
+      unreceivePpfSlot: build.mutation<
+        UnreceivePpfSlotApiResponse,
+        UnreceivePpfSlotApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-slots/${queryArg.id}/unreceive`,
+          method: "POST",
         }),
         invalidatesTags: ["PpfSlot"],
       }),
@@ -482,6 +515,7 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/sales/ppf-slots/${queryArg.id}/finish`,
           method: "POST",
+          body: queryArg.ppfDone,
         }),
         invalidatesTags: ["PpfSlot"],
       }),
@@ -2979,6 +3013,20 @@ export type MarkPpfBayReceivedApiResponse = /** status 200 Success */ {
 };
 export type MarkPpfBayReceivedApiArg = {
   id: number;
+  ppfReceive: PpfReceive;
+};
+export type MarkPpfBayDoneApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type MarkPpfBayDoneApiArg = {
+  id: number;
+  ppfDone: PpfDone;
+};
+export type UndoPpfBayReceivedApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type UndoPpfBayReceivedApiArg = {
+  id: number;
 };
 export type ListPpfSlotsApiResponse = /** status 200 Success */ PpfSlots;
 export type ListPpfSlotsApiArg = {
@@ -3031,12 +3079,20 @@ export type ReceivePpfSlotApiResponse = /** status 200 Success */ {
 };
 export type ReceivePpfSlotApiArg = {
   id: number;
+  ppfReceive: PpfReceive;
+};
+export type UnreceivePpfSlotApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type UnreceivePpfSlotApiArg = {
+  id: number;
 };
 export type FinishPpfSlotApiResponse = /** status 200 Success */ {
   ok: true;
 };
 export type FinishPpfSlotApiArg = {
   id: number;
+  ppfDone: PpfDone;
 };
 export type ListDeliveryDocumentsApiResponse =
   /** status 200 Success */ DeliveryDocuments;
@@ -5327,6 +5383,7 @@ export type PpfCar = {
   salesReceivedByName: string | null;
   bayReceivedOn: string | null;
   bayReceivedByName: string | null;
+  bayDoneOn: string | null;
   side: ("sales" | "ppf" | null) | null;
   maxPerSide: number;
   delivery: {
@@ -5356,6 +5413,12 @@ export type PpfPhotoData = {
 export type PpfPhotoRequest = {
   data: string;
   thumb: string;
+};
+export type PpfReceive = {
+  receivedOn?: string | null;
+};
+export type PpfDone = {
+  finishedOn?: string | null;
 };
 export type PpfSlots = {
   canManage: boolean;
@@ -7398,6 +7461,8 @@ export const {
   useAddPpfPhotoMutation,
   useMarkPpfHandoverReceivedMutation,
   useMarkPpfBayReceivedMutation,
+  useMarkPpfBayDoneMutation,
+  useUndoPpfBayReceivedMutation,
   useListPpfSlotsQuery,
   useLazyListPpfSlotsQuery,
   useBookPpfSlotMutation,
@@ -7409,6 +7474,7 @@ export const {
   useUpdatePpfSlotMutation,
   useCancelPpfSlotMutation,
   useReceivePpfSlotMutation,
+  useUnreceivePpfSlotMutation,
   useFinishPpfSlotMutation,
   useListDeliveryDocumentsQuery,
   useLazyListDeliveryDocumentsQuery,

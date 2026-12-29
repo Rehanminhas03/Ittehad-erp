@@ -9,7 +9,7 @@ import { conflict, forbidden, notFound, validationError } from '../../../lib/err
 import { addDays, pakistanToday } from '../../../lib/dates';
 import { SalesPerm as P } from '../permissions';
 import { ppfSalesExecutives } from '../entities';
-import type { PpfSlotBookBody, PpfSlotUpdateBody, PpfSlotsQuery } from '../schemas';
+import type { PpfDoneBody, PpfReceiveBody, PpfSlotBookBody, PpfSlotUpdateBody, PpfSlotsQuery } from '../schemas';
 import type { z } from '../../../lib/zod';
 
 /** The first day of the PPF bay: no day before it is shown or can be booked. */
@@ -262,14 +262,37 @@ async function bayBooking(ctx: EntityCtx, id: number) {
   return slot;
 }
 
-/** The PPF team marks that the car has come to the bay. The salesperson of its voucher sees the status. */
-export async function receivePpfSlot(ctx: EntityCtx, id: number) {
+/** The day a car was received: today when none is given; never a later day. */
+export function receivedDay(asked?: string | null) {
+  const today = pakistanToday();
+  const day = asked || today;
+  if (day > today) throw validationError([{ in: 'body', path: 'receivedOn', message: 'The received date cannot be in the future' }]);
+  return new Date(`${day}T00:00:00Z`);
+}
+
+/** The PPF team marks that the car has come to the bay (today, or the day it really came). The salesperson of its voucher sees the status. */
+export async function receivePpfSlot(ctx: EntityCtx, id: number, input: z.infer<typeof PpfReceiveBody> = {}) {
   const slot = await bayBooking(ctx, id);
-  const today = new Date(`${pakistanToday()}T00:00:00Z`);
-  await ctx.tx.ppfSlot.update({ where: { id }, data: { receivedOn: today } });
+  const day = receivedDay(input.receivedOn);
+  await ctx.tx.ppfSlot.update({ where: { id }, data: { receivedOn: day } });
   if (slot.ppfFormId) {
-    const form = await ctx.tx.ppfForm.update({ where: { id: slot.ppfFormId }, data: { bayStatus: 'received', receivedOn: today, bayReceivedById: ctx.access.userId }, select: { dealershipId: true } });
-    await ctx.audit({ entityType: 'sales.ppf_form', entityId: Number(slot.ppfFormId), action: 'bay_received', dealershipId: Number(form.dealershipId), branchId: null, changes: { bayStatus: 'received' } });
+    const form = await ctx.tx.ppfForm.update({ where: { id: slot.ppfFormId }, data: { bayStatus: 'received', receivedOn: day, bayReceivedById: ctx.access.userId }, select: { dealershipId: true } });
+    await ctx.audit({ entityType: 'sales.ppf_form', entityId: Number(slot.ppfFormId), action: 'bay_received', dealershipId: Number(form.dealershipId), branchId: null, changes: { bayStatus: 'received', receivedOn: day.toISOString().slice(0, 10) } });
+  }
+  return { ok: true as const };
+}
+
+/** Undo a "received" mark made by mistake: the car is booked again. Not once the work is done or the car delivered. */
+export async function unreceivePpfSlot(ctx: EntityCtx, id: number) {
+  const slot = await bayBooking(ctx, id);
+  if (!slot.receivedOn) throw conflict('The car is not marked received');
+  if (slot.finishedOn) throw conflict('The work on this car is already done: the received mark cannot be undone');
+  const delivered = await ctx.tx.ppfDelivery.findFirst({ where: { OR: [{ ppfSlotId: slot.id }, ...(slot.ppfFormId ? [{ ppfFormId: slot.ppfFormId }] : [])] }, select: { id: true } });
+  if (delivered) throw conflict('The car is already delivered to the customer: the received mark cannot be undone');
+  await ctx.tx.ppfSlot.update({ where: { id }, data: { receivedOn: null } });
+  if (slot.ppfFormId) {
+    const form = await ctx.tx.ppfForm.update({ where: { id: slot.ppfFormId }, data: { bayStatus: 'booked', receivedOn: null, bayReceivedById: null }, select: { dealershipId: true } });
+    await ctx.audit({ entityType: 'sales.ppf_form', entityId: Number(slot.ppfFormId), action: 'bay_unreceived', dealershipId: Number(form.dealershipId), branchId: null, changes: { bayStatus: { from: 'received', to: 'booked' }, receivedOn: { from: String(slot.receivedOn).slice(0, 10), to: null } } });
   }
   return { ok: true as const };
 }
@@ -278,9 +301,12 @@ export async function receivePpfSlot(ctx: EntityCtx, id: number) {
  * The PPF team marks the work on a car as done (today, possibly before its estimate date): the voucher's estimate date follows
  * and its salesperson is told that the car is ready.
  */
-export async function finishPpfSlot(ctx: EntityCtx, id: number) {
+export async function finishPpfSlot(ctx: EntityCtx, id: number, input: z.infer<typeof PpfDoneBody> = {}) {
   const slot = await bayBooking(ctx, id);
-  const today = new Date(`${pakistanToday()}T00:00:00Z`);
+  const on = input.finishedOn || pakistanToday();
+  if (on > pakistanToday()) throw validationError([{ in: 'body', path: 'finishedOn', message: 'The done date cannot be in the future' }]);
+  if (slot.receivedOn && on < day(slot.receivedOn)) throw validationError([{ in: 'body', path: 'finishedOn', message: 'The done date cannot be before the car was received' }]);
+  const today = new Date(`${on}T00:00:00Z`);
   await ctx.tx.ppfSlot.update({ where: { id }, data: { finishedOn: today, receivedOn: slot.receivedOn ?? today } });
   if (slot.ppfFormId) {
     const form = await ctx.tx.ppfForm.update({
@@ -290,7 +316,7 @@ export async function finishPpfSlot(ctx: EntityCtx, id: number) {
     });
     await ctx.audit({ entityType: 'sales.ppf_form', entityId: Number(slot.ppfFormId), action: 'bay_done', dealershipId: Number(form.dealershipId), branchId: null, changes: { bayStatus: 'done' } });
   }
-  await ctx.audit({ entityType: 'sales.ppf_slot', entityId: id, action: 'finish', dealershipId: Number(slot.dealershipId), branchId: null, changes: { finishedOn: pakistanToday(), slotDate: day(slot.slotDate) } });
+  await ctx.audit({ entityType: 'sales.ppf_slot', entityId: id, action: 'finish', dealershipId: Number(slot.dealershipId), branchId: null, changes: { finishedOn: on, slotDate: day(slot.slotDate) } });
   return { ok: true as const };
 }
 

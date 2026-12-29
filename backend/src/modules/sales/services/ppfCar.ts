@@ -9,12 +9,12 @@ import path from 'node:path';
 import { env } from '../../../config/env';
 import type { EntityCtx, Row } from '../../../entity/types';
 import { conflict, forbidden, notFound, validationError } from '../../../lib/errors';
-import { pakistanToday } from '../../../lib/dates';
 import type { z } from '../../../lib/zod';
 import { ppfForms } from '../entities';
 import { SalesPerm as P } from '../permissions';
-import type { PpfPhotoBody } from '../schemas';
-import { receivePpfSlot } from './ppfSlots';
+import type { PpfDoneBody, PpfPhotoBody, PpfReceiveBody } from '../schemas';
+import { finishPpfSlot, receivedDay, receivePpfSlot, unreceivePpfSlot } from './ppfSlots';
+import { pakistanToday } from '../../../lib/dates';
 import { deliveryView } from './ppfDelivery';
 
 /** Pictures per voucher for each side (the salesperson's, the PPF team's). */
@@ -57,7 +57,7 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
   const { team, sales } = await open(ctx, formId);
   const f = await ctx.tx.ppfForm.findUniqueOrThrow({
     where: { id: formId },
-    select: { handoverOn: true, handoverNote: true, salesReceivedAt: true, salesReceivedById: true, bayStatus: true, receivedOn: true, bayReceivedById: true },
+    select: { handoverOn: true, handoverNote: true, salesReceivedAt: true, salesReceivedById: true, bayStatus: true, receivedOn: true, bayReceivedById: true, finishedOn: true },
   });
   const photos = await ctx.tx.ppfPhoto.findMany({ where: { ppfFormId: formId }, orderBy: [{ id: 'asc' }] });
   const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
@@ -73,6 +73,7 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
     salesReceivedByName: by(f.salesReceivedById),
     bayReceivedOn: f.receivedOn ? String(f.receivedOn).slice(0, 10) : null,
     bayReceivedByName: by(f.bayReceivedById),
+    bayDoneOn: f.finishedOn ? String(f.finishedOn).slice(0, 10) : null,
     side: team ? ('ppf' as const) : sales ? ('sales' as const) : null,
     maxPerSide: PPF_PHOTOS_PER_SIDE,
     delivery: delivery ? { id: Number(delivery.id), ...deliveryView(delivery, by(delivery.createdById)) } : null,
@@ -143,15 +144,48 @@ export async function markHandoverReceived(ctx: EntityCtx, formId: number) {
 }
 
 /** The PPF team has the car: the same mark as on the bay day's booking. */
-export async function markBayReceived(ctx: EntityCtx, formId: number) {
+export async function markBayReceived(ctx: EntityCtx, formId: number, input: z.infer<typeof PpfReceiveBody> = {}) {
   const { form, team } = await open(ctx, formId);
   if (!team) throw forbidden('Only the PPF team marks the car received in the bay');
   const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true } });
   if (f.receivedOn) throw conflict('The car is already marked received');
   const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
-  if (slot) return receivePpfSlot(ctx, Number(slot.id));
-  const today = new Date(`${pakistanToday()}T00:00:00Z`);
-  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { bayStatus: 'received', receivedOn: today, bayReceivedById: ctx.access.userId }, select: { id: true } });
-  await audit(ctx, form, 'bay_received', { bayStatus: 'received' });
+  if (slot) return receivePpfSlot(ctx, Number(slot.id), input);
+  const day = receivedDay(input.receivedOn);
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { bayStatus: 'received', receivedOn: day, bayReceivedById: ctx.access.userId }, select: { id: true } });
+  await audit(ctx, form, 'bay_received', { bayStatus: 'received', receivedOn: day.toISOString().slice(0, 10) });
+  return { ok: true as const };
+}
+
+/** The PPF team finished the work on a received car (today, or the day given): it can then be delivered to the customer. */
+export async function markBayDone(ctx: EntityCtx, formId: number, input: z.infer<typeof PpfDoneBody> = {}) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team marks the PPF work done');
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true, finishedOn: true } });
+  if (!f.receivedOn) throw conflict('Mark the car received first');
+  if (f.finishedOn) throw conflict('The PPF work is already marked done');
+  const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
+  if (slot) return finishPpfSlot(ctx, Number(slot.id), input);
+  const on = input.finishedOn || pakistanToday();
+  if (on > pakistanToday()) throw validationError([{ in: 'body', path: 'finishedOn', message: 'The done date cannot be in the future' }]);
+  if (on < String(f.receivedOn).slice(0, 10)) throw validationError([{ in: 'body', path: 'finishedOn', message: 'The done date cannot be before the car was received' }]);
+  const d = new Date(`${on}T00:00:00Z`);
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { installationDate: d, bayStatus: 'done', finishedOn: d }, select: { id: true } });
+  await audit(ctx, form, 'bay_done', { bayStatus: 'done', finishedOn: on });
+  return { ok: true as const };
+}
+
+/** The PPF team undoes a "received" mark made by mistake. */
+export async function undoBayReceived(ctx: EntityCtx, formId: number) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team undoes the received mark');
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true, finishedOn: true } });
+  if (!f.receivedOn) throw conflict('The car is not marked received');
+  const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
+  if (slot) return unreceivePpfSlot(ctx, Number(slot.id));
+  if (f.finishedOn) throw conflict('The work on this car is already done: the received mark cannot be undone');
+  if (await ctx.tx.ppfDelivery.findFirst({ where: { ppfFormId: formId }, select: { id: true } })) throw conflict('The car is already delivered to the customer: the received mark cannot be undone');
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { bayStatus: 'booked', receivedOn: null, bayReceivedById: null }, select: { id: true } });
+  await audit(ctx, form, 'bay_unreceived', { bayStatus: { from: 'received', to: 'booked' } });
   return { ok: true as const };
 }
