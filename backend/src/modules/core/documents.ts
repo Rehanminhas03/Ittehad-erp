@@ -37,10 +37,10 @@ const MONTHLY: readonly DocType[] = [DocType.salesOrder, DocType.lead];
 /**
  * The service and parts series run by year with a four-digit counter: `JET-ITH-JC-2027-0001`, `JET-ITH-JC-2027-0002`, …, back to
  * 0001 in 2028. Invoices follow it for service and counter (parts) sales only (`workshop`), on a counter of their own (so a vehicle
- * sale invoice, which keeps the yearly five-digit series, leaves no gap in it). Sales, accounts and admin series keep their format.
+ * sale invoice, which keeps the yearly five-digit series, leaves no gap in it). Sales and admin series keep their format.
  */
-// PPF vouchers too (each dealership its own counter, as every series).
-const SERVICE_PARTS: readonly DocType[] = [DocType.ppfForm, DocType.serviceVisit, DocType.jobCard, DocType.estimate, DocType.purchaseOrder, DocType.goodsReceipt, DocType.partsRequest, DocType.stockTransfer, DocType.stockAdjustment];
+// PPF vouchers, receipts (RC), payment vouchers (PV) and journal vouchers (JV) too (each dealership its own counter, as every series).
+const SERVICE_PARTS: readonly DocType[] = [DocType.ppfForm, DocType.serviceVisit, DocType.jobCard, DocType.estimate, DocType.purchaseOrder, DocType.goodsReceipt, DocType.partsRequest, DocType.stockTransfer, DocType.stockAdjustment, DocType.receipt, DocType.disbursement, DocType.journal];
 
 /** Year and month of a moment, in Pakistan time. */
 const pakistanYearMonth = (on: Date) => {
