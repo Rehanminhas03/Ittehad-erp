@@ -1169,7 +1169,8 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   // Coverage, the protection package (older vouchers: the panels written in), finish and film brand.
   const film = [
     labelOf(PPF_COVERAGES, f.coverage).replace(/ \(.*\)$/, ''),
-    ppfPackageText(f.protectionPackage, f.coverageDetails, f.filmBrand),
+    // The film and its package only: what is left out ("without …") is not printed; older notes (panels written in) still are.
+    ppfPackageText(f.protectionPackage, /^\s*without\b/i.test(f.coverageDetails ?? '') ? null : f.coverageDetails, f.filmBrand),
     // Platinum with everything in it, Gold once anything is left out.
     ppfTier(f.protectionPackage, f.filmBrand, f.coverageDetails) ? `${ppfTier(f.protectionPackage, f.filmBrand, f.coverageDetails)} package` : null,
     labelOf(PPF_FINISHES, f.finish),

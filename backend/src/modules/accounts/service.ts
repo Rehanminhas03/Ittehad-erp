@@ -156,7 +156,8 @@ async function insertInvoice(ctx: EntityCtx, draft: Draft, sourceType: string, s
       branchId: draft.branchId,
       legalEntityId: d?.legalEntityId ?? null,
       accountingEntityId: d?.accountingEntityId ?? null,
-      invoiceNo: await nextDocumentNumber(ctx.tx, draft.dealershipId, DocType.invoice),
+      // Service and counter (parts) sale invoices: 2027-0001, 2027-0002, …; a vehicle sale keeps the yearly five-digit series.
+      invoiceNo: await nextDocumentNumber(ctx.tx, draft.dealershipId, DocType.invoice, new Date(), { workshop: draft.kind === 'service' || draft.kind === 'parts_sale' }),
       kind: draft.kind,
       customerId: draft.customerId,
       sourceType,

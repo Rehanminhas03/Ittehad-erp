@@ -141,11 +141,11 @@ export const vehicleEntity: EntityConfig = {
         {
           vin: patch.vin as string | undefined,
           engineNo: patch.engineNo as string | null | undefined,
-          registrationNo: patch.registrationNo as string | null | undefined,
         },
         row.id,
       );
-      if (clash.length) throw conflict('Another vehicle in the group already has this VIN, engine or registration number');
+      // The registration number may repeat (e.g. APF26 "applied for" on several cars): only VIN and engine are unique.
+      if (clash.length) throw conflict('Another vehicle in the group already has this VIN or engine number');
       if (patch.modelId !== undefined) await assertActiveModel(ctx, patch.modelId as number);
       return patch;
     },

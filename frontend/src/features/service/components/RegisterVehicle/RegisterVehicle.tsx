@@ -155,8 +155,8 @@ export function RegisterVehicleDialog({
             <Field label="Chassis number (VIN)" htmlFor="rv-vin" required>
               <Input id="rv-vin" value={v.vin} onChange={set('vin')} />
             </Field>
-            <Field label="Registration number (optional)" htmlFor="rv-reg" hint="Leave empty if not registered yet">
-              <Input id="rv-reg" value={v.registrationNo} onChange={set('registrationNo')} placeholder="e.g. ABC-123" />
+            <Field label="Registration number (optional)" htmlFor="rv-reg" hint="Leave empty if not registered yet. APF numbers (e.g. APF26) and a number already on another car are allowed">
+              <Input id="rv-reg" value={v.registrationNo} onChange={set('registrationNo')} placeholder="e.g. ABC-123 or APF26" />
             </Field>
             <Field label="Engine number" htmlFor="rv-eng" required>
               <Input id="rv-eng" value={v.engineNo} onChange={set('engineNo')} />

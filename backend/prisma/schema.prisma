@@ -732,7 +732,7 @@ model Vehicle {
   id                   BigInt              @id @default(autoincrement())
   vin                  String?             @unique(map: "vehicle_vin_uq", where: raw("(vin IS NOT NULL)"))
   engineNo             String?             @unique(map: "vehicle_engine_uq", where: raw("(engine_no IS NOT NULL)")) @map("engine_no")
-  registrationNo       String?             @unique(map: "vehicle_registration_uq", where: raw("(registration_no IS NOT NULL)")) @map("registration_no")
+  registrationNo       String?             @map("registration_no")
   modelId              BigInt              @map("model_id")
   variant              String?
   modelYear            Int?                @map("model_year")
@@ -775,6 +775,7 @@ model Vehicle {
   @@index([engineNo(ops: raw("gin_trgm_ops"))], map: "vehicle_engine_trgm", type: Gin)
   @@index([modelId], map: "vehicle_model_id_index")
   @@index([registrationNo(ops: raw("gin_trgm_ops"))], map: "vehicle_registration_trgm", type: Gin)
+  @@index([registrationNo], map: "vehicle_registration_no_index")
   @@index([soldByDealershipId], map: "vehicle_sold_by_dealership_id_index")
   @@index([status], map: "vehicle_status_index")
   @@index([updatedById], map: "vehicle_updated_by_id_index")

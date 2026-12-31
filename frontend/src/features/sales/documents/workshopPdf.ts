@@ -148,8 +148,11 @@ const INK: Rgb = [17, 17, 17];
 
 export const money = (n: number) => n.toLocaleString('en-PK', { maximumFractionDigits: 2 });
 export const rs = (n: number) => `Rs.${money(n)}`;
-/** The RO number is just the running number: JET-ITH-JC-2026-00003 prints as 00003. */
-export const roNumber = (jobCardNo: string | null | undefined) => (jobCardNo ?? '').split('-').pop() ?? '';
+/** The RO number without the dealership and series: JET-ITH-JC-2027-0001 prints as 2027-0001 (older numbers, JET-ITH-JC-2026-00003, as 00003). */
+export const roNumber = (jobCardNo: string | null | undefined) => {
+  const s = jobCardNo ?? '';
+  return /-(\d{4}-\d{4})$/.exec(s)?.[1] ?? s.split('-').pop() ?? '';
+};
 export const shortDate =(v: string | Date) => new Date(v).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 
 export function writer(doc: jsPDF) {

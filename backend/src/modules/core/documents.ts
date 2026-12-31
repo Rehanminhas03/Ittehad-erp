@@ -34,6 +34,14 @@ export type DocType = (typeof DocType)[keyof typeof DocType];
  */
 const MONTHLY: readonly DocType[] = [DocType.salesOrder, DocType.lead];
 
+/**
+ * The service and parts series run by year with a four-digit counter: `JET-ITH-JC-2027-0001`, `JET-ITH-JC-2027-0002`, …, back to
+ * 0001 in 2028. Invoices follow it for service and counter (parts) sales only (`workshop`), on a counter of their own (so a vehicle
+ * sale invoice, which keeps the yearly five-digit series, leaves no gap in it). Sales, accounts and admin series keep their format.
+ */
+// PPF vouchers too (each dealership its own counter, as every series).
+const SERVICE_PARTS: readonly DocType[] = [DocType.ppfForm, DocType.serviceVisit, DocType.jobCard, DocType.estimate, DocType.purchaseOrder, DocType.goodsReceipt, DocType.partsRequest, DocType.stockTransfer, DocType.stockAdjustment];
+
 /** Year and month of a moment, in Pakistan time. */
 const pakistanYearMonth = (on: Date) => {
   const [y, m] = on.toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }).split('-');
@@ -45,18 +53,23 @@ const pakistanYearMonth = (on: Date) => {
  * The counter row is locked until the transaction ends, so numbers are unique and gap-free
  * (a rolled-back document does not consume its number).
  */
-export async function nextDocumentNumber(ex: Executor, dealershipId: number, docType: DocType, on = new Date()): Promise<string> {
-  const monthly = MONTHLY.includes(docType);
+export async function nextDocumentNumber(ex: Executor, dealershipId: number, docType: DocType, on = new Date(), opts: { workshop?: boolean } = {}): Promise<string> {
+  const fourDigits = SERVICE_PARTS.includes(docType) || !!opts.workshop;
+  const monthly = !fourDigits && MONTHLY.includes(docType);
+  // The workshop invoices' own counter.
+  const series = opts.workshop ? `${docType}-WS` : docType;
   const ym = pakistanYearMonth(on);
-  const year = monthly ? ym.year * 100 + ym.month : on.getFullYear();
+  // The year in Pakistan time (a document made just after midnight on 1 January is in the new year).
+  const year = monthly ? ym.year * 100 + ym.month : ym.year;
   const [row] = await query<{ lastNo: number }>(
     ex,
     sql`insert into ${documentSequence} (dealership_id, doc_type, year, last_no)
-        values (${dealershipId}, ${docType}, ${year}, 1)
+        values (${dealershipId}, ${series}, ${year}, 1)
         on conflict (dealership_id, doc_type, year) do update set last_no = ${documentSequence.lastNo} + 1
         returning last_no as "lastNo"`,
   );
   const d = await ex.dealership.findFirst({ where: { id: dealershipId }, select: { code: true } });
+  if (fourDigits) return `${d!.code}-${docType}-${year}-${String(row!.lastNo).padStart(4, '0')}`;
   if (monthly) return `${d!.code}-${docType}-${ym.year}-${String(ym.month).padStart(2, '0')}${String(row!.lastNo).padStart(3, '0')}`;
   return `${d!.code}-${docType}-${year}-${String(row!.lastNo).padStart(5, '0')}`;
 }

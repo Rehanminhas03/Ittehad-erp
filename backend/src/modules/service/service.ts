@@ -108,14 +108,8 @@ export async function registerVehicleAtCheckIn(ctx: EntityCtx, input: z.output<t
   const reg = input.vehicle.registrationNo ? normalizeIdentifier(input.vehicle.registrationNo) : null;
   const registrationNo = reg && /\d/.test(reg) ? reg : null;
   // The same car is the same chassis or engine number only.
+  // The registration number is not unique: "applied for" numbers such as APF26 are on many cars, so it never blocks.
   const [known] = await findVehicleByIdentifiers(ctx.tx, { vin, engineNo });
-  if (registrationNo) {
-    // Registration numbers are unique: one on a different car is a typing mistake, not the same car.
-    const [regClash] = await findVehicleByIdentifiers(ctx.tx, { registrationNo }, known?.id);
-    if (regClash) {
-      throw validationError([{ in: 'body', path: 'vehicle.registrationNo', message: `Registration number ${registrationNo} is on another car (chassis ${regClash.vin ?? '—'}, engine ${regClash.engineNo ?? '—'}): check it` }]);
-    }
-  }
 
   // The customer: the same mobile / CNIC at this dealership is the same person.
   const dup = await findDuplicateCustomer(ctx.tx, dealershipId, mobile, cnic);

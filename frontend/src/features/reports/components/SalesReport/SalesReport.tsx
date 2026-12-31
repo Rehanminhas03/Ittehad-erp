@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGetDailySalesQuery } from '@/features/parts/partsApi';
 import { PdfDialog, usePdf } from '@/features/sales/documents/DocumentPreview';
-import { workshopBrand } from '@/features/sales/documents/workshopPdf';
+import { roNumber as roOf, workshopBrand } from '@/features/sales/documents/workshopPdf';
 import { type Column, downloadCsv } from '@/features/sales/exports/exporters';
 import { Button, Dialog, Input, Select, Spinner } from '@/shared/components/ui';
 import { usePermission } from '@/shared/hooks';
@@ -18,7 +18,7 @@ const iso = (d: Date) => d.toLocaleDateString('en-CA');
 const today = () => iso(new Date());
 const num = (v: unknown) => Number(v ?? 0) || 0;
 const sum = (rows: R[], k: string) => Math.round(rows.reduce((n, r) => n + num(r[k]), 0) * 100) / 100;
-const roNumber = (s: unknown) => String(s ?? '').split('-').pop() ?? '';
+const roNumber = (s: unknown) => roOf(String(s ?? ''));
 const money = (v: unknown) => (num(v) ? num(v).toLocaleString('en-PK', { maximumFractionDigits: 0 }) : '—');
 
 /**
