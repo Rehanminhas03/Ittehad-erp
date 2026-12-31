@@ -35,7 +35,7 @@ import { EditDocumentLink } from './EditDocumentLink';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES, ppfLabel, ppfPackageText } from './labels';
 import { isCnicOrNtn } from './labels';
 import { filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
-import { leftOutOf, PPF_FILMS, ppfListPrice, ppfTypeOfModel } from './ppfPrices';
+import { leftOutOf, PPF_FILMS, ppfListPrice, ppfTier, ppfTypeOfModel } from './ppfPrices';
 import { SelectOrType } from '../components/SelectOrType';
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 
@@ -408,21 +408,27 @@ export const ppfView: EntityViewConfig<PpfForm> = {
   list: {
     createPath: '/sales/ppf-forms/new',
     createLabel: 'Create PPF voucher',
-    defaultSort: '-createdAt',
+    // In the order the cars come to the PPF bay (latest bay day first).
+    defaultSort: '-startDate',
     dateRange,
     searchPlaceholder: 'Search voucher no., customer name, phone, PBO or chassis',
     filters: [ppfExecutiveFilter, dealershipFilter],
     columns: [
       { key: 'formNo', header: 'Voucher', sortKey: 'formNo', render: (f) => mono(f.formNo) },
-      { key: 'pboNo', header: 'PBO', render: (f) => mono(f.pboNo ?? '—') },
+      { key: 'bayStatus', header: 'PPF status', render: (f) => bayStatusBadge(f.bayStatus) },
       { key: 'customerName', header: 'Customer', render: (f) => strong(f.customerName) },
       { key: 'vehicle', header: 'Car', render: (f) => [f.modelName, f.variant, f.color].filter(Boolean).join(' · ') || '—' },
+      { key: 'filmBrand', header: 'Film brand', render: (f) => ppfPackageText(f.protectionPackage, null, f.filmBrand) ?? '—' },
+      { key: 'tier', header: 'Package', render: (f) => strong(ppfTier(f.protectionPackage, f.filmBrand, f.coverageDetails) ?? '—') },
       { key: 'chassisNo', header: 'Chassis no.', render: (f) => mono(f.chassisNo ?? '—') },
       { key: 'engineNo', header: 'Engine no.', render: (f) => mono(f.engineNo ?? '—') },
-      { key: 'coverage', header: 'Coverage', render: (f) => ppfLabel(PPF_COVERAGES, f.coverage)?.replace(/ \(.*\)$/, '') },
+      { key: 'pboNo', header: 'PBO', render: (f) => mono(f.pboNo ?? '—') },
       { key: 'totalAmount', header: 'Price', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (f) => <PpfPriceBreakdown f={f} /> },
       { key: 'advancePaid', header: 'Paid', className: 'text-right tabular-nums', render: (f) => muted(formatMoney(f.receivedAmount ?? f.advancePaid)) },
       { key: 'ownerName', header: 'Sales executive', render: (f) => muted(f.salesExecutiveName) },
+      { key: 'payment', header: 'Payment', render: (f) => <PpfPaymentButton formId={f.id} due={Number(f.balanceAmount ?? 0)} showDue /> },
+      { key: 'startDate', header: 'Car comes on', sortKey: 'startDate', render: (f) => formatDate(f.startDate) },
+      { key: 'installationDate', header: 'Estimated delivery date', sortKey: 'installationDate', render: (f) => formatDate(f.installationDate) },
       { key: 'referredBy', header: 'Referred by', render: (f) => muted(f.referredBy) },
       { key: 'commissionAmount', header: 'Commission', className: 'text-right tabular-nums', render: (f) =>
         f.commissionAmount ? (
@@ -436,10 +442,6 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       },
       { key: 'createdByName', header: 'Created / changed by', render: trail },
       { key: 'createdAt', header: 'Sold on (date and time)', sortKey: 'createdAt', render: (f) => formatDateTime(f.createdAt) },
-      { key: 'bayStatus', header: 'PPF status', render: (f) => bayStatusBadge(f.bayStatus) },
-      { key: 'startDate', header: 'Car comes on', render: (f) => formatDate(f.startDate) },
-      { key: 'installationDate', header: 'Estimated delivery date', sortKey: 'installationDate', render: (f) => formatDate(f.installationDate) },
-      { key: 'payment', header: 'Payment', render: (f) => <PpfPaymentButton formId={f.id} due={Number(f.balanceAmount ?? 0)} showDue /> },
       { key: 'pdf', header: 'PDF', className: 'w-px text-right', render: (f) => <PreviewIcon kind="ppf" id={f.id} label={f.formNo} /> },
       { key: 'edit', header: 'Edit', className: 'w-px text-right', render: (f) => <EditDocumentLink kind="ppf" doc={f} text /> },
     ],
@@ -466,9 +468,9 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { label: 'Chassis', value: (f) => f.chassisNo },
       { label: 'Engine', value: (f) => f.engineNo },
       { label: 'Coverage', value: (f) => ppfLabel(PPF_COVERAGES, f.coverage) },
-      { label: 'Film brand', value: (f) => ppfPackageText(f.protectionPackage, f.coverageDetails) },
+      { label: 'Film brand', value: (f) => ppfPackageText(f.protectionPackage, f.coverageDetails, f.filmBrand) },
       { label: 'Finish', value: (f) => ppfLabel(PPF_FINISHES, f.finish) },
-      { label: 'Protection package', value: (f) => f.filmBrand },
+      { label: 'Protection package', value: (f) => ppfTier(f.protectionPackage, f.filmBrand, f.coverageDetails) },
       { label: 'Amount', value: (f) => formatMoney(f.amount) },
       { label: 'Discount', value: (f) => formatMoney(f.discount) },
       { label: 'Add-ons', value: (f) => (f.addOns.length ? f.addOns.map((a) => `${a.name} ${formatMoney(a.amount)}`).join(', ') : null) },
@@ -525,7 +527,7 @@ export const ppfView: EntityViewConfig<PpfForm> = {
       { name: 'finish', label: 'Finish', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_FINISHES} /> },
       { name: 'protectionPackage', label: 'Film brand', type: 'custom', required: true, render: (p) => <PpfChoice {...p} options={PPF_PACKAGES} /> },
       { name: 'coverageDetails', label: 'Film brand note', type: 'text', hint: 'Printed with the film brand, e.g. without heat rejection film (Nano Cool), Trim Treat, Rain Coat' },
-      { name: 'filmBrand', label: 'Protection package', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
+      { name: 'filmBrand', label: 'Film', type: 'custom', render: (p) => <PpfChoice {...p} options={filmsOf(String(p.values.protectionPackage ?? ''))} /> },
       { name: 'amount', label: 'Price before discount (PKR)', type: 'custom', required: true, render: (p) => <PpfPrice {...p} /> },
       { name: 'discount', label: 'Discount (PKR)', type: 'money' },
       { name: 'extraAmount', label: 'Extra above price (PKR)', type: 'money', hint: 'Sold higher than the price. Not together with a discount' },

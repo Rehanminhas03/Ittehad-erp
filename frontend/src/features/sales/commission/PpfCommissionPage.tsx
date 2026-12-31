@@ -15,7 +15,7 @@ import { type CommissionVoucher as Voucher, commissionTotals, narrowPeople, rate
 const STATUS = { pending: { label: 'Pending', tone: 'amber' }, unpaid: { label: 'Unpaid', tone: 'red' }, paid: { label: 'Paid', tone: 'green' } } as const;
 
 /** What a pending commission still waits for. */
-const waitingFor = (v: Voucher) => [Number(v.unpaid) > 0 ? `${formatMoney(v.unpaid)} to be paid` : null, v.deliveredOn ? null : 'car not delivered yet'].filter(Boolean).join(' · ');
+const waitingFor = (v: Voucher) => [Number(v.unpaid) > 0 ? `${formatMoney(v.unpaid)} to be paid` : null, v.deliveredOn ? null : 'RO not closed yet'].filter(Boolean).join(' · ');
 
 function StatusCell({ v }: { v: Voucher }) {
   const s = STATUS[v.status];
@@ -41,7 +41,7 @@ interface VouchersProps {
   onPay?: (v: Voucher) => void;
 }
 function Vouchers({ rows, pending, named, linked, chosen = [], onChoose, onPay }: VouchersProps) {
-  const heads = ['Voucher', 'Sold on', 'Customer', 'Dealership', pending ? 'Waiting for' : 'Delivered on', ...(pending ? [] : ['Status']), 'Discount', 'Extra', 'Add-ons', 'Sold for', 'Commission'];
+  const heads = ['Voucher', 'Sold on', 'Customer', 'Dealership', pending ? 'Waiting for' : 'RO closed on', ...(pending ? [] : ['Status']), 'Discount', 'Extra', 'Add-ons', 'Sold for', 'Commission'];
   const firstNumber = heads.indexOf('Discount');
   return (
     <div className="overflow-x-auto">
@@ -118,7 +118,7 @@ function Vouchers({ rows, pending, named, linked, chosen = [], onChoose, onPay }
 }
 
 /**
- * Commission on PPF sold: each salesperson, what they earned in the month chosen (the month the car was delivered to the
+ * Commission on PPF sold: each salesperson, what they earned in the month chosen (the month the RO was closed; before RO closing existed, the month the car was delivered to the
  * customer), whether it is paid, and what is still pending. The PPF team, Accounts and managers see everyone; a salesperson
  * sees their own. Accounts, the Sales Manager and the System Admin mark it paid; a payment is taken back in Administration.
  */
@@ -137,7 +137,7 @@ export default function PpfCommissionPage() {
     setChosen([]);
   };
 
-  // Only cars delivered to the customer count here (unpaid or paid): a car not delivered yet is not shown.
+  // Only vouchers whose RO is closed count here (unpaid or paid); before RO closing existed, the delivered cars.
   const everyone = (data?.people ?? []).map((p) => ({ ...p, pending: [] }));
   const dealerships = [...new Map(everyone.flatMap((p) => [...p.vouchers, ...p.pending]).map((v) => [v.dealershipId, v.dealershipName]))].sort((a, b) => a[1].localeCompare(b[1]));
   // Someone or a dealership with nothing in this month is not in the lists: that filter is off.
@@ -168,7 +168,7 @@ export default function PpfCommissionPage() {
         <Button variant="secondary" onClick={() => go(shiftMonth(month, -1))}>
           ← {monthName(shiftMonth(month, -1))}
         </Button>
-        <Field label="Month the car was delivered" htmlFor="pc-month">
+        <Field label="Month the RO was closed" htmlFor="pc-month">
           <Input id="pc-month" type="month" max={thisMonth} value={month} onChange={(e) => e.target.value && go(e.target.value)} />
         </Field>
         {month < thisMonth && (
@@ -212,10 +212,10 @@ export default function PpfCommissionPage() {
       </div>
       {data && !isFetching && (
         <div className="flex flex-wrap gap-4">
-          {card(`${data.all ? 'Commission' : 'Your commission'} for ${monthName(data.month)}`, totals.total, `${totals.count} PPF delivered`, 'text-slate-900')}
+          {card(`${data.all ? 'Commission' : 'Your commission'} for ${monthName(data.month)}`, totals.total, `${totals.count} PPF closed`, 'text-slate-900')}
           {card('Paid', totals.paid, `of ${monthName(data.month)}`, 'text-emerald-700')}
           {card('Unpaid', totals.unpaid, `of ${monthName(data.month)}`, 'text-red-700')}
-          {!filtered && card('Unpaid (all months)', data.owedTotal, `${data.owedCount} PPF delivered and not paid yet`, 'text-red-700')}
+          {!filtered && card('Unpaid (all months)', data.owedTotal, `${data.owedCount} PPF closed and not paid yet`, 'text-red-700')}
         </div>
       )}
       {data && !isFetching && data.all && rows.some((p) => p.name) && (
@@ -224,7 +224,7 @@ export default function PpfCommissionPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-500">
-                  {['Salesperson', 'PPF delivered', 'Sold for', 'Commission', 'Paid', 'Unpaid'].map((h, i) => (
+                  {['Salesperson', 'PPF closed', 'Sold for', 'Commission', 'Paid', 'Unpaid'].map((h, i) => (
                     <th key={h} className={`py-1 pr-3 font-medium ${i ? 'text-right' : ''}`}>
                       {h}
                     </th>

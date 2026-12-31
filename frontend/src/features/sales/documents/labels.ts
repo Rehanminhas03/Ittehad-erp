@@ -16,9 +16,15 @@ export const PPF_PACKAGES = [
 ] as const;
 /** A listed choice by its name; one typed by hand as it was typed. */
 export const ppfLabel = (list: readonly { value: string; label: string }[], v: string | null | undefined) => list.find((o) => o.value === v)?.label ?? v ?? null;
-/** The package as written: its name, with what is noted about it ("without …" follows a comma, anything added a plus). */
-export const ppfPackageText = (pkg: string | null | undefined, details: string | null | undefined) =>
-  [ppfLabel(PPF_PACKAGES, pkg), details].filter(Boolean).join(details?.startsWith('without') ? ', ' : ' + ') || null;
+/**
+ * The film brand as written: its name with the film ("Nanotek Prime", "ProSkin Hyper"; older Nanotek Gold/Platinum vouchers
+ * name only the brand), and what is noted about it ("without …" follows a comma, anything added a plus).
+ */
+export const ppfPackageText = (pkg: string | null | undefined, details: string | null | undefined, film?: string | null) => {
+  const listed = PPF_PACKAGES.some((p) => p.value === pkg);
+  const name = [ppfLabel(PPF_PACKAGES, pkg), listed && film && !/^(gold|platinum)$/i.test(film.trim()) ? film.trim() : null].filter(Boolean).join(' ');
+  return [name, details].filter(Boolean).join(details?.startsWith('without') ? ', ' : ' + ') || null;
+};
 
 /** The PPF voucher's standard fields, in print order, with their default labels (the dealership's PPF format can rename them). */
 export const PPF_VOUCHER_FIELDS = [

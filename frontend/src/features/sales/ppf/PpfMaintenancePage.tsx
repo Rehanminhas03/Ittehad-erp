@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router';
 import { Button, ErrorState, PageHeader, Spinner } from '@/shared/components/ui';
 import { formatDate } from '@/shared/lib';
 import { PPF_COVERAGES, ppfLabel, ppfPackageText } from '../documents/labels';
+import { ppfTier } from '../documents/ppfPrices';
 import { type PpfDeliveries, useListPpfDeliveriesQuery } from '../salesApi';
 import { MaintenanceDoneButton, VisitStatus } from './PpfDelivery';
 
 type Row = PpfDeliveries['delivered'][number];
 type Show = 'due' | 'open' | 'all';
 
-const ppfText = (r: Row) => [ppfLabel(PPF_COVERAGES, r.coverage), ppfPackageText(r.protectionPackage, r.coverageDetails), r.filmBrand].filter(Boolean).join(' · ') || '—';
+const ppfText = (r: Row) => [ppfLabel(PPF_COVERAGES, r.coverage), ppfPackageText(r.protectionPackage, r.coverageDetails, r.filmBrand), ppfTier(r.protectionPackage, r.filmBrand, r.coverageDetails)].filter(Boolean).join(' · ') || '—';
 /** The next maintenance not done yet, or null once both are done. */
 const nextOpen = (r: Row) => r.visits.find((v) => !v.doneOn) ?? null;
 

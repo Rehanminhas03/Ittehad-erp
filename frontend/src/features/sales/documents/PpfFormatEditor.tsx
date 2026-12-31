@@ -79,7 +79,7 @@ export function PpfFormatEditor({ dealer }: { dealer: Dealer }) {
       coverage: 'full_body',
       coverageDetails: null,
       protectionPackage: 'nenotek_prime',
-      filmBrand: 'Platinum',
+      filmBrand: 'Prime',
       finish: 'gloss',
       warrantyYears: null,
       installationDate: today,

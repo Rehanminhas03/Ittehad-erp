@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { DeliveryNote, DocumentTemplate, LeaveDocument, PpfDocument, QuotationDocument } from '../salesApi';
 import { PPF_COVERAGES, PPF_FINISHES, PPF_VOUCHER_FIELDS, ppfPackageText, type PpfVoucherField } from './labels';
+import { ppfTier } from './ppfPrices';
 
 /** Jetour Ittehad's logo ("JETOUR — Ittehad —"), which already carries the dealership's name. */
 const JETOUR_LOGO = '/logo/jetour-ittehad-logo.png';
@@ -1168,8 +1169,9 @@ export async function buildPpfPdf(f: PpfDocument): Promise<BuiltPdf> {
   // Coverage, the protection package (older vouchers: the panels written in), finish and film brand.
   const film = [
     labelOf(PPF_COVERAGES, f.coverage).replace(/ \(.*\)$/, ''),
-    ppfPackageText(f.protectionPackage, f.coverageDetails),
-    f.filmBrand,
+    ppfPackageText(f.protectionPackage, f.coverageDetails, f.filmBrand),
+    // Platinum with everything in it, Gold once anything is left out.
+    ppfTier(f.protectionPackage, f.filmBrand, f.coverageDetails) ? `${ppfTier(f.protectionPackage, f.filmBrand, f.coverageDetails)} package` : null,
     labelOf(PPF_FINISHES, f.finish),
   ]
     .filter((x, i, all) => !!x && all.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i)

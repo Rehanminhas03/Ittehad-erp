@@ -97,6 +97,7 @@ import {
   PpfSlotUpdateBody,
   PpfReceiveBody,
   PpfDoneBody,
+  PpfRoCloseBody,
   PpfSlotBookedSchema,
   PpfSlotsQuery,
   PpfSlotsSchema,
@@ -535,6 +536,47 @@ const ppfActions = new ApiRouter('/sales/ppf-forms', 'PPF form')
     body: PpfDoneBody.optional(),
     response: z.object({ ok: z.literal(true) }),
     handler: (ctx) => svc.markBayDone(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/bay-undone',
+    operationId: 'undoPpfBayDone',
+    summary: 'The PPF team undoes PPF done marked by mistake (not once the RO is closed or the car delivered)',
+    permission: P.ppfSlots,
+    params: IdParam,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.undoBayDone(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/ro-close',
+    operationId: 'closePpfRo',
+    summary: "The PPF team closes the RO after the PPF is done (payment not required); the salesperson's commission is made now",
+    permission: P.ppfSlots,
+    params: IdParam,
+    body: PpfRoCloseBody.optional(),
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.closePpfRo(ctx, ctx.params.id, ctx.body),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/ro-reopen',
+    operationId: 'reopenPpfRo',
+    summary: 'The PPF team undoes the RO close (its unpaid commission is voided; not once the car is delivered or the commission paid)',
+    permission: P.ppfSlots,
+    params: IdParam,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.reopenPpfRo(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'post',
+    path: '/:id/delivery-undo',
+    operationId: 'undoPpfDelivery',
+    summary: 'The PPF team undoes a delivery marked by mistake (the RO and the commission stay)',
+    permission: P.ppfSlots,
+    params: IdParam,
+    response: z.object({ ok: z.literal(true) }),
+    handler: (ctx) => svc.undoPpfDelivery(ctx, ctx.params.id),
   })
   .route({
     method: 'post',

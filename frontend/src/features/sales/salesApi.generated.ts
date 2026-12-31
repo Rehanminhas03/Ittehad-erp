@@ -399,6 +399,41 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["PPF form"],
       }),
+      undoPpfBayDone: build.mutation<
+        UndoPpfBayDoneApiResponse,
+        UndoPpfBayDoneApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/bay-undone`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      closePpfRo: build.mutation<ClosePpfRoApiResponse, ClosePpfRoApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/ro-close`,
+          method: "POST",
+          body: queryArg.ppfRoClose,
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      reopenPpfRo: build.mutation<ReopenPpfRoApiResponse, ReopenPpfRoApiArg>({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/ro-reopen`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
+      undoPpfDelivery: build.mutation<
+        UndoPpfDeliveryApiResponse,
+        UndoPpfDeliveryApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/sales/ppf-forms/${queryArg.id}/delivery-undo`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PPF form"],
+      }),
       undoPpfBayReceived: build.mutation<
         UndoPpfBayReceivedApiResponse,
         UndoPpfBayReceivedApiArg
@@ -3022,6 +3057,31 @@ export type MarkPpfBayDoneApiArg = {
   id: number;
   ppfDone: PpfDone;
 };
+export type UndoPpfBayDoneApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type UndoPpfBayDoneApiArg = {
+  id: number;
+};
+export type ClosePpfRoApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type ClosePpfRoApiArg = {
+  id: number;
+  ppfRoClose: PpfRoClose;
+};
+export type ReopenPpfRoApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type ReopenPpfRoApiArg = {
+  id: number;
+};
+export type UndoPpfDeliveryApiResponse = /** status 200 Success */ {
+  ok: true;
+};
+export type UndoPpfDeliveryApiArg = {
+  id: number;
+};
 export type UndoPpfBayReceivedApiResponse = /** status 200 Success */ {
   ok: true;
 };
@@ -5384,6 +5444,8 @@ export type PpfCar = {
   bayReceivedOn: string | null;
   bayReceivedByName: string | null;
   bayDoneOn: string | null;
+  roClosedOn: string | null;
+  roClosedByName: string | null;
   side: ("sales" | "ppf" | null) | null;
   maxPerSide: number;
   delivery: {
@@ -5419,6 +5481,9 @@ export type PpfReceive = {
 };
 export type PpfDone = {
   finishedOn?: string | null;
+};
+export type PpfRoClose = {
+  closedOn?: string | null;
 };
 export type PpfSlots = {
   canManage: boolean;
@@ -7462,6 +7527,10 @@ export const {
   useMarkPpfHandoverReceivedMutation,
   useMarkPpfBayReceivedMutation,
   useMarkPpfBayDoneMutation,
+  useUndoPpfBayDoneMutation,
+  useClosePpfRoMutation,
+  useReopenPpfRoMutation,
+  useUndoPpfDeliveryMutation,
   useUndoPpfBayReceivedMutation,
   useListPpfSlotsQuery,
   useLazyListPpfSlotsQuery,

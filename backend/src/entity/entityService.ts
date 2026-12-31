@@ -141,12 +141,13 @@ export class EntityService {
     }
     const dir = raw(sortSpec.startsWith('-') ? 'desc' : 'asc');
 
+    // Rows without a value for the sort column (no date yet) come last, either way.
     // The page and the total in one round trip (the window count is taken before LIMIT). Only a page
     // past the end has no row to carry it, so count separately then.
     const page = await query<{ id: number; total: number }>(
       ctx.tx,
       sql`select ${this.col('id')} as id, count(*) over ()::int as total from ${config.table} where ${where}
-           order by ${this.col(sortKey)} ${dir}, ${this.col('id')} ${dir}
+           order by ${this.col(sortKey)} ${dir} nulls last, ${this.col('id')} ${dir}
            limit ${q.pageSize} offset ${offsetOf(q)}`,
     );
     const total = page.length

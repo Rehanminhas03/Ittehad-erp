@@ -1650,6 +1650,10 @@ model PpfForm {
   bayStatus         String?    @map("bay_status")
   receivedOn        DateTime?  @map("received_on") @db.Date
   finishedOn        DateTime?  @map("finished_on") @db.Date
+  /// The PPF team closed the RO (after the PPF is done): the salesperson's commission is earned on this day.
+  roClosedOn        DateTime?  @map("ro_closed_on") @db.Date
+  roClosedAt        DateTime?  @map("ro_closed_at") @db.Timestamptz(6)
+  roClosedById      BigInt?    @map("ro_closed_by_id")
   installationDate  DateTime?  @map("installation_date") @db.Date
   /// Which salesperson gave the car (typed; the voucher may be made by the PPF team).
   salespersonName   String?    @map("salesperson_name")

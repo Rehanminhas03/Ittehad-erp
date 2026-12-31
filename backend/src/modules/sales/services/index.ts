@@ -15,7 +15,7 @@ export { deliverPpfCar, listPpfDeliveries, markPpfMaintenance } from './ppfDeliv
 export { listPpfCommission, payPpfCommission, ppfCommissionHistory, reversePpfCommission } from './ppfCommission';
 export { listReferrers } from './referrers';
 export { addPpfPayment, getPpfPayments, removePpfPayment } from './ppfPayments';
-export { addPpfPhoto, getPpfCar, getPpfPhoto, markBayReceived, markHandoverReceived, markBayDone, undoBayReceived, removePpfPhoto } from './ppfCar';
+export { addPpfPhoto, getPpfCar, getPpfPhoto, markBayReceived, markHandoverReceived, markBayDone, undoBayReceived, undoBayDone, closePpfRo, reopenPpfRo, undoPpfDelivery, removePpfPhoto } from './ppfCar';
 export { addAccessoryPayment, addAccessoryStock, convertAccessoryEstimate, listAccessoryStock, removeAccessoryPayment, createAccessory, createAccessoryVoucher, getAccessoryVoucher, listAccessories, listAccessoryVouchers, updateAccessory, updateAccessoryVoucher } from './accessories';
 export { lookupCustomers } from './customerLookup';
 export { bookPpfSlot, cancelPpfSlot, openPpfDay, finishPpfSlot, listPpfSlots, receivePpfSlot, unreceivePpfSlot, updatePpfSlot } from './ppfSlots';

@@ -1,6 +1,7 @@
 /**
- * The salesperson's commission on PPF sold. One record per voucher (sales.ppf_commission), made when the car is delivered
- * to the customer: its month is the delivery's and its amount follows the rates of that day (../ppfCommissionRules). It
+ * The salesperson's commission on PPF sold. One record per voucher (sales.ppf_commission), made when the PPF team closes the
+ * RO (vouchers delivered before RO closing existed: at the delivery). Its month is that day's and its amount follows the rates
+ * of that day (../ppfCommissionRules); the column delivered_on holds that day. Reopening the RO voids an unpaid commission. It
  * belongs to the voucher's Sales Executive. Unpaid until Accounts, the Sales Manager or the System Admin mark it paid; a
  * correction of the voucher changes an unpaid commission, never a paid one. Only the System Admin takes a payment back.
  * Every payment and reversal stays in sales.ppf_commission_payment. Before the delivery the commission is only expected.
@@ -81,11 +82,13 @@ async function balances(ctx: Pick<EntityCtx, 'tx'>, forms: Row[]) {
  * Executive was corrected). A paid one is never touched. The caller holds the voucher's row lock.
  */
 export async function syncPpfCommission(ctx: LedgerCtx, formId: number): Promise<CommissionRow | null> {
-  const delivery = await ctx.tx.ppfDelivery.findUnique({ where: { ppfFormId: formId }, select: { deliveredOn: true } });
-  if (!delivery) return null;
+  const form = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId } });
+  // Earned when the RO is closed; a voucher delivered before RO closing existed, at its delivery.
+  const delivery = form.roClosedOn ? null : await ctx.tx.ppfDelivery.findUnique({ where: { ppfFormId: formId }, select: { deliveredOn: true } });
+  const earnedOn = form.roClosedOn ? day(form.roClosedOn) : delivery ? day(delivery.deliveredOn) : null;
+  if (!earnedOn) return null;
   const existing = await ctx.tx.ppfCommission.findUnique({ where: { ppfFormId: formId } });
   if (existing?.status === 'paid') return existing;
-  const form = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId } });
   const [holder] = await ppfCommissionHolders(ctx, [form]);
   const dealershipId = Number(form.dealershipId);
   const entry = (id: number, action: string, changes: unknown) => ctx.audit({ entityType: ENTITY, entityId: id, action, dealershipId, branchId: null, changes });
@@ -97,7 +100,7 @@ export async function syncPpfCommission(ctx: LedgerCtx, formId: number): Promise
     await entry(Number(existing.id), 'remove', { formNo: form.formNo, reason: 'The Sales Executive does not earn commission' });
     return null;
   }
-  const deliveredOn = day(delivery.deliveredOn);
+  const deliveredOn = earnedOn;
   const next = {
     salespersonName: holder!.name,
     salespersonId: holder!.userId,
@@ -120,6 +123,27 @@ export async function syncPpfCommission(ctx: LedgerCtx, formId: number): Promise
   return row;
 }
 
+/**
+ * The RO is reopened: its commission is voided (taken off the list; the audit log keeps what it was). Not once money was
+ * recorded as paid on it: the System Admin settles that first.
+ */
+export async function voidPpfCommission(ctx: LedgerCtx, formId: number, reason: string) {
+  const c = await ctx.tx.ppfCommission.findUnique({ where: { ppfFormId: formId } });
+  if (!c) return;
+  if (c.status === 'paid' || (await ctx.tx.ppfCommissionPayment.findFirst({ where: { ppfCommissionId: c.id }, select: { id: true } }))) {
+    throw conflict('The commission on this voucher is already paid (or was paid and taken back): the RO cannot be reopened. Ask the System Admin');
+  }
+  await ctx.tx.ppfCommission.delete({ where: { id: c.id } });
+  await ctx.audit({
+    entityType: ENTITY,
+    entityId: Number(c.id),
+    action: 'void',
+    dealershipId: Number(c.dealershipId),
+    branchId: null,
+    changes: { formNo: c.formNo, salesperson: c.salespersonName, earnedOn: day(c.deliveredOn), structure: c.structure, discount: money(c.discount), amount: money(c.amount), reason },
+  });
+}
+
 /** A voucher is being deleted: its commission goes with it, unless money was ever recorded as paid on it. */
 export async function dropPpfCommission(ctx: LedgerCtx, formId: number) {
   const c = await ctx.tx.ppfCommission.findUnique({ where: { ppfFormId: formId } });
@@ -136,8 +160,10 @@ export async function ppfCommissionOf(ctx: Pick<EntityCtx, 'tx'>, vouchers: Row[
   const ids = vouchers.map((v) => Number(v.id));
   const rows = ids.length ? await ctx.tx.ppfCommission.findMany({ where: { ppfFormId: { in: ids } } }) : [];
   const deliveries = ids.length ? await ctx.tx.ppfDelivery.findMany({ where: { ppfFormId: { in: ids } }, select: { ppfFormId: true, deliveredOn: true } }) : [];
+  const closed = ids.length ? await ctx.tx.ppfForm.findMany({ where: { id: { in: ids }, roClosedOn: { not: null } }, select: { id: true, roClosedOn: true } }) : [];
   const record = new Map(rows.map((r) => [Number(r.ppfFormId), r]));
-  const delivered = new Map(deliveries.map((d) => [Number(d.ppfFormId), day(d.deliveredOn)]));
+  // The day the commission is earned: the RO closed, or (before RO closing existed) the delivery.
+  const delivered = new Map([...deliveries.map((d) => [Number(d.ppfFormId), day(d.deliveredOn)] as const), ...closed.map((f) => [Number(f.id), day(f.roClosedOn)] as const)]);
   const holders = await ppfCommissionHolders(ctx, vouchers);
   const today = pakistanToday();
   return vouchers.map((v, i) => {
@@ -189,7 +215,7 @@ export async function listPpfCommission(ctx: EntityCtx, q: z.output<typeof PpfCo
     const r = c.record;
     const unpaid = due.get(Number(f.id))!;
     const blocked = !c.deliveredOn
-      ? 'The car is not delivered yet'
+      ? 'The RO is not closed yet'
       : c.status === 'paid'
         ? null
         : !c.name

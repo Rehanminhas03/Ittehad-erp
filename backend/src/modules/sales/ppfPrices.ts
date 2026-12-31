@@ -19,6 +19,8 @@ const film = (price: number[], heatFilm = true): Film => ({ price, heatFilm });
 
 const FILMS: Record<string, Record<string, Film>> = {
   nenotek_prime: {
+    // Prime: the one Nanotek film now offered (the package, Platinum or Gold, follows what is left out).
+    prime: film([310000, 310000, 345000, 360000, 400000]),
     gold: film([285000, 285000, 315000, 330000, 370000], false),
     platinum: film([310000, 310000, 345000, 360000, 400000]),
   },
@@ -34,6 +36,8 @@ const LEFT_OUT: [RegExp, number[], 'heat' | null][] = [
   [/heat rejection/i, [25000, 25000, 31900, 41900, 46500], 'heat'],
   [/trim treat/i, [12500, 12500, 15000, 15000, 25000], null],
   [/rain coat/i, [2600, 2600, 3100, 3100, 3500], null],
+  // Nano Cool kept, but not on the roof (Crossover (Large) / SUV); never with the film itself left out.
+  [/on the roof/i, [0, 0, 0, 4000, 0], 'heat'],
 ];
 /** Which add-ons a voucher's note ("without …") leaves out, as a comparable key. */
 export const ppfLeftOutKey = (details: unknown) => {
@@ -48,5 +52,6 @@ export function ppfListPrice(car: string | null | undefined, coverage: string, p
   if (!f || type === undefined) return null;
   const d = details ?? '';
   if (!/^\s*without\b/i.test(d)) return f.price[type]!;
-  return f.price[type]! - LEFT_OUT.reduce((s, [re, price, kind]) => s + (re.test(d) && (kind !== 'heat' || f.heatFilm) ? price[type]! : 0), 0);
+  const noFilm = /heat rejection/i.test(d);
+  return f.price[type]! - LEFT_OUT.reduce((s, [re, price, kind]) => s + (re.test(d) && (kind !== 'heat' || f.heatFilm) && !(noFilm && re.source === 'on the roof') ? price[type]! : 0), 0);
 }

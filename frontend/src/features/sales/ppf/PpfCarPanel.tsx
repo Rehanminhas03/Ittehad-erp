@@ -15,6 +15,7 @@ import {
 import { DeliverCarButton, PpfMaintenanceSection } from './PpfDelivery';
 import { PpfPaymentButton } from './PpfPayments';
 import { ReceivedOnDialog, UndoReceivedButton } from './PpfReceive';
+import { ReopenRoButton, RoCloseButton, UndoDeliveryButton, UndoDoneButton } from './PpfWorkflow';
 
 type Photo = PpfCar['photos'][number];
 const SIDES = [
@@ -167,6 +168,7 @@ export function PpfCarPanel({ formId }: { formId: number }) {
     ['Received by the salesperson', car.salesReceivedAt ? `${formatDateTime(car.salesReceivedAt)}${car.salesReceivedByName ? ` · ${car.salesReceivedByName}` : ''}` : 'Not yet'],
     ['Received by the PPF team', car.bayReceivedOn ? `${formatDate(car.bayReceivedOn)}${car.bayReceivedByName ? ` · ${car.bayReceivedByName}` : ''}` : 'Not yet'],
     ['PPF done on', car.bayDoneOn ? formatDate(car.bayDoneOn) : 'Not yet'],
+    ['RO closed on', car.roClosedOn ? `${formatDate(car.roClosedOn)}${car.roClosedByName ? ` · ${car.roClosedByName}` : ''}` : 'Not yet'],
     ['Delivered to the customer', car.delivery ? `${formatDate(car.delivery.deliveredOn)}${car.delivery.byName ? ` · ${car.delivery.byName}` : ''}` : 'Not yet'],
     ...(car.delivery ? [['Delivery notes', car.delivery.note ?? '—'] as [string, string]] : []),
   ];
@@ -207,7 +209,7 @@ export function PpfCarPanel({ formId }: { formId: number }) {
                 Add pictures
               </Button>
               <span className="text-sm text-slate-600">{sending ?? `${mine} of ${car.maxPerSide} added by your side`}</span>
-              {car.side === 'ppf' && !car.delivery && !car.bayDoneOn && <UndoReceivedButton formId={formId} />}
+              {car.side === 'ppf' && !car.delivery && !car.bayDoneOn && !car.roClosedOn && <UndoReceivedButton formId={formId} />}
             </>
           )}
         </div>
@@ -229,8 +231,14 @@ export function PpfCarPanel({ formId }: { formId: number }) {
 
       <div className="mt-3 flex flex-wrap gap-2">
         <PpfPaymentButton formId={formId} />
+        {/* Received → PPF done → RO Close (the commission) → delivered to the customer; each step can be undone. */}
         {car.side === 'ppf' && !!car.bayReceivedOn && !car.bayDoneOn && !car.delivery && <Button onClick={() => setAskDone(true)}>PPF done (car ready)</Button>}
-        {car.side === 'ppf' && !!car.bayDoneOn && !car.delivery && <DeliverCarButton ppfFormId={formId} />}
+        {car.side === 'ppf' && !!car.bayDoneOn && !car.roClosedOn && !car.delivery && <RoCloseButton formId={formId} doneOn={car.bayDoneOn} />}
+        {car.side === 'ppf' && !!car.roClosedOn && !!car.bayReceivedOn && !car.delivery && <DeliverCarButton ppfFormId={formId} />}
+        {car.side === 'ppf' && !!car.bayDoneOn && !car.roClosedOn && !car.delivery && <UndoDoneButton formId={formId} />}
+        {car.side === 'ppf' && !!car.roClosedOn && !car.delivery && <ReopenRoButton formId={formId} />}
+        {car.side === 'ppf' && !!car.delivery && <UndoDeliveryButton formId={formId} />}
+        {!!car.delivery && <span className="self-center text-sm font-medium text-green-700">✓ Completed</span>}
       </div>
 
       {SIDES.map(({ key, title }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ppfListPrice, ppfTypeOfModel } from './ppfPrices';
+import { ppfListPrice, ppfTier, ppfTypeOfModel } from './ppfPrices';
 
 describe('PPF price list', () => {
   it('knows the type of each Jetour and Hyundai model', () => {
@@ -17,6 +17,21 @@ describe('PPF price list', () => {
     expect(off).toEqual([25000, 25000, 31900, 41900, 46500]);
     // Gold never had it, so there is nothing to take off.
     expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Gold', true)).toBe(330000);
+  });
+  it('takes 4,000 off for Nano Cool without the roof on a Crossover (Large) / SUV', () => {
+    expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Platinum', ['roof'])).toBe(356000);
+    // Not on top of leaving the film out, and not where the list has no roof price.
+    expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Platinum', ['heat', 'roof'])).toBe(318100);
+    expect(ppfListPrice('crossover', 'full_body', 'nenotek_prime', 'Platinum', ['roof'])).toBe(345000);
+  });
+  it('names the package: Platinum with everything, Gold once anything is left out', () => {
+    expect(ppfListPrice('suv', 'full_body', 'nenotek_prime', 'Prime')).toBe(360000);
+    expect(ppfTier('nenotek_prime', 'Prime', null)).toBe('Platinum');
+    expect(ppfTier('proskin_platinum', 'Hyper', 'without heat rejection film (Nano Cool)')).toBe('Gold');
+    expect(ppfTier('proskin_platinum', 'Ultra', 'without Trim Treat, Rain Coat')).toBe('Gold');
+    expect(ppfTier('proskin_platinum', 'Ultra', 'without heat rejection film (Nano Cool), Trim Treat, Rain Coat')).toBe('Silver');
+    // Older vouchers keep what was chosen on them.
+    expect(ppfTier('nenotek_prime', 'Gold', null)).toBe('Gold');
   });
   it('leaves the rest to be typed', () => {
     expect(ppfListPrice('sedan', 'full_body', 'XPEL', '')).toBeNull();

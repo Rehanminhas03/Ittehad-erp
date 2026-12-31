@@ -1261,7 +1261,8 @@ export const ppfFormEntity: EntityConfig = {
     // The Sales executive shown on the list (a login, or a name typed by the PPF team).
     executive: { key: 'salespersonName', schema: z.string().trim().min(1).max(120), where: (v: unknown) => sql`${ppfExecutiveSql} = upper(trim(${v}::text))` },
   },
-  sort: { default: '-createdAt', keys: ['createdAt', 'updatedAt', 'formNo', 'installationDate', 'totalAmount'] },
+  // In the order the cars come to the PPF bay (latest bay day first).
+  sort: { default: '-startDate', keys: ['createdAt', 'updatedAt', 'formNo', 'startDate', 'installationDate', 'totalAmount'] },
   hooks: {
     // Deleting a voucher frees its PPF bay day (the booking is cancelled); its payments, photos and delivery go with it.
     beforeDelete: async (ctx, row) => {

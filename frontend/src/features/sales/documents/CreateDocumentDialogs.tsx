@@ -28,10 +28,10 @@ import { CustomerSearch, type FoundCustomer } from '../components/CustomerSearch
 import { PpfSlotPicker } from '../ppf/PpfSlotPicker';
 import { PPF_COMMISSION_CLAUSE } from '../commission/clause';
 import { commissionFor } from '../commission/ppfCommissionView';
-import { PPF_COVERAGES, PPF_FINISHES, PPF_PACKAGES } from './labels';
+import { PPF_PACKAGES } from './labels';
 import { isCnicOrNtn } from './labels';
 import { addOnsTotal, filledAddOns, type PpfAddOn, PpfAddOnsInput } from './PpfAddOnsInput';
-import { filmOf, leftOutText, PPF_FILMS, PPF_INCLUDED, PPF_LEFT_OUT_PRICE, PPF_OPTIONAL, PPF_VEHICLE_TYPES, ppfListPrice, ppfTypeOfModel, type PpfOptional, type PpfVehicleType } from './ppfPrices';
+import { filmOf, leftOutText, PPF_FILM_CHOICES, ppfTier, PPF_INCLUDED, PPF_LEFT_OUT_PRICE, PPF_OPTIONAL, PPF_VEHICLE_TYPES, ppfListPrice, ppfTypeOfModel, type PpfOptional, type PpfVehicleType } from './ppfPrices';
 
 /** Jetour's usual tentative delivery period (its quotations print a sentence, not a number of days). */
 const P_QUOTATIONS_CREATE = 'sales.quotations.create';
@@ -477,7 +477,9 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
   // Nano Cool is left out only of a package that has it (not Gold).
   const chosenFilm = filmOf(v.protectionPackage, v.filmBrand);
   const included = v.coverage === 'full_body' ? chosenFilm : undefined;
-  const effectiveOut = leftOut.filter((k) => k !== 'heat' || !!included?.nanoCool);
+  const roofPriced = !!vehicleType && !!PPF_LEFT_OUT_PRICE.roof[vehicleType as PpfVehicleType];
+  // The roof only counts while Nano Cool itself is kept, and only for a type the list prices it for.
+  const effectiveOut = leftOut.filter((k) => (k !== 'heat' && k !== 'roof') || (!!included?.nanoCool && (k === 'heat' || (roofPriced && !leftOut.includes('heat')))));
   const listPrice = ppfListPrice(vehicleType, v.coverage, v.protectionPackage, v.filmBrand, effectiveOut);
   useEffect(() => {
     if (listPrice !== null) {
@@ -521,8 +523,6 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
     if (!v.customerAddress.trim()) missing.customerAddress = 'Enter the address';
     if (!isCnicOrNtn(v.customerCnic)) missing.customerCnic = 'Enter a CNIC (13 digits) or an NTN (7 or 8 digits)';
     if (!v.protectionPackage.trim()) missing.protectionPackage = 'Choose the film brand';
-    if (!v.coverage.trim()) missing.coverage = 'Choose the coverage';
-    if (!v.finish.trim()) missing.finish = 'Choose the finish';
     if (!v.amount.trim()) missing.amount = 'Enter the PPF price';
     if (typedAgain) missing[ppfTeam ? 'salespersonName' : 'referredBy'] = 'This name is already in the list. Select it from the list';
     if (filledAddOns(addOns).some((a) => !a.name || !a.amount)) missing.addOns = 'Give each add-on a name and a price';
@@ -690,12 +690,6 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             <Input id={`ppf-extra-${i}`} value={extra[name] ?? ''} onChange={(e) => setExtra((x) => ({ ...x, [name]: e.target.value }))} />
           </Field>
         ))}
-        <Field label="Coverage" htmlFor="ppf-coverage" required error={errors.coverage}>
-          <SelectOrType id="ppf-coverage" value={v.coverage} onChange={(coverage) => setV((s) => ({ ...s, coverage }))} options={PPF_COVERAGES} invalid={!!errors.coverage} typePlaceholder="Type the coverage" />
-        </Field>
-        <Field label="Finish" htmlFor="ppf-finish" error={errors.finish}>
-          <SelectOrType id="ppf-finish" value={v.finish} onChange={(finish) => setV((s) => ({ ...s, finish }))} options={PPF_FINISHES} invalid={!!errors.finish} typePlaceholder="Type the finish" maxLength={40} />
-        </Field>
         <Field label="Vehicle type" htmlFor="ppf-type" hint={ppfTypeOfModel(modelName) ? `Set from the model (${modelName})` : 'From the price list: chooses the price'}>
           <Select id="ppf-type" disabled={!!ppfTypeOfModel(modelName)} value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
             <option value="">Choose the vehicle type…</option>
@@ -706,12 +700,16 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             ))}
           </Select>
         </Field>
-        <Field label="Film brand" htmlFor="ppf-package" required error={errors.protectionPackage}>
+        <Field label="Film brand" htmlFor="ppf-package" required error={errors.protectionPackage} hint={chosenFilm ? `${chosenFilm.years} years warranty · ${chosenFilm.finish === 'matte' ? 'Matte' : 'Gloss'} finish` : undefined}>
           <SelectOrType
             id="ppf-package"
-            value={v.protectionPackage}
-            onChange={(protectionPackage) => setV((s) => ({ ...s, protectionPackage, filmBrand: PPF_PACKAGES.some((p) => p.value === protectionPackage) ? '' : s.filmBrand }))}
-            options={PPF_PACKAGES}
+            // One choice: the brand and its film ("Nanotek Prime", "ProSkin Hyper", …), or a brand typed by hand.
+            value={listed ? `${v.protectionPackage}|${v.filmBrand}` : v.protectionPackage}
+            onChange={(choice) => {
+              const [pkg, name] = PPF_FILM_CHOICES.some((c) => c.value === choice) ? choice.split('|') : [choice, ''];
+              setV((s) => ({ ...s, coverage: 'full_body', protectionPackage: pkg!, filmBrand: name!, finish: filmOf(pkg!, name!)?.finish ?? 'gloss' }));
+            }}
+            options={PPF_FILM_CHOICES}
             invalid={!!errors.protectionPackage}
             placeholder="Choose the film brand…"
             otherLabel="Custom (type it)"
@@ -719,18 +717,11 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
             maxLength={200}
           />
         </Field>
-        <Field label="Protection package" htmlFor="ppf-brand" hint={chosenFilm ? `${chosenFilm.years} years warranty` : undefined}>
-          <SelectOrType
-            // A new package starts its film list afresh.
-            key={listed ? v.protectionPackage : 'typed'}
-            id="ppf-brand"
-            value={v.filmBrand}
-            onChange={(filmBrand) => setV((s) => ({ ...s, filmBrand, finish: filmOf(s.protectionPackage, filmBrand)?.finish ?? s.finish }))}
-            options={(v.protectionPackage === 'nenotek_prime' || v.protectionPackage === 'proskin_platinum' ? PPF_FILMS[v.protectionPackage] : Object.values(PPF_FILMS).flat()).map((f) => ({ value: f.name, label: f.name }))}
-            placeholder="Choose the package…"
-            typePlaceholder="Type the package"
-          />
-        </Field>
+        {included && (
+          <Field label="Protection package" htmlFor="ppf-tier" hint="Platinum with everything ticked below; Gold with some left out; Silver with all of them left out">
+            <Input id="ppf-tier" readOnly className="bg-slate-100 font-semibold" value={ppfTier(v.protectionPackage, v.filmBrand, leftOutText(effectiveOut)) ?? ""} />
+          </Field>
+        )}
         {included && (
           <fieldset className="sm:col-span-2">
             <legend className="mb-1 text-sm font-medium text-slate-700">Included in this package</legend>
@@ -739,7 +730,7 @@ export function PpfDialog({ lead, dealershipId: dealer, open, onClose, onCreated
                 <Checkbox key={name} label={name} checked disabled readOnly />
               ))}
               {PPF_OPTIONAL.map((o) =>
-                o.key === 'heat' && !included.nanoCool ? (
+                o.key === 'roof' && (!included.nanoCool || !roofPriced || leftOut.includes('heat')) ? null : o.key === 'heat' && !included.nanoCool ? (
                   <Checkbox key={o.key} label={`${o.label}: not in Gold`} checked={false} disabled readOnly />
                 ) : (
                   <Checkbox

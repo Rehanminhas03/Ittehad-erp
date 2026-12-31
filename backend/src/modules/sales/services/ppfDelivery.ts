@@ -12,7 +12,6 @@ import { addDays, pakistanToday } from '../../../lib/dates';
 import type { z } from '../../../lib/zod';
 import { SalesPerm as P } from '../permissions';
 import type { PpfDeliverBody, PpfMaintenanceBody } from '../schemas';
-import { syncPpfCommission } from './ppfCommission';
 import { ppfBalance } from './ppfPayments';
 
 export const PPF_MAINTENANCE_DAYS = [10, 30] as const;
@@ -44,7 +43,7 @@ export async function deliverPpfCar(ctx: EntityCtx, input: z.output<typeof PpfDe
   let slot = input.bookingId ? await ctx.tx.ppfSlot.findUnique({ where: { id: input.bookingId } }) : null;
   if (input.bookingId && (!slot || slot.cancelledAt || slot.blocked)) throw notFound('Booking not found');
   const formId = input.ppfFormId ?? (slot?.ppfFormId ? Number(slot.ppfFormId) : null);
-  const form = formId ? await ctx.tx.ppfForm.findUnique({ where: { id: formId }, select: { id: true, dealershipId: true, receivedOn: true, finishedOn: true } }) : null;
+  const form = formId ? await ctx.tx.ppfForm.findUnique({ where: { id: formId }, select: { id: true, dealershipId: true, receivedOn: true, finishedOn: true, roClosedOn: true } }) : null;
   if (formId && !form) throw notFound('PPF voucher not found');
   if (!slot && formId) slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null } });
   const dealershipId = Number(form?.dealershipId ?? slot!.dealershipId);
@@ -56,6 +55,9 @@ export async function deliverPpfCar(ctx: EntityCtx, input: z.output<typeof PpfDe
   const deliveredOn = input.deliveredOn ?? today;
   if (deliveredOn > today) throw path('The delivery date cannot be in the future');
   if (deliveredOn < day(received)) throw path('The delivery date cannot be before the car was received');
+  // A voucher's car is delivered after its RO is closed (the commission is earned at the RO close).
+  if (form && !form.roClosedOn) throw conflict('Close the RO first: the car is delivered to the customer after its RO is closed');
+  if (form?.roClosedOn && deliveredOn < day(form.roClosedOn)) throw path('The delivery date cannot be before the RO was closed');
   const either = [...(formId ? [{ ppfFormId: formId }] : []), ...(slot ? [{ ppfSlotId: slot.id }] : [])];
   if (formId) {
     // The voucher and its payments stay as they are until the delivery is saved (the same lock as adding a payment).
@@ -87,8 +89,6 @@ export async function deliverPpfCar(ctx: EntityCtx, input: z.output<typeof PpfDe
     branchId: null,
     changes: { deliveredOn, note: input.note || null },
   });
-  // The salesperson's commission is earned now, in the month of the delivery.
-  if (formId) await syncPpfCommission(ctx, formId);
   return { id: Number(row.id) };
 }
 

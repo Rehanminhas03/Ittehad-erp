@@ -4,6 +4,7 @@ import { Button, ErrorState, PageHeader, Section, Spinner } from '@/shared/compo
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate } from '@/shared/lib';
 import { PPF_COVERAGES, PPF_FINISHES, ppfLabel, ppfPackageText } from '../documents/labels';
+import { ppfTier } from '../documents/ppfPrices';
 import { P } from '../permissions';
 import { useCancelPpfSlotMutation, useFinishPpfSlotMutation, useGetPpfFormQuery, useListPpfSlotsQuery } from '../salesApi';
 import { dayTone } from './PpfDayList';
@@ -122,9 +123,9 @@ export default function PpfSlotDayPage() {
                 <Row label="Address" value={form.customerAddress} />
                 <Row label="PBO / CBO no." value={form.pboNo} />
                 <Row label="Coverage" value={ppfLabel(PPF_COVERAGES, form.coverage)} />
-                <Row label="Film brand" value={ppfPackageText(form.protectionPackage, form.coverageDetails)} />
+                <Row label="Film brand" value={ppfPackageText(form.protectionPackage, form.coverageDetails, form.filmBrand)} />
                 <Row label="Finish" value={ppfLabel(PPF_FINISHES, form.finish)} />
-                <Row label="Protection package" value={form.filmBrand} />
+                <Row label="Protection package" value={ppfTier(form.protectionPackage, form.filmBrand, form.coverageDetails)} />
                 <Row label="Amount" value={`PKR ${Number(form.amount).toLocaleString('en-GB')}`} />
                 <Row label="Discount" value={`PKR ${Number(form.discount).toLocaleString('en-GB')}`} />
                 {form.addOns.map((a, i) => (

@@ -289,6 +289,7 @@ export async function unreceivePpfSlot(ctx: EntityCtx, id: number) {
   if (slot.finishedOn) throw conflict('The work on this car is already done: the received mark cannot be undone');
   const delivered = await ctx.tx.ppfDelivery.findFirst({ where: { OR: [{ ppfSlotId: slot.id }, ...(slot.ppfFormId ? [{ ppfFormId: slot.ppfFormId }] : [])] }, select: { id: true } });
   if (delivered) throw conflict('The car is already delivered to the customer: the received mark cannot be undone');
+  if (slot.ppfFormId && (await ctx.tx.ppfForm.findFirst({ where: { id: slot.ppfFormId, roClosedOn: { not: null } }, select: { id: true } }))) throw conflict('The RO is closed: reopen it first');
   await ctx.tx.ppfSlot.update({ where: { id }, data: { receivedOn: null } });
   if (slot.ppfFormId) {
     const form = await ctx.tx.ppfForm.update({ where: { id: slot.ppfFormId }, data: { bayStatus: 'booked', receivedOn: null, bayReceivedById: null }, select: { dealershipId: true } });

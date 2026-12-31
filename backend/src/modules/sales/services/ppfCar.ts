@@ -14,6 +14,10 @@ import { ppfForms } from '../entities';
 import { SalesPerm as P } from '../permissions';
 import type { PpfDoneBody, PpfPhotoBody, PpfReceiveBody } from '../schemas';
 import { finishPpfSlot, receivedDay, receivePpfSlot, unreceivePpfSlot } from './ppfSlots';
+import { syncPpfCommission, voidPpfCommission } from './ppfCommission';
+import { query } from '../../../db/client';
+import { sql } from '../../../db/sql';
+import type { PpfRoCloseBody } from '../schemas';
 import { pakistanToday } from '../../../lib/dates';
 import { deliveryView } from './ppfDelivery';
 
@@ -57,12 +61,12 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
   const { team, sales } = await open(ctx, formId);
   const f = await ctx.tx.ppfForm.findUniqueOrThrow({
     where: { id: formId },
-    select: { handoverOn: true, handoverNote: true, salesReceivedAt: true, salesReceivedById: true, bayStatus: true, receivedOn: true, bayReceivedById: true, finishedOn: true },
+    select: { handoverOn: true, handoverNote: true, salesReceivedAt: true, salesReceivedById: true, bayStatus: true, receivedOn: true, bayReceivedById: true, finishedOn: true, roClosedOn: true, roClosedById: true },
   });
   const photos = await ctx.tx.ppfPhoto.findMany({ where: { ppfFormId: formId }, orderBy: [{ id: 'asc' }] });
   const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
   const delivery = await ctx.tx.ppfDelivery.findFirst({ where: { OR: [{ ppfFormId: formId }, ...(slot ? [{ ppfSlotId: slot.id }] : [])] } });
-  const ids = [delivery?.createdById, f.salesReceivedById, f.bayReceivedById, ...photos.map((p) => p.createdById)].filter((x) => x != null).map(Number);
+  const ids = [delivery?.createdById, f.salesReceivedById, f.bayReceivedById, f.roClosedById, ...photos.map((p) => p.createdById)].filter((x) => x != null).map(Number);
   const users = ids.length ? await ctx.tx.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, fullName: true } }) : [];
   const name = new Map(users.map((u) => [Number(u.id), u.fullName]));
   const by = (id: unknown) => (id == null ? null : (name.get(Number(id)) ?? null));
@@ -74,6 +78,8 @@ export async function getPpfCar(ctx: EntityCtx, formId: number) {
     bayReceivedOn: f.receivedOn ? String(f.receivedOn).slice(0, 10) : null,
     bayReceivedByName: by(f.bayReceivedById),
     bayDoneOn: f.finishedOn ? String(f.finishedOn).slice(0, 10) : null,
+    roClosedOn: f.roClosedOn ? String(f.roClosedOn).slice(0, 10) : null,
+    roClosedByName: by(f.roClosedById),
     side: team ? ('ppf' as const) : sales ? ('sales' as const) : null,
     maxPerSide: PPF_PHOTOS_PER_SIDE,
     delivery: delivery ? { id: Number(delivery.id), ...deliveryView(delivery, by(delivery.createdById)) } : null,
@@ -179,13 +185,84 @@ export async function markBayDone(ctx: EntityCtx, formId: number, input: z.infer
 export async function undoBayReceived(ctx: EntityCtx, formId: number) {
   const { form, team } = await open(ctx, formId);
   if (!team) throw forbidden('Only the PPF team undoes the received mark');
-  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true, finishedOn: true } });
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true, finishedOn: true, roClosedOn: true } });
   if (!f.receivedOn) throw conflict('The car is not marked received');
+  if (f.roClosedOn) throw conflict('The RO is closed: reopen it first');
   const slot = await ctx.tx.ppfSlot.findFirst({ where: { ppfFormId: formId, cancelledAt: null }, select: { id: true } });
   if (slot) return unreceivePpfSlot(ctx, Number(slot.id));
   if (f.finishedOn) throw conflict('The work on this car is already done: the received mark cannot be undone');
   if (await ctx.tx.ppfDelivery.findFirst({ where: { ppfFormId: formId }, select: { id: true } })) throw conflict('The car is already delivered to the customer: the received mark cannot be undone');
   await ctx.tx.ppfForm.update({ where: { id: formId }, data: { bayStatus: 'booked', receivedOn: null, bayReceivedById: null }, select: { id: true } });
   await audit(ctx, form, 'bay_unreceived', { bayStatus: { from: 'received', to: 'booked' } });
+  return { ok: true as const };
+}
+
+/** One change at a time on a voucher: the same lock as adding a payment or delivering the car. */
+async function lockForm(ctx: EntityCtx, formId: number) {
+  await ctx.tx.$executeRaw`select pg_advisory_xact_lock(${7002}::int, ${formId}::int)`;
+  await query(ctx.tx, sql`select id from sales.ppf_form where id = ${formId} for update`);
+}
+const delivered = (ctx: EntityCtx, formId: number) => ctx.tx.ppfDelivery.findFirst({ where: { ppfFormId: formId }, select: { id: true } });
+
+/** Undo "PPF done" marked by mistake: the car is back in the bay (received). Not once the RO is closed or the car delivered. */
+export async function undoBayDone(ctx: EntityCtx, formId: number) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team undoes PPF done');
+  await lockForm(ctx, formId);
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { receivedOn: true, finishedOn: true, roClosedOn: true } });
+  if (!f.finishedOn) throw conflict('The PPF is not marked done');
+  if (f.roClosedOn) throw conflict('The RO is closed: reopen it first');
+  if (await delivered(ctx, formId)) throw conflict('The car is already delivered to the customer: undo the delivery first');
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { bayStatus: f.receivedOn ? 'received' : 'booked', finishedOn: null }, select: { id: true } });
+  await ctx.tx.ppfSlot.updateMany({ where: { ppfFormId: formId, cancelledAt: null }, data: { finishedOn: null } });
+  await audit(ctx, form, 'bay_done_undone', { bayStatus: { from: 'done', to: f.receivedOn ? 'received' : 'booked' }, finishedOn: { from: String(f.finishedOn).slice(0, 10), to: null } });
+  return { ok: true as const };
+}
+
+/**
+ * The PPF team closes the RO once the PPF is done (payment is not required: it can be added in the same step). The
+ * salesperson's commission is made now, once (one per voucher), at the rates of the closing day.
+ */
+export async function closePpfRo(ctx: EntityCtx, formId: number, input: z.infer<typeof PpfRoCloseBody> = {}) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team closes the RO');
+  await lockForm(ctx, formId);
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { finishedOn: true, roClosedOn: true } });
+  if (f.roClosedOn) throw conflict('The RO is already closed');
+  if (!f.finishedOn) throw conflict('Mark the PPF done first');
+  const today = pakistanToday();
+  const on = input.closedOn || today;
+  if (on > today) throw validationError([{ in: 'body', path: 'closedOn', message: 'The RO close date cannot be in the future' }]);
+  if (on < String(f.finishedOn).slice(0, 10)) throw validationError([{ in: 'body', path: 'closedOn', message: 'The RO close date cannot be before the PPF was done' }]);
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { roClosedOn: new Date(`${on}T00:00:00Z`), roClosedAt: new Date(), roClosedById: ctx.access.userId }, select: { id: true } });
+  await audit(ctx, form, 'ro_closed', { roClosedOn: on });
+  await syncPpfCommission(ctx, formId);
+  return { ok: true as const };
+}
+
+/** Undo the RO close: its unpaid commission is voided. Not once the car is delivered, or its commission paid. */
+export async function reopenPpfRo(ctx: EntityCtx, formId: number) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team reopens the RO');
+  await lockForm(ctx, formId);
+  const f = await ctx.tx.ppfForm.findUniqueOrThrow({ where: { id: formId }, select: { roClosedOn: true } });
+  if (!f.roClosedOn) throw conflict('The RO is not closed');
+  if (await delivered(ctx, formId)) throw conflict('The car is already delivered to the customer: undo the delivery first');
+  await voidPpfCommission(ctx, formId, 'RO reopened');
+  await ctx.tx.ppfForm.update({ where: { id: formId }, data: { roClosedOn: null, roClosedAt: null, roClosedById: null }, select: { id: true } });
+  await audit(ctx, form, 'ro_reopened', { roClosedOn: { from: String(f.roClosedOn).slice(0, 10), to: null } });
+  return { ok: true as const };
+}
+
+/** Undo "Car delivered to the customer" marked by mistake. The RO stays closed and the commission stays. Not once a maintenance visit is recorded. */
+export async function undoPpfDelivery(ctx: EntityCtx, formId: number) {
+  const { form, team } = await open(ctx, formId);
+  if (!team) throw forbidden('Only the PPF team undoes a delivery');
+  await lockForm(ctx, formId);
+  const d = await ctx.tx.ppfDelivery.findFirst({ where: { ppfFormId: formId } });
+  if (!d) throw conflict('The car is not marked delivered');
+  if (d.firstDoneOn || d.secondDoneOn) throw conflict('A PPF maintenance visit is already recorded on this delivery: it cannot be undone');
+  await ctx.tx.ppfDelivery.delete({ where: { id: d.id } });
+  await audit(ctx, form, 'delivery_undone', { deliveredOn: String(d.deliveredOn).slice(0, 10), note: d.note });
   return { ok: true as const };
 }
