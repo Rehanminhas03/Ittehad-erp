@@ -1,5 +1,7 @@
 -- Sales orders and leads are numbered by month: JET-ITH-SO-2026-11007 (the 7th order of November), 12001 in December.
 -- The counter of each month lives in core.document_sequence under the year and month (202611).
+-- One explicit transaction: Prisma may commit each statement on its own, which would drop the ON COMMIT DROP tables before they are used.
+BEGIN;
 ALTER TABLE "sales"."lead" ADD COLUMN IF NOT EXISTS "lead_no" TEXT;
 
 -- Sales orders: the month of the order and the running number they already have (00007 raised in November becomes 11007).
@@ -30,3 +32,5 @@ INSERT INTO "core"."document_sequence" (dealership_id, doc_type, year, last_no)
 SELECT dealership_id, 'LD', y * 100 + m, max(rn) FROM _lead GROUP BY dealership_id, y, m
 ON CONFLICT (dealership_id, doc_type, year) DO UPDATE SET last_no = greatest("document_sequence".last_no, EXCLUDED.last_no);
 CREATE UNIQUE INDEX IF NOT EXISTS "lead_dealership_lead_no_uq" ON "sales"."lead" ("dealership_id", "lead_no") WHERE "lead_no" IS NOT NULL;
+
+COMMIT;
