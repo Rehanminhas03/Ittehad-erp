@@ -4,7 +4,7 @@ import { Badge, Button, Dialog, Field, Input, Section, Spinner, StatusBadge } fr
 import { usePermission, useToast } from '@/shared/hooks';
 import { apiFieldErrors, formatDate } from '@/shared/lib';
 import { P } from '../../../permissions';
-import { type SalesOrder, useAllocateVehicleMutation, useListAllocatableVehiclesQuery, useSetOrderVehicleMutation, useUpdateSalesOrderMutation } from '../../../salesApi';
+import { type SalesOrder, useAllocateVehicleMutation, useListAllocatableVehiclesQuery, useReleaseVehicleMutation, useSetOrderVehicleMutation, useUpdateSalesOrderMutation } from '../../../salesApi';
 
 /**
  * The vehicle for an order. The Admin allocates it by entering the chassis / engine number when
@@ -85,6 +85,7 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
   const perm = usePermission();
   const toast = useToast();
   const [save, { isLoading }] = useSetOrderVehicleMutation();
+  const [release, { isLoading: releasing }] = useReleaseVehicleMutation();
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   // The colour: changed when the customer asks for another one and the head office has changed it.
@@ -98,6 +99,16 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
   const canEdit = live && (perm.canIn(P.ordersUpdate, order.dealershipId, order.branchId) || perm.canIn(P.ordersAllocate, order.dealershipId, order.branchId));
 
   const canColour = live && perm.canIn(P.ordersUpdate, order.dealershipId, order.branchId);
+  // The Admin and the Managers take the car off the order (e.g. to convert it to another model); the Delivery Team does it under Logistics.
+  const canRelease = canColour && !!order.vehicleId && !perm.canIn(P.ordersAllocate, order.dealershipId, order.branchId);
+  const submitRelease = async () => {
+    try {
+      await release({ id: order.id }).unwrap();
+      toast.success('Vehicle released back to stock');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
   const submitColour = async () => {
     try {
       await saveColour({ id: order.id, salesOrderUpdate: { color: colour.trim() || null } }).unwrap();
@@ -144,6 +155,11 @@ export function OrderVehicle({ order }: { order: SalesOrder }) {
             {canEdit && !order.vehicleId && (
               <Button size="sm" onClick={() => setPicking(true)}>
                 Allocate from open stock
+              </Button>
+            )}
+            {canRelease && (
+              <Button size="sm" variant="secondary" loading={releasing} onClick={() => void submitRelease()}>
+                Release to stock
               </Button>
             )}
             {canEdit && (

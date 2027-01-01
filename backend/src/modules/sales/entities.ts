@@ -473,6 +473,18 @@ async function saveOrderParties(ctx: EntityCtx, row: Row, patch: Record<string, 
   if (row.leadId && Object.keys(details).length) await ctx.tx.lead.update({ where: { id: row.leadId as number }, data: { ...details, updatedById: ctx.access.userId }, select: { id: true } });
 }
 
+/** Converting an order to another model (T2 → T1): one of the dealership's own brand, and not while a car of another model is on the order. */
+async function assertOrderModelChange(ctx: EntityCtx, row: Row, modelId: number) {
+  await assertActiveModel(ctx, modelId);
+  const bad = (message: string) => validationError([{ in: 'body', path: 'modelId', message }]);
+  const brand = await brandOf(ctx, row.dealershipId as number);
+  const m = await ctx.tx.vehicleModel.findFirst({ where: { id: modelId }, select: { brand: true } });
+  if (m?.brand.toLowerCase() !== brand.toLowerCase()) throw bad(`Choose a ${brand} model`);
+  if (!row.vehicleId) return;
+  const car = await ctx.tx.vehicle.findFirst({ where: { id: row.vehicleId as number }, select: { modelId: true } });
+  if (car && Number(car.modelId) !== Number(modelId)) throw bad('A car of another model is allocated to this order: release it to stock first, then change the model');
+}
+
 export const salesOrderEntity: EntityConfig = {
   entityType: 'sales.order',
   module: 'sales',
@@ -679,7 +691,7 @@ export const salesOrderEntity: EntityConfig = {
         assertCanAssign(ctx, patch.salespersonId, P.ordersUpdate, target);
       }
       if (patch.customerId) await assertCustomerInDealership(ctx, patch.customerId as number, target.dealershipId);
-      if (patch.modelId) await assertActiveModel(ctx, patch.modelId as number);
+      if (patch.modelId && Number(patch.modelId) !== Number(row.modelId)) await assertOrderModelChange(ctx, row, patch.modelId as number);
       // A PBO number is used once per dealership (a cancelled order frees it).
       if (typeof patch.pboNo === 'string' && patch.pboNo.trim() && patch.pboNo !== row.pboNo) {
         const same = await ctx.tx.salesOrder.findFirst({

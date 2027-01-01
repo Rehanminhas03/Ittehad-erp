@@ -4,7 +4,7 @@ import { type FilerStatus, FilerStatusInput, filerLabel } from '../leads/compone
 import { z } from 'zod';
 import { Link } from 'react-router';
 import { SourceInvoice } from '@/features/accounts';
-import { useVehicleModelOptions, VEHICLE_STATUSES } from '@/features/crm';
+import { VEHICLE_STATUSES } from '@/features/crm';
 import { Badge, StatusBadge } from '@/shared/components/ui';
 import { isModuleEnabled } from '@/shared/config';
 import {
@@ -22,6 +22,7 @@ import {
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib';
 import { OnLeaseInput } from './components/OnLeaseInput';
 import { ExpectedDeliveryInput, formatExpectedDelivery, type ExpectedDeliveryValue } from './components/ExpectedDelivery';
+import { OrderModelSelect, OrderVariantSelect } from './components/OrderCar';
 import { OrderCancellation } from './components/OrderCancellation/OrderCancellation';
 import { OrderClearance } from './components/OrderClearance';
 import { OrderDelivery } from './components/OrderDelivery';
@@ -58,7 +59,8 @@ const commercial = {
   modelId: idField('Model'),
   variant: optionalText(80),
   color: optionalText(40),
-  unitPrice: money('Price'),
+  // Emptied when the car is changed to one without a listed price: never saved as 0.
+  unitPrice: money('Price').refine((v) => Number(v) > 0, 'Enter the price'),
   discount: money('Discount'),
   bookingAmount: money('Booking amount'),
   /** A month or a date (sent as expectedDeliveryDate + expectedDeliveryByMonth). */
@@ -267,8 +269,8 @@ export const orderView: EntityViewConfig<SalesOrder> = {
       { name: 'purchaseOrderNo', label: 'Purchase order no.', type: 'text', visible: (_perm, row) => !!(row as SalesOrder | undefined)?.leadId },
       { name: 'salespersonId', label: 'Salesperson', type: 'select', required: true, useOptions: useOrderSalespersonOptions },
       { name: 'referredBy', label: 'Referred by', type: 'custom', render: ({ id, value, onChange }) => <ReferredBySelect id={id} value={String(value ?? '')} onChange={onChange} /> },
-      { name: 'modelId', label: 'Model', type: 'select', required: true, useOptions: useVehicleModelOptions },
-      { name: 'variant', label: 'Variant', type: 'text' },
+      { name: 'modelId', label: 'Model', type: 'custom', required: true, hint: "Changing the model fills in the new car's variant and price", render: (p) => <OrderModelSelect {...p} /> },
+      { name: 'variant', label: 'Variant', type: 'custom', render: (p) => <OrderVariantSelect {...p} /> },
       {
         name: 'color',
         label: 'Colour',

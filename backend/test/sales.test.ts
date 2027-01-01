@@ -85,7 +85,7 @@ async function convert(who: Login, leadId: number, modelId: number) {
 }
 
 async function raiseOrder(s: Setup, leadId: number, over: Record<string, unknown> = {}) {
-  const res = await api.post(`/api/sales/leads/${leadId}/order`).set(bearer(s.admin.token)).send({ customerCnic: nextCnic(), pboNo: nextPbo(), unitPrice: '9500000', discount: '100000', ...over });
+  const res = await api.post(`/api/sales/leads/${leadId}/order`).set(bearer(s.admin.token)).send({ customerCnic: nextCnic(), pboNo: nextPbo(), filerStatus: 'active', unitPrice: '9500000', discount: '100000', ...over });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body;
 }
@@ -487,6 +487,28 @@ describe('sales orders (Admin)', () => {
     expect((await api.get(`/api/sales/leads/${leadId}`).set(bearer(s.sales1.token))).body.status).toBe('converted');
     // A new order can then be raised for it.
     await raiseOrder(s, leadId);
+  });
+
+  it("converts an order to another model of the dealership's brand (Admin and Manager), with its new total", async () => {
+    const s = await setup();
+    await owner.db.dealership.update({ where: { id: s.d.id }, data: { brand: 'Hyundai' } });
+    const model = async (brand: string, name: string) => (await owner.db.vehicleModel.findFirst({ where: { brand, name } })) ?? (await owner.db.vehicleModel.create({ data: { brand, name } }));
+    const elantra = await model('Hyundai', 'Elantra');
+    const jetour = await model('Jetour', 'T1');
+    const leadId = await newLead(s.sales1, s.d.id);
+    await convert(s.sales1, leadId, s.modelId);
+    const o = await raiseOrder(s, leadId);
+    const edit = (who: Login, body: Record<string, unknown>) => api.patch(`/api/sales/orders/${o.id}`).set(bearer(who.token)).send(body);
+
+    expect((await edit(s.admin, { modelId: jetour.id })).status).toBe(422);
+    const changed = await edit(s.admin, { modelId: elantra.id, variant: '1.6 GLS', unitPrice: '7000000' });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(changed.body).toMatchObject({ modelId: elantra.id, variant: '1.6 GLS', totalAmount: '6900000.00', bookingAmount: '500000.00' });
+    expect((await edit(s.manager, { modelId: s.modelId, unitPrice: '9500000' })).body.totalAmount).toBe('9400000.00');
+
+    // Not while a car of the ordered model is on the order.
+    await api.put(`/api/sales/orders/${o.id}/vehicle`).set(bearer(s.admin.token)).send({ vin: 'KMHJ381CONVERT1', engineNo: 'ECONVERT1' }).expect(200);
+    expect((await edit(s.admin, { modelId: elantra.id, unitPrice: '7000000' })).status).toBe(422);
   });
 });
 
