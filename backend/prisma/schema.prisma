@@ -344,7 +344,7 @@ model Customer {
   cnic              String?
   occupation        String?
   /// Tax filer status of the customer: 'active' (filer) or 'inactive' (non-filer); entered at conversion or by the Sales Admin.
-  filerStatus       String?           @map("filer_status")
+  filerStatus       String?            @map("filer_status")
   ntn               String?
   address           String?
   city              String?
@@ -444,6 +444,22 @@ model Dealership {
   jobCards              JobCard[]
   jobCardLines          JobCardLine[]
   visits                Visit[]
+  ppfSlots              PpfSlot[]
+  deliveryDocuments     DeliveryDocument[]
+  ppfPhotos             PpfPhoto[]
+  accessories           Accessory[]
+  accessoryVouchers     AccessoryVoucher[]
+  accessoryPayments     AccessoryPayment[]
+  orderCancellations    OrderCancellation[]
+  commissions           Commission[]
+  ppfDeliveries         PpfDelivery[]
+  ppfPayments           PpfPayment[]
+  accessoryStockEntries AccessoryStockEntry[]
+  emiPlans              EmiPlan[]
+  emiPayments           EmiPayment[]
+  vehicleSwaps          VehicleSwap[]
+  ppfCommissions        PpfCommission[]
+  ppfCommissionPayments PpfCommissionPayment[]
 
   @@index([accountingEntityId], map: "dealership_accounting_entity_id_index")
   @@index([createdById], map: "dealership_created_by_id_index")
@@ -770,6 +786,7 @@ model Vehicle {
   jobCards             JobCard[]
   vehicleSchedules     VehicleSchedule[]
   visit                Visit?
+  vehicleSwaps         VehicleSwap[]
 
   @@index([createdById], map: "vehicle_created_by_id_index")
   @@index([engineNo(ops: raw("gin_trgm_ops"))], map: "vehicle_engine_trgm", type: Gin)
@@ -821,6 +838,9 @@ model VehicleModel {
   salesOrders     SalesOrder[]
   vehicleVariants VehicleVariant[]
   scheduleItems   ScheduleItem[]
+  commissionRate  CommissionRate?
+  commissions     Commission[]
+  emiPlans        EmiPlan[]
 
   @@unique([brand, name], map: "vehicle_model_brand_name_unique")
   @@index([createdById], map: "vehicle_model_created_by_id_index")
@@ -913,17 +933,17 @@ model GoodsReceipt {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model GoodsReceiptLine {
-  id                  BigInt            @id @default(autoincrement())
-  dealershipId        BigInt            @map("dealership_id")
-  goodsReceiptId      BigInt            @map("goods_receipt_id")
-  purchaseOrderLineId BigInt?           @map("purchase_order_line_id")
-  partId              BigInt            @map("part_id")
-  quantity            Decimal           @db.Decimal(12, 2)
-  unitCost            Decimal           @map("unit_cost") @db.Decimal(14, 2)
-  amount              Decimal           @db.Decimal(14, 2)
-  dealership          Dealership        @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_dealership_id_dealership_id_fk")
-  goodsReceipt        GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_goods_receipt_id_goods_receipt_id_fk")
-  part                Part              @relation(fields: [partId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_part_id_part_id_fk")
+  id                  BigInt             @id @default(autoincrement())
+  dealershipId        BigInt             @map("dealership_id")
+  goodsReceiptId      BigInt             @map("goods_receipt_id")
+  purchaseOrderLineId BigInt?            @map("purchase_order_line_id")
+  partId              BigInt             @map("part_id")
+  quantity            Decimal            @db.Decimal(12, 2)
+  unitCost            Decimal            @map("unit_cost") @db.Decimal(14, 2)
+  amount              Decimal            @db.Decimal(14, 2)
+  dealership          Dealership         @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_dealership_id_dealership_id_fk")
+  goodsReceipt        GoodsReceipt       @relation(fields: [goodsReceiptId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_goods_receipt_id_goods_receipt_id_fk")
+  part                Part               @relation(fields: [partId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_part_id_part_id_fk")
   purchaseOrderLine   PurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_line_purchase_order_line_id_purchase_order_line_i")
 
   @@index([dealershipId], map: "goods_receipt_line_dealership_id_index")
@@ -1048,30 +1068,30 @@ model PartsRequest {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model PartsRequestLine {
-  id             BigInt       @id @default(autoincrement())
-  dealershipId   BigInt       @map("dealership_id")
-  partsRequestId BigInt       @map("parts_request_id")
-  partId         BigInt       @map("part_id")
-  partNo         String       @map("part_no")
-  description    String
-  quantity       Decimal      @db.Decimal(12, 2)
-  issuedQty      Decimal      @default(0) @map("issued_qty") @db.Decimal(12, 2)
-  returnedQty    Decimal      @default(0) @map("returned_qty") @db.Decimal(12, 2)
-  jobCardLineId  BigInt?      @map("job_card_line_id")
+  id              BigInt       @id @default(autoincrement())
+  dealershipId    BigInt       @map("dealership_id")
+  partsRequestId  BigInt       @map("parts_request_id")
+  partId          BigInt       @map("part_id")
+  partNo          String       @map("part_no")
+  description     String
+  quantity        Decimal      @db.Decimal(12, 2)
+  issuedQty       Decimal      @default(0) @map("issued_qty") @db.Decimal(12, 2)
+  returnedQty     Decimal      @default(0) @map("returned_qty") @db.Decimal(12, 2)
+  jobCardLineId   BigInt?      @map("job_card_line_id")
   /// A return: why the part goes back (not used, replaced, wrong part ...).
-  reason         String?
+  reason          String?
   /// The store's remark on a part it cannot give yet (e.g. not in stock, available in 3-4 days); the workshop sees it.
-  storeRemark    String?      @map("store_remark")
+  storeRemark     String?      @map("store_remark")
   /// A discount agreed for the part (percent); the job card line is charged net of it when the store issues it.
-  discountPercent Decimal     @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  discountPercent Decimal      @default(0) @map("discount_percent") @db.Decimal(5, 2)
   /// What the workshop has accepted of the parts the store gave (the person collecting them confirms receipt).
-  acceptedQty    Decimal      @default(0) @map("accepted_qty") @db.Decimal(12, 2)
-  acceptedById   BigInt?      @map("accepted_by_id")
-  acceptedAt     DateTime?    @map("accepted_at") @db.Timestamptz(6)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  dealership     Dealership   @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "parts_request_line_dealership_id_dealership_id_fk")
-  part           Part         @relation(fields: [partId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "parts_request_line_part_id_part_id_fk")
-  partsRequest   PartsRequest @relation(fields: [partsRequestId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "parts_request_line_parts_request_id_parts_request_id_fk")
+  acceptedQty     Decimal      @default(0) @map("accepted_qty") @db.Decimal(12, 2)
+  acceptedById    BigInt?      @map("accepted_by_id")
+  acceptedAt      DateTime?    @map("accepted_at") @db.Timestamptz(6)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  dealership      Dealership   @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "parts_request_line_dealership_id_dealership_id_fk")
+  part            Part         @relation(fields: [partId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "parts_request_line_part_id_part_id_fk")
+  partsRequest    PartsRequest @relation(fields: [partsRequestId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "parts_request_line_parts_request_id_parts_request_id_fk")
 
   @@unique([partsRequestId, partId], map: "parts_request_line_partsRequestId_partId_unique")
   @@index([dealershipId], map: "parts_request_line_dealership_id_index")
@@ -1483,7 +1503,9 @@ model Lead {
   companyName              String?        @map("company_name")
   contactDesignation       String?        @map("contact_designation")
   purchaseOrderNo          String?        @map("purchase_order_no")
-  /** Who referred the customer (e.g. the General Manager, the CEO); optional, entered at conversion. */
+  /**
+   * Who referred the customer (e.g. the General Manager, the CEO); optional, entered at conversion.
+   */
   referredBy               String?        @map("referred_by")
   convertedAt              DateTime?      @map("converted_at") @db.Timestamptz(6)
   convertedById            BigInt?        @map("converted_by_id")
@@ -1508,6 +1530,7 @@ model Lead {
   ppfForms                 PpfForm[]
   quotations               Quotation[]
   salesOrders              SalesOrder[]
+  emiPlan                  EmiPlan?       @relation(fields: [emiPlanId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "lead_emi_plan_id_fkey")
 
   @@unique([dealershipId, prospectMobileNormalized], map: "lead_active_mobile_uq", where: raw("(status = ANY (ARRAY['new'::text, 'follow_up'::text, 'visited'::text, 'converted'::text, 'processing'::text]))"))
   @@unique([dealershipId, leadNo], map: "lead_dealership_lead_no_uq", where: raw("(lead_no IS NOT NULL)"))
@@ -1534,19 +1557,19 @@ model Lead {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model LeadFollowUp {
-  id           BigInt     @id @default(autoincrement())
-  dealershipId BigInt     @map("dealership_id")
-  leadId       BigInt     @map("lead_id")
-  outcome      String
-  remarks      String?
+  id             BigInt     @id @default(autoincrement())
+  dealershipId   BigInt     @map("dealership_id")
+  leadId         BigInt     @map("lead_id")
+  outcome        String
+  remarks        String?
   /// hot | warm | cold, as set with this follow-up; and when the next one was planned.
-  temperature  String?
-  nextFollowUpOn DateTime? @map("next_follow_up_on") @db.Date
-  createdById  BigInt     @map("created_by_id")
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  user         User       @relation(fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "lead_follow_up_created_by_id_user_id_fk")
-  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "lead_follow_up_dealership_id_dealership_id_fk")
-  lead         Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "lead_follow_up_lead_id_lead_id_fk")
+  temperature    String?
+  nextFollowUpOn DateTime?  @map("next_follow_up_on") @db.Date
+  createdById    BigInt     @map("created_by_id")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  user           User       @relation(fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "lead_follow_up_created_by_id_user_id_fk")
+  dealership     Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "lead_follow_up_dealership_id_dealership_id_fk")
+  lead           Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "lead_follow_up_lead_id_lead_id_fk")
 
   @@index([createdById], map: "lead_follow_up_created_by_id_index")
   @@index([dealershipId], map: "lead_follow_up_dealership_id_index")
@@ -1557,20 +1580,22 @@ model LeadFollowUp {
 
 /// A delivery document (Vehicle Delivery Acceptance Note, Delivery Note) saved with the data entered, to view and print again.
 model DeliveryDocument {
-  id           BigInt    @id @default(autoincrement())
-  dealershipId BigInt    @map("dealership_id")
+  id           BigInt      @id @default(autoincrement())
+  dealershipId BigInt      @map("dealership_id")
   /// The order it was made for; empty for a document typed in by hand.
-  salesOrderId BigInt?   @map("sales_order_id")
+  salesOrderId BigInt?     @map("sales_order_id")
   /// 'acceptance' (Vehicle Delivery Acceptance Note) or 'note' (Delivery Note, front and back).
   kind         String
   /// A short name to find it by: the order and customer, or the owner / chassis typed.
   label        String
   /// Every field of the form, as typed.
   data         Json
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt?   @map("created_by_id")
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  updatedById  BigInt?   @map("updated_by_id")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt?     @map("created_by_id")
+  updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById  BigInt?     @map("updated_by_id")
+  dealership   Dealership  @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "delivery_document_dealership_id_dealership_id_fk")
+  salesOrder   SalesOrder? @relation(fields: [salesOrderId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "delivery_document_sales_order_id_sales_order_id_fk")
 
   @@index([dealershipId, createdAt], map: "delivery_document_dealership_id_created_at_index")
   @@index([salesOrderId], map: "delivery_document_sales_order_id_index")
@@ -1580,34 +1605,37 @@ model DeliveryDocument {
 
 /// The PPF bay calendar, shared by every dealership: one car starts per day (the partial unique index on slot_date).
 model PpfSlot {
-  id             BigInt    @id @default(autoincrement())
+  id              BigInt       @id @default(autoincrement())
   /// The dealership that booked the day.
-  dealershipId   BigInt    @map("dealership_id")
-  slotDate       DateTime  @map("slot_date") @db.Date
-  ppfFormId      BigInt?   @map("ppf_form_id")
-  customerName   String    @map("customer_name")
-  customerMobile String?   @map("customer_mobile")
-  vehicle        String?
-  notes          String?
-  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  dealershipId    BigInt       @map("dealership_id")
+  slotDate        DateTime     @map("slot_date") @db.Date
+  ppfFormId       BigInt?      @map("ppf_form_id")
+  customerName    String       @map("customer_name")
+  customerMobile  String?      @map("customer_mobile")
+  vehicle         String?
+  notes           String?
+  cancelledAt     DateTime?    @map("cancelled_at") @db.Timestamptz(6)
   /// The car's numbers and the salesperson who pitched the PPF (typed by the PPF team for a car booked directly), and the agreed amount.
-  chassisNo      String?   @map("chassis_no")
-  engineNo       String?   @map("engine_no")
-  registrationNo String?   @map("registration_no")
-  salespersonName String?  @map("salesperson_name")
-  amount         Decimal?  @db.Decimal(14, 2)
+  chassisNo       String?      @map("chassis_no")
+  engineNo        String?      @map("engine_no")
+  registrationNo  String?      @map("registration_no")
+  salespersonName String?      @map("salesperson_name")
+  amount          Decimal?     @db.Decimal(14, 2)
   /// An extra car the PPF team added on a day that was already booked or closed.
-  extra          Boolean   @default(false)
+  extra           Boolean      @default(false)
   /// A place the PPF team opened for one more car on a booked day (no car yet, always extra): the next voucher for that day takes it.
-  opening        Boolean   @default(false)
+  opening         Boolean      @default(false)
   /// A day the PPF team closed (a holiday, the bay is busy): taken for everyone until reopened.
-  blocked        Boolean   @default(false)
+  blocked         Boolean      @default(false)
   /// The day the work on the car was finished (the PPF team marks it, possibly before the estimate date).
-  finishedOn     DateTime? @map("finished_on") @db.Date
+  finishedOn      DateTime?    @map("finished_on") @db.Date
   /// The day the PPF team received the car.
-  receivedOn     DateTime? @map("received_on") @db.Date
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById    BigInt?   @map("created_by_id")
+  receivedOn      DateTime?    @map("received_on") @db.Date
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById     BigInt?      @map("created_by_id")
+  dealership      Dealership   @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_slot_dealership_id_dealership_id_fk")
+  ppfForm         PpfForm?     @relation(fields: [ppfFormId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "ppf_slot_ppf_form_id_ppf_form_id_fk")
+  ppfDelivery     PpfDelivery?
 
   @@unique([slotDate], map: "ppf_slot_one_car_per_day", where: raw("((cancelled_at IS NULL) AND (NOT extra))"))
   @@index([dealershipId, slotDate], map: "ppf_slot_dealership_id_slot_date_index")
@@ -1618,76 +1646,81 @@ model PpfSlot {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model PpfForm {
-  id                BigInt     @id @default(autoincrement())
-  dealershipId      BigInt     @map("dealership_id")
-  branchId          BigInt?    @map("branch_id")
-  formNo            String     @unique(map: "ppf_form_formNo_unique") @map("form_no")
-  leadId            BigInt?    @map("lead_id")
+  id                  BigInt         @id @default(autoincrement())
+  dealershipId        BigInt         @map("dealership_id")
+  branchId            BigInt?        @map("branch_id")
+  formNo              String         @unique(map: "ppf_form_formNo_unique") @map("form_no")
+  leadId              BigInt?        @map("lead_id")
   /// Without a lead: the customer's phone and the vehicle as written on the voucher.
-  customerMobile    String?    @map("customer_mobile")
-  modelId           BigInt?    @map("model_id")
-  variant           String?
-  color             String?
-  ownerId           BigInt     @map("owner_id")
-  pboNo             String?    @map("pbo_no")
-  chassisNo         String?    @map("chassis_no")
-  engineNo          String?    @map("engine_no")
-  coverage          String
-  coverageDetails   String?    @map("coverage_details")
+  customerMobile      String?        @map("customer_mobile")
+  modelId             BigInt?        @map("model_id")
+  variant             String?
+  color               String?
+  ownerId             BigInt         @map("owner_id")
+  pboNo               String?        @map("pbo_no")
+  chassisNo           String?        @map("chassis_no")
+  engineNo            String?        @map("engine_no")
+  coverage            String
+  coverageDetails     String?        @map("coverage_details")
   /// The film package (PPF_PACKAGES, e.g. nenotek_prime).
-  protectionPackage String?    @map("protection_package")
+  protectionPackage   String?        @map("protection_package")
   /// The customer as printed on the voucher (required when issued; from the lead / customer, checked by the salesperson).
-  customerName      String?    @map("customer_name")
-  customerEmail     String?    @map("customer_email")
-  customerAddress   String?    @map("customer_address")
-  customerCnic      String?    @map("customer_cnic")
-  filmBrand         String?    @map("film_brand")
-  finish            String     @default("gloss")
-  warrantyYears     Int?       @map("warranty_years")
-  amount            Decimal    @db.Decimal(14, 2)
-  discount          Decimal    @default(0) @db.Decimal(14, 2)
-  totalAmount       Decimal    @map("total_amount") @db.Decimal(14, 2)
-  advancePaid       Decimal    @default(0) @map("advance_paid") @db.Decimal(14, 2)
+  customerName        String?        @map("customer_name")
+  customerEmail       String?        @map("customer_email")
+  customerAddress     String?        @map("customer_address")
+  customerCnic        String?        @map("customer_cnic")
+  filmBrand           String?        @map("film_brand")
+  finish              String         @default("gloss")
+  warrantyYears       Int?           @map("warranty_years")
+  amount              Decimal        @db.Decimal(14, 2)
+  discount            Decimal        @default(0) @db.Decimal(14, 2)
+  totalAmount         Decimal        @map("total_amount") @db.Decimal(14, 2)
+  advancePaid         Decimal        @default(0) @map("advance_paid") @db.Decimal(14, 2)
   /// The day the car comes to the PPF bay (its slot); the estimate date (installationDate) is 4 working days after it.
-  startDate         DateTime?  @map("start_date") @db.Date
+  startDate           DateTime?      @map("start_date") @db.Date
   /// Where the car is in the PPF bay: booked, received (the PPF team has the car) or done; null for a voucher with no bay day.
-  bayStatus         String?    @map("bay_status")
-  receivedOn        DateTime?  @map("received_on") @db.Date
-  finishedOn        DateTime?  @map("finished_on") @db.Date
+  bayStatus           String?        @map("bay_status")
+  receivedOn          DateTime?      @map("received_on") @db.Date
+  finishedOn          DateTime?      @map("finished_on") @db.Date
   /// The PPF team closed the RO (after the PPF is done): the salesperson's commission is earned on this day.
-  roClosedOn        DateTime?  @map("ro_closed_on") @db.Date
-  roClosedAt        DateTime?  @map("ro_closed_at") @db.Timestamptz(6)
-  roClosedById      BigInt?    @map("ro_closed_by_id")
-  installationDate  DateTime?  @map("installation_date") @db.Date
+  roClosedOn          DateTime?      @map("ro_closed_on") @db.Date
+  roClosedAt          DateTime?      @map("ro_closed_at") @db.Timestamptz(6)
+  roClosedById        BigInt?        @map("ro_closed_by_id")
+  installationDate    DateTime?      @map("installation_date") @db.Date
   /// Which salesperson gave the car (typed; the voucher may be made by the PPF team).
-  salespersonName   String?    @map("salesperson_name")
+  salespersonName     String?        @map("salesperson_name")
   /// Who referred the customer (for the record; not printed).
-  referredBy        String?    @map("referred_by")
+  referredBy          String?        @map("referred_by")
   /// Ticked: the referred-by name is shown and printed as the Sales Executive.
-  referredAsExecutive Boolean  @default(false) @map("referred_as_executive")
+  referredAsExecutive Boolean        @default(false) @map("referred_as_executive")
   /// Charged above the list price.
-  extraAmount       Decimal    @default(0) @map("extra_amount") @db.Decimal(14, 2)
+  extraAmount         Decimal        @default(0) @map("extra_amount") @db.Decimal(14, 2)
   /// When the customer will hand the car over, and any details about it (information only).
-  handoverOn        DateTime?  @map("handover_on") @db.Date
-  handoverNote      String?    @map("handover_note")
+  handoverOn          DateTime?      @map("handover_on") @db.Date
+  handoverNote        String?        @map("handover_note")
   /// The salesperson received the car from the customer; the PPF team's own mark is receivedOn.
-  salesReceivedAt   DateTime?  @map("sales_received_at") @db.Timestamptz(6)
-  salesReceivedById BigInt?    @map("sales_received_by_id")
-  bayReceivedById   BigInt?    @map("bay_received_by_id")
-  notes             String?
-  extraFields       Json       @default("{}") @map("extra_fields")
+  salesReceivedAt     DateTime?      @map("sales_received_at") @db.Timestamptz(6)
+  salesReceivedById   BigInt?        @map("sales_received_by_id")
+  bayReceivedById     BigInt?        @map("bay_received_by_id")
+  notes               String?
+  extraFields         Json           @default("{}") @map("extra_fields")
   /// Add-ons sold with the PPF: [{ name, amount }].
-  addOns            Json       @default("[]") @map("add_ons")
-  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById       BigInt?    @map("created_by_id")
-  updatedById       BigInt?    @map("updated_by_id")
-  branch            Branch?    @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_branch_id_dealership_id_branch_id_dealership_id_fk")
-  createdBy         User?      @relation("ppf_form_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_created_by_id_user_id_fk")
-  dealership        Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_dealership_id_dealership_id_fk")
-  lead              Lead?      @relation(fields: [leadId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_lead_id_lead_id_fk")
-  owner             User       @relation("ppf_form_owner_idTouser", fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_owner_id_user_id_fk")
-  updatedBy         User?      @relation("ppf_form_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_updated_by_id_user_id_fk")
+  addOns              Json           @default("[]") @map("add_ons")
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById         BigInt?        @map("created_by_id")
+  updatedById         BigInt?        @map("updated_by_id")
+  branch              Branch?        @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_branch_id_dealership_id_branch_id_dealership_id_fk")
+  createdBy           User?          @relation("ppf_form_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_created_by_id_user_id_fk")
+  dealership          Dealership     @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_dealership_id_dealership_id_fk")
+  lead                Lead?          @relation(fields: [leadId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_lead_id_lead_id_fk")
+  owner               User           @relation("ppf_form_owner_idTouser", fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_owner_id_user_id_fk")
+  updatedBy           User?          @relation("ppf_form_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_form_updated_by_id_user_id_fk")
+  ppfSlots            PpfSlot[]
+  ppfPhotos           PpfPhoto[]
+  ppfDelivery         PpfDelivery?
+  ppfPayments         PpfPayment[]
+  ppfCommission       PpfCommission?
 
   @@index([branchId], map: "ppf_form_branch_id_index")
   @@index([createdById], map: "ppf_form_created_by_id_index")
@@ -1774,85 +1807,90 @@ model Quotation {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model SalesOrder {
-  id                      BigInt            @id @default(autoincrement())
-  dealershipId            BigInt            @map("dealership_id")
-  branchId                BigInt?           @map("branch_id")
-  legalEntityId           BigInt?           @map("legal_entity_id")
-  accountingEntityId      BigInt?           @map("accounting_entity_id")
-  orderNo                 String            @unique(map: "sales_order_orderNo_unique") @map("order_no")
-  pboNo                   String?           @map("pbo_no")
-  orderType               String            @default("pbo") @map("order_type")
+  id                      BigInt             @id @default(autoincrement())
+  dealershipId            BigInt             @map("dealership_id")
+  branchId                BigInt?            @map("branch_id")
+  legalEntityId           BigInt?            @map("legal_entity_id")
+  accountingEntityId      BigInt?            @map("accounting_entity_id")
+  orderNo                 String             @unique(map: "sales_order_orderNo_unique") @map("order_no")
+  pboNo                   String?            @map("pbo_no")
+  orderType               String             @default("pbo") @map("order_type")
   /// The car is on lease (set by the Sales Admin), and who holds the lease.
-  onLease                 Boolean           @default(false) @map("on_lease")
-  leaseHolder             String?           @map("lease_holder")
-  leadId                  BigInt?           @map("lead_id")
-  customerId              BigInt            @map("customer_id")
-  salespersonId           BigInt            @map("salesperson_id")
-  modelId                 BigInt            @map("model_id")
+  onLease                 Boolean            @default(false) @map("on_lease")
+  leaseHolder             String?            @map("lease_holder")
+  leadId                  BigInt?            @map("lead_id")
+  customerId              BigInt             @map("customer_id")
+  salespersonId           BigInt             @map("salesperson_id")
+  modelId                 BigInt             @map("model_id")
   variant                 String?
   color                   String?
-  unitPrice               Decimal           @default(0) @map("unit_price") @db.Decimal(14, 2)
-  discount                Decimal           @default(0) @db.Decimal(14, 2)
-  totalAmount             Decimal           @default(0) @map("total_amount") @db.Decimal(14, 2)
-  bookingAmount           Decimal           @default(0) @map("booking_amount") @db.Decimal(14, 2)
-  expectedDeliveryDate    DateTime?         @map("expected_delivery_date") @db.Date
-  expectedDeliveryByMonth Boolean           @default(false) @map("expected_delivery_by_month")
-  vehicleId               BigInt?           @unique(map: "sales_order_vehicle_live_uq", where: raw("((vehicle_id IS NOT NULL) AND (status <> 'cancelled'::text))")) @map("vehicle_id")
-  financingRef            String?           @map("financing_ref")
+  unitPrice               Decimal            @default(0) @map("unit_price") @db.Decimal(14, 2)
+  discount                Decimal            @default(0) @db.Decimal(14, 2)
+  totalAmount             Decimal            @default(0) @map("total_amount") @db.Decimal(14, 2)
+  bookingAmount           Decimal            @default(0) @map("booking_amount") @db.Decimal(14, 2)
+  expectedDeliveryDate    DateTime?          @map("expected_delivery_date") @db.Date
+  expectedDeliveryByMonth Boolean            @default(false) @map("expected_delivery_by_month")
+  vehicleId               BigInt?            @unique(map: "sales_order_vehicle_live_uq", where: raw("((vehicle_id IS NOT NULL) AND (status <> 'cancelled'::text))")) @map("vehicle_id")
+  financingRef            String?            @map("financing_ref")
   /// Delivery clearance: none → requested (Delivery Team) → approved / rejected (Sales Admin: all payments clear).
-  clearanceStatus         String            @default("none") @map("clearance_status")
-  clearanceRequestedAt    DateTime?         @map("clearance_requested_at") @db.Timestamptz(6)
-  clearanceRequestedById  BigInt?           @map("clearance_requested_by_id")
-  clearanceRequestNote    String?           @map("clearance_request_note")
-  clearanceDecidedAt      DateTime?         @map("clearance_decided_at") @db.Timestamptz(6)
-  clearanceDecidedById    BigInt?           @map("clearance_decided_by_id")
-  clearanceDecisionNote   String?           @map("clearance_decision_note")
+  clearanceStatus         String             @default("none") @map("clearance_status")
+  clearanceRequestedAt    DateTime?          @map("clearance_requested_at") @db.Timestamptz(6)
+  clearanceRequestedById  BigInt?            @map("clearance_requested_by_id")
+  clearanceRequestNote    String?            @map("clearance_request_note")
+  clearanceDecidedAt      DateTime?          @map("clearance_decided_at") @db.Timestamptz(6)
+  clearanceDecidedById    BigInt?            @map("clearance_decided_by_id")
+  clearanceDecisionNote   String?            @map("clearance_decision_note")
   /// PDI (pre-delivery inspection), recorded by the Delivery Team when the car is received: done, an issue found, what it is.
-  pdiDone                 Boolean           @default(false) @map("pdi_done")
-  pdiIssue                Boolean           @default(false) @map("pdi_issue")
-  pdiNotes                String?           @map("pdi_notes")
-  pdiRecordedAt           DateTime?         @map("pdi_recorded_at") @db.Timestamptz(6)
-  pdiRecordedById         BigInt?           @map("pdi_recorded_by_id")
+  pdiDone                 Boolean            @default(false) @map("pdi_done")
+  pdiIssue                Boolean            @default(false) @map("pdi_issue")
+  pdiNotes                String?            @map("pdi_notes")
+  pdiRecordedAt           DateTime?          @map("pdi_recorded_at") @db.Timestamptz(6)
+  pdiRecordedById         BigInt?            @map("pdi_recorded_by_id")
   /// The vehicle invoice received from the manufacturer / head office for this car: its number, the day, who recorded it.
-  invoiceNo               String?           @map("invoice_no")
-  invoiceReceivedOn       DateTime?         @map("invoice_received_on") @db.Date
+  invoiceNo               String?            @map("invoice_no")
+  invoiceReceivedOn       DateTime?          @map("invoice_received_on") @db.Date
   /// The date printed on the vehicle invoice (typed in when it is recorded).
-  invoiceDate             DateTime?         @map("invoice_date") @db.Date
+  invoiceDate             DateTime?          @map("invoice_date") @db.Date
   /// When the invoice was handed to the customer (date and time, set when the box is ticked) and by whom.
-  invoiceDeliveredAt      DateTime?         @map("invoice_delivered_at") @db.Timestamptz(6)
-  invoiceDeliveredById    BigInt?           @map("invoice_delivered_by_id")
+  invoiceDeliveredAt      DateTime?          @map("invoice_delivered_at") @db.Timestamptz(6)
+  invoiceDeliveredById    BigInt?            @map("invoice_delivered_by_id")
   /// Who took the invoice: the customer (null) or someone else, with their name, contact and CNIC.
-  invoiceTakenByName      String?           @map("invoice_taken_by_name")
-  invoiceTakenByContact   String?           @map("invoice_taken_by_contact")
-  invoiceTakenByCnic      String?           @map("invoice_taken_by_cnic")
+  invoiceTakenByName      String?            @map("invoice_taken_by_name")
+  invoiceTakenByContact   String?            @map("invoice_taken_by_contact")
+  invoiceTakenByCnic      String?            @map("invoice_taken_by_cnic")
   /// Who referred the customer, when the order has no lead to say it (e.g. imported old records).
-  referredBy              String?             @map("referred_by")
-  invoiceReceivedById     BigInt?           @map("invoice_received_by_id")
-  invoiceNotes            String?           @map("invoice_notes")
+  referredBy              String?            @map("referred_by")
+  invoiceReceivedById     BigInt?            @map("invoice_received_by_id")
+  invoiceNotes            String?            @map("invoice_notes")
   /// EMI (Easy Drive): the plan, its months, and its terms as they were when the order went on EMI.
-  emiPlanId               BigInt?           @map("emi_plan_id")
-  emiMonths               Int?              @map("emi_months")
-  emiTerms                Json?             @map("emi_terms")
+  emiPlanId               BigInt?            @map("emi_plan_id")
+  emiMonths               Int?               @map("emi_months")
+  emiTerms                Json?              @map("emi_terms")
   payments                OrderPayment[]
-  paymentReference        String?           @map("payment_reference")
+  paymentReference        String?            @map("payment_reference")
   notes                   String?
-  status                  String            @default("draft")
-  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById             BigInt?           @map("created_by_id")
-  updatedById             BigInt?           @map("updated_by_id")
+  status                  String             @default("draft")
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById             BigInt?            @map("created_by_id")
+  updatedById             BigInt?            @map("updated_by_id")
   delivery                Delivery?
-  accountingEntity        AccountingEntity? @relation(fields: [accountingEntityId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_accounting_entity_id_accounting_entity_id_fk")
-  branch                  Branch?           @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_branch_id_dealership_id_branch_id_dealership_id_fk")
-  createdBy               User?             @relation("sales_order_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_created_by_id_user_id_fk")
-  customer                Customer          @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_customer_id_customer_id_fk")
-  dealership              Dealership        @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_dealership_id_dealership_id_fk")
-  lead                    Lead?             @relation(fields: [leadId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_lead_id_lead_id_fk")
-  legalEntity             LegalEntity?      @relation(fields: [legalEntityId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_legal_entity_id_legal_entity_id_fk")
-  vehicleModel            VehicleModel      @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_model_id_vehicle_model_id_fk")
-  salesperson             User              @relation("sales_order_salesperson_idTouser", fields: [salespersonId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_salesperson_id_user_id_fk")
-  updatedBy               User?             @relation("sales_order_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_updated_by_id_user_id_fk")
-  vehicle                 Vehicle?          @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_vehicle_id_vehicle_id_fk")
+  accountingEntity        AccountingEntity?  @relation(fields: [accountingEntityId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_accounting_entity_id_accounting_entity_id_fk")
+  branch                  Branch?            @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_branch_id_dealership_id_branch_id_dealership_id_fk")
+  createdBy               User?              @relation("sales_order_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_created_by_id_user_id_fk")
+  customer                Customer           @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_customer_id_customer_id_fk")
+  dealership              Dealership         @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_dealership_id_dealership_id_fk")
+  lead                    Lead?              @relation(fields: [leadId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_lead_id_lead_id_fk")
+  legalEntity             LegalEntity?       @relation(fields: [legalEntityId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_legal_entity_id_legal_entity_id_fk")
+  vehicleModel            VehicleModel       @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_model_id_vehicle_model_id_fk")
+  salesperson             User               @relation("sales_order_salesperson_idTouser", fields: [salespersonId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_salesperson_id_user_id_fk")
+  updatedBy               User?              @relation("sales_order_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_updated_by_id_user_id_fk")
+  vehicle                 Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_vehicle_id_vehicle_id_fk")
+  emiPlan                 EmiPlan?           @relation(fields: [emiPlanId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sales_order_emi_plan_id_fkey")
+  deliveryDocuments       DeliveryDocument[]
+  orderCancellation       OrderCancellation?
+  commission              Commission?
+  emiPayments             EmiPayment[]
 
   @@index([accountingEntityId], map: "sales_order_accounting_entity_id_index")
   @@index([branchId], map: "sales_order_branch_id_index")
@@ -1874,32 +1912,32 @@ model SalesOrder {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model VehicleVariant {
-  id           BigInt        @id @default(autoincrement())
-  dealershipId BigInt        @map("dealership_id")
-  modelId      BigInt?       @map("model_id")
-  code         String
-  description  String
+  id                 BigInt        @id @default(autoincrement())
+  dealershipId       BigInt        @map("dealership_id")
+  modelId            BigInt?       @map("model_id")
+  code               String
+  description        String
   /// The price list (PKR): ex-factory price, advance tax (filer / non-filer), freight and the booking price.
   /// Picking this variant on a quotation fills them in; the Assistant Manager / Sales Manager keep them up to date.
-  exFactoryPrice     Decimal? @map("ex_factory_price") @db.Decimal(14, 2)
-  advanceTaxFiler    Decimal? @map("advance_tax_filer") @db.Decimal(14, 2)
-  advanceTaxNonFiler Decimal? @map("advance_tax_non_filer") @db.Decimal(14, 2)
-  freightCharges     Decimal? @map("freight_charges") @db.Decimal(14, 2)
+  exFactoryPrice     Decimal?      @map("ex_factory_price") @db.Decimal(14, 2)
+  advanceTaxFiler    Decimal?      @map("advance_tax_filer") @db.Decimal(14, 2)
+  advanceTaxNonFiler Decimal?      @map("advance_tax_non_filer") @db.Decimal(14, 2)
+  freightCharges     Decimal?      @map("freight_charges") @db.Decimal(14, 2)
   /// New energy vehicle (NEV) levy and capital value tax (CVT, 1%) of the price list (hybrid / electric cars): filled into the quotation.
-  nevLevy            Decimal? @map("nev_levy") @db.Decimal(14, 2)
-  cvt                Decimal? @map("cvt") @db.Decimal(14, 2)
+  nevLevy            Decimal?      @map("nev_levy") @db.Decimal(14, 2)
+  cvt                Decimal?      @map("cvt") @db.Decimal(14, 2)
   /// CSM: the specification lines of the variant (battery capacity, torque ...), one per line; copied onto its quotations.
   specs              String?
-  bookingPrice       Decimal? @map("booking_price") @db.Decimal(14, 2)
-  isActive     Boolean       @default(true) @map("is_active")
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById  BigInt?       @map("created_by_id")
-  updatedById  BigInt?       @map("updated_by_id")
-  createdBy    User?         @relation("vehicle_variant_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_created_by_id_user_id_fk")
-  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_dealership_id_dealership_id_fk")
-  vehicleModel VehicleModel? @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_model_id_vehicle_model_id_fk")
-  updatedBy    User?         @relation("vehicle_variant_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_updated_by_id_user_id_fk")
+  bookingPrice       Decimal?      @map("booking_price") @db.Decimal(14, 2)
+  isActive           Boolean       @default(true) @map("is_active")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById        BigInt?       @map("created_by_id")
+  updatedById        BigInt?       @map("updated_by_id")
+  createdBy          User?         @relation("vehicle_variant_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_created_by_id_user_id_fk")
+  dealership         Dealership    @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_dealership_id_dealership_id_fk")
+  vehicleModel       VehicleModel? @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_model_id_vehicle_model_id_fk")
+  updatedBy          User?         @relation("vehicle_variant_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_variant_updated_by_id_user_id_fk")
 
   @@unique([dealershipId, code], map: "vehicle_variant_dealership_id_code_index")
   @@index([createdById], map: "vehicle_variant_created_by_id_index")
@@ -1911,41 +1949,41 @@ model VehicleVariant {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model Estimate {
-  id            BigInt         @id @default(autoincrement())
-  dealershipId  BigInt         @map("dealership_id")
-  branchId      BigInt?        @map("branch_id")
-  estimateNo    String         @unique(map: "estimate_estimateNo_unique") @map("estimate_no")
+  id             BigInt         @id @default(autoincrement())
+  dealershipId   BigInt         @map("dealership_id")
+  branchId       BigInt?        @map("branch_id")
+  estimateNo     String         @unique(map: "estimate_estimateNo_unique") @map("estimate_no")
   /// Empty for an estimate made on its own (no job card): the customer and the car are typed on it.
-  jobCardId     BigInt?        @map("job_card_id")
-  customerId    BigInt?        @map("customer_id")
-  customerName  String?        @map("customer_name")
-  customerMobile String?       @map("customer_mobile")
-  vehicleModel  String?        @map("vehicle_model")
-  registrationNo String?       @map("registration_no")
-  vehicleVariant String?       @map("vehicle_variant")
-  vin           String?
-  engineNo      String?        @map("engine_no")
-  color         String?
-  modelYear     Int?           @map("model_year")
+  jobCardId      BigInt?        @map("job_card_id")
+  customerId     BigInt?        @map("customer_id")
+  customerName   String?        @map("customer_name")
+  customerMobile String?        @map("customer_mobile")
+  vehicleModel   String?        @map("vehicle_model")
+  registrationNo String?        @map("registration_no")
+  vehicleVariant String?        @map("vehicle_variant")
+  vin            String?
+  engineNo       String?        @map("engine_no")
+  color          String?
+  modelYear      Int?           @map("model_year")
   /// What the estimate is for: General repair, Periodic maintenance, Body shop, or a type typed in.
-  workType      String?        @map("work_type")
-  advisorId     BigInt         @map("advisor_id")
-  totalAmount   Decimal        @default(0) @map("total_amount") @db.Decimal(14, 2)
-  validUntil    DateTime?      @map("valid_until") @db.Date
-  notes         String?
-  status        String         @default("draft")
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById   BigInt?        @map("created_by_id")
-  updatedById   BigInt?        @map("updated_by_id")
-  advisor       User           @relation("estimate_advisor_idTouser", fields: [advisorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_advisor_id_user_id_fk")
-  branch        Branch?        @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "estimate_branch_id_dealership_id_branch_id_dealership_id_fk")
-  createdBy     User?          @relation("estimate_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_created_by_id_user_id_fk")
-  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_customer_id_customer_id_fk")
-  dealership    Dealership     @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_dealership_id_dealership_id_fk")
-  jobCard       JobCard?       @relation(fields: [jobCardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_job_card_id_job_card_id_fk")
-  updatedBy     User?          @relation("estimate_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_updated_by_id_user_id_fk")
-  estimateLines EstimateLine[]
+  workType       String?        @map("work_type")
+  advisorId      BigInt         @map("advisor_id")
+  totalAmount    Decimal        @default(0) @map("total_amount") @db.Decimal(14, 2)
+  validUntil     DateTime?      @map("valid_until") @db.Date
+  notes          String?
+  status         String         @default("draft")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById    BigInt?        @map("created_by_id")
+  updatedById    BigInt?        @map("updated_by_id")
+  advisor        User           @relation("estimate_advisor_idTouser", fields: [advisorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_advisor_id_user_id_fk")
+  branch         Branch?        @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "estimate_branch_id_dealership_id_branch_id_dealership_id_fk")
+  createdBy      User?          @relation("estimate_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_created_by_id_user_id_fk")
+  customer       Customer?      @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_customer_id_customer_id_fk")
+  dealership     Dealership     @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_dealership_id_dealership_id_fk")
+  jobCard        JobCard?       @relation(fields: [jobCardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_job_card_id_job_card_id_fk")
+  updatedBy      User?          @relation("estimate_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "estimate_updated_by_id_user_id_fk")
+  estimateLines  EstimateLine[]
 
   @@index([advisorId], map: "estimate_advisor_id_index")
   @@index([branchId], map: "estimate_branch_id_index")
@@ -1971,7 +2009,7 @@ model EstimateLine {
   unitPrice        Decimal         @map("unit_price") @db.Decimal(14, 2)
   amount           Decimal         @db.Decimal(14, 2)
   /// A discount given on the line (percent); the amount is already net of it.
-  discountPercent Decimal @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  discountPercent  Decimal         @default(0) @map("discount_percent") @db.Decimal(5, 2)
   inspectionItemId BigInt?         @map("inspection_item_id")
   sortOrder        Int             @default(0) @map("sort_order")
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -2059,36 +2097,36 @@ model InspectionTemplateItem {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model JobCard {
-  id            BigInt         @id @default(autoincrement())
-  dealershipId  BigInt         @map("dealership_id")
-  branchId      BigInt?        @map("branch_id")
-  jobCardNo     String         @unique(map: "job_card_jobCardNo_unique") @map("job_card_no")
-  visitId       BigInt         @unique(map: "job_card_visitId_unique") @map("visit_id")
-  vehicleId     BigInt         @map("vehicle_id")
-  advisorId     BigInt         @map("advisor_id")
-  technicianId  BigInt?        @map("technician_id")
-  notes         String?
+  id                    BigInt         @id @default(autoincrement())
+  dealershipId          BigInt         @map("dealership_id")
+  branchId              BigInt?        @map("branch_id")
+  jobCardNo             String         @unique(map: "job_card_jobCardNo_unique") @map("job_card_no")
+  visitId               BigInt         @unique(map: "job_card_visitId_unique") @map("visit_id")
+  vehicleId             BigInt         @map("vehicle_id")
+  advisorId             BigInt         @map("advisor_id")
+  technicianId          BigInt?        @map("technician_id")
+  notes                 String?
   /// The "Dealership observation" printed on the repair order; empty: the standard periodic-maintenance note.
-  dealershipObservation String? @map("dealership_observation")
-  startedAt     DateTime?      @map("started_at") @db.Timestamptz(6)
-  completedAt   DateTime?      @map("completed_at") @db.Timestamptz(6)
-  status        String         @default("open")
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById   BigInt?        @map("created_by_id")
-  updatedById   BigInt?        @map("updated_by_id")
-  partsRequests PartsRequest[]
-  estimates     Estimate[]
-  inspection    Inspection?
-  advisor       User           @relation("job_card_advisor_idTouser", fields: [advisorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_advisor_id_user_id_fk")
-  branch        Branch?        @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "job_card_branch_id_dealership_id_branch_id_dealership_id_fk")
-  createdBy     User?          @relation("job_card_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_created_by_id_user_id_fk")
-  dealership    Dealership     @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_dealership_id_dealership_id_fk")
-  technician    User?          @relation("job_card_technician_idTouser", fields: [technicianId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_technician_id_user_id_fk")
-  updatedBy     User?          @relation("job_card_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_updated_by_id_user_id_fk")
-  vehicle       Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_vehicle_id_vehicle_id_fk")
-  visit         Visit          @relation(fields: [visitId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_visit_id_visit_id_fk")
-  jobCardLines  JobCardLine[]
+  dealershipObservation String?        @map("dealership_observation")
+  startedAt             DateTime?      @map("started_at") @db.Timestamptz(6)
+  completedAt           DateTime?      @map("completed_at") @db.Timestamptz(6)
+  status                String         @default("open")
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById           BigInt?        @map("created_by_id")
+  updatedById           BigInt?        @map("updated_by_id")
+  partsRequests         PartsRequest[]
+  estimates             Estimate[]
+  inspection            Inspection?
+  advisor               User           @relation("job_card_advisor_idTouser", fields: [advisorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_advisor_id_user_id_fk")
+  branch                Branch?        @relation(fields: [branchId, dealershipId], references: [id, dealershipId], onDelete: NoAction, onUpdate: NoAction, map: "job_card_branch_id_dealership_id_branch_id_dealership_id_fk")
+  createdBy             User?          @relation("job_card_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_created_by_id_user_id_fk")
+  dealership            Dealership     @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_dealership_id_dealership_id_fk")
+  technician            User?          @relation("job_card_technician_idTouser", fields: [technicianId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_technician_id_user_id_fk")
+  updatedBy             User?          @relation("job_card_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_updated_by_id_user_id_fk")
+  vehicle               Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_vehicle_id_vehicle_id_fk")
+  visit                 Visit          @relation(fields: [visitId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_visit_id_visit_id_fk")
+  jobCardLines          JobCardLine[]
 
   @@index([advisorId], map: "job_card_advisor_id_index")
   @@index([branchId], map: "job_card_branch_id_index")
@@ -2104,31 +2142,31 @@ model JobCard {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model JobCardLine {
-  id             BigInt     @id @default(autoincrement())
-  dealershipId   BigInt     @map("dealership_id")
-  jobCardId      BigInt     @map("job_card_id")
+  id              BigInt     @id @default(autoincrement())
+  dealershipId    BigInt     @map("dealership_id")
+  jobCardId       BigInt     @map("job_card_id")
   /// A periodic service line: the service of the model's schedule (what it includes is shown under it).
-  scheduleItemId BigInt?    @map("schedule_item_id")
-  kind           String
-  description    String
-  partNo         String?    @map("part_no")
-  quantity       Decimal    @db.Decimal(10, 2)
-  unitPrice      Decimal    @map("unit_price") @db.Decimal(14, 2)
-  amount         Decimal    @db.Decimal(14, 2)
+  scheduleItemId  BigInt?    @map("schedule_item_id")
+  kind            String
+  description     String
+  partNo          String?    @map("part_no")
+  quantity        Decimal    @db.Decimal(10, 2)
+  unitPrice       Decimal    @map("unit_price") @db.Decimal(14, 2)
+  amount          Decimal    @db.Decimal(14, 2)
   /// A discount given on the line (percent); the amount is already net of it.
-  discountPercent Decimal @default(0) @map("discount_percent") @db.Decimal(5, 2)
-  billable       Boolean    @default(true)
-  source         String     @default("manual")
-  estimateLineId BigInt?    @map("estimate_line_id")
-  status         String     @default("pending")
+  discountPercent Decimal    @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  billable        Boolean    @default(true)
+  source          String     @default("manual")
+  estimateLineId  BigInt?    @map("estimate_line_id")
+  status          String     @default("pending")
   /// A periodic service: what it includes on this job card (parts replaced, work, checks); null = the service's own list
-  includes       Json?
-  doneById       BigInt?    @map("done_by_id")
-  doneAt         DateTime?  @map("done_at") @db.Timestamptz(6)
-  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  dealership     Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_line_dealership_id_dealership_id_fk")
-  user           User?      @relation(fields: [doneById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_line_done_by_id_user_id_fk")
-  jobCard        JobCard    @relation(fields: [jobCardId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "job_card_line_job_card_id_job_card_id_fk")
+  includes        Json?
+  doneById        BigInt?    @map("done_by_id")
+  doneAt          DateTime?  @map("done_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  dealership      Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_line_dealership_id_dealership_id_fk")
+  user            User?      @relation(fields: [doneById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "job_card_line_done_by_id_user_id_fk")
+  jobCard         JobCard    @relation(fields: [jobCardId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "job_card_line_job_card_id_job_card_id_fk")
 
   @@index([dealershipId], map: "job_card_line_dealership_id_index")
   @@index([doneById], map: "job_card_line_done_by_id_index")
@@ -2140,22 +2178,22 @@ model JobCardLine {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model ScheduleItem {
-  id               BigInt            @id @default(autoincrement())
-  modelId          BigInt            @map("model_id")
+  id               BigInt             @id @default(autoincrement())
+  modelId          BigInt             @map("model_id")
   sequence         Int
   name             String
-  dueKm            Int               @map("due_km")
-  dueMonths        Int               @map("due_months")
-  isFree           Boolean           @default(false) @map("is_free")
-  labourHours      Decimal           @default(1) @map("labour_hours") @db.Decimal(10, 2)
-  isActive         Boolean           @default(true) @map("is_active")
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById      BigInt?           @map("created_by_id")
-  updatedById      BigInt?           @map("updated_by_id")
-  createdBy        User?             @relation("schedule_item_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "schedule_item_created_by_id_user_id_fk")
-  vehicleModel     VehicleModel      @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "schedule_item_model_id_vehicle_model_id_fk")
-  updatedBy        User?             @relation("schedule_item_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "schedule_item_updated_by_id_user_id_fk")
+  dueKm            Int                @map("due_km")
+  dueMonths        Int                @map("due_months")
+  isFree           Boolean            @default(false) @map("is_free")
+  labourHours      Decimal            @default(1) @map("labour_hours") @db.Decimal(10, 2)
+  isActive         Boolean            @default(true) @map("is_active")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById      BigInt?            @map("created_by_id")
+  updatedById      BigInt?            @map("updated_by_id")
+  createdBy        User?              @relation("schedule_item_created_by_idTouser", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "schedule_item_created_by_id_user_id_fk")
+  vehicleModel     VehicleModel       @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "schedule_item_model_id_vehicle_model_id_fk")
+  updatedBy        User?              @relation("schedule_item_updated_by_idTouser", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "schedule_item_updated_by_id_user_id_fk")
   vehicleSchedules VehicleSchedule[]
   lines            ScheduleItemLine[]
 
@@ -2264,23 +2302,24 @@ model Visit {
 
 /// A payment received against a sales order: the booking amount, part payments, the final payment.
 model OrderPayment {
-  id           BigInt     @id @default(autoincrement())
-  dealershipId BigInt     @map("dealership_id")
-  salesOrderId BigInt     @map("sales_order_id")
+  id           BigInt       @id @default(autoincrement())
+  dealershipId BigInt       @map("dealership_id")
+  salesOrderId BigInt       @map("sales_order_id")
   /// booking | partial | final
   kind         String
-  amount       Decimal    @db.Decimal(14, 2)
+  amount       Decimal      @db.Decimal(14, 2)
   /// PAYMENT_INSTRUMENTS (pay order, bank draft, cheque, online transfer, cash)
   instrument   String
   reference    String?
   bank         String?
-  receivedOn   DateTime   @map("received_on") @db.Date
+  receivedOn   DateTime     @map("received_on") @db.Date
   /// CPR: the day the tax was paid at the bank (received_on is the day the CPR was received)
-  paidOn       DateTime?  @map("paid_on") @db.Date
+  paidOn       DateTime?    @map("paid_on") @db.Date
   note         String?
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt?    @map("created_by_id")
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "order_payment_sales_order_id_fk")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt?      @map("created_by_id")
+  salesOrder   SalesOrder   @relation(fields: [salesOrderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "order_payment_sales_order_id_fk")
+  emiPayments  EmiPayment[]
 
   @@index([salesOrderId], map: "order_payment_sales_order_id_index")
   @@index([dealershipId, receivedOn], map: "order_payment_dealership_id_received_on_index")
@@ -2376,17 +2415,17 @@ model LegacySale {
 /// A call to the customer about a due service (the CRO's / advisor's call list): what they said, and when to call again.
 /// This model contains row level security.
 model ReminderCall {
-  id           BigInt   @id @default(autoincrement())
-  dealershipId BigInt   @map("dealership_id")
-  scheduleId   BigInt   @map("schedule_id")
-  vehicleId    BigInt   @map("vehicle_id")
-  outcome      String
-  remarks      String?
-  nextCallOn   DateTime? @map("next_call_on") @db.Date
+  id              BigInt    @id @default(autoincrement())
+  dealershipId    BigInt    @map("dealership_id")
+  scheduleId      BigInt    @map("schedule_id")
+  vehicleId       BigInt    @map("vehicle_id")
+  outcome         String
+  remarks         String?
+  nextCallOn      DateTime? @map("next_call_on") @db.Date
   /// An appointment: the time of day the customer is booked for (HH:MM).
-  appointmentTime String? @map("appointment_time")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt   @map("created_by_id")
+  appointmentTime String?   @map("appointment_time")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById     BigInt    @map("created_by_id")
 
   @@index([dealershipId], map: "reminder_call_dealership_id_index")
   @@index([scheduleId], map: "reminder_call_schedule_id_index")
@@ -2396,16 +2435,19 @@ model ReminderCall {
 
 /// The car handed back to the customer after PPF, and its first two maintenance visits.
 model PpfDelivery {
-  id           BigInt    @id @default(autoincrement())
-  dealershipId BigInt    @map("dealership_id")
-  ppfFormId    BigInt?   @unique(map: "ppf_delivery_ppf_form_id_unique") @map("ppf_form_id")
-  ppfSlotId    BigInt?   @unique(map: "ppf_delivery_ppf_slot_id_unique") @map("ppf_slot_id")
-  deliveredOn  DateTime  @map("delivered_on") @db.Date
+  id           BigInt     @id @default(autoincrement())
+  dealershipId BigInt     @map("dealership_id")
+  ppfFormId    BigInt?    @unique(map: "ppf_delivery_ppf_form_id_unique") @map("ppf_form_id")
+  ppfSlotId    BigInt?    @unique(map: "ppf_delivery_ppf_slot_id_unique") @map("ppf_slot_id")
+  deliveredOn  DateTime   @map("delivered_on") @db.Date
   note         String?
-  firstDoneOn  DateTime? @map("first_done_on") @db.Date
-  secondDoneOn DateTime? @map("second_done_on") @db.Date
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt?   @map("created_by_id")
+  firstDoneOn  DateTime?  @map("first_done_on") @db.Date
+  secondDoneOn DateTime?  @map("second_done_on") @db.Date
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt?    @map("created_by_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_delivery_dealership_id_dealership_id_fk")
+  ppfForm      PpfForm?   @relation(fields: [ppfFormId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ppf_delivery_ppf_form_id_ppf_form_id_fk")
+  ppfSlot      PpfSlot?   @relation(fields: [ppfSlotId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ppf_delivery_ppf_slot_id_ppf_slot_id_fk")
 
   @@map("ppf_delivery")
   @@schema("sales")
@@ -2413,15 +2455,17 @@ model PpfDelivery {
 
 /// Money received on a PPF voucher after what was paid with the voucher.
 model PpfPayment {
-  id           BigInt   @id @default(autoincrement())
-  dealershipId BigInt   @map("dealership_id")
-  ppfFormId    BigInt   @map("ppf_form_id")
-  amount       Decimal  @db.Decimal(14, 2)
+  id           BigInt     @id @default(autoincrement())
+  dealershipId BigInt     @map("dealership_id")
+  ppfFormId    BigInt     @map("ppf_form_id")
+  amount       Decimal    @db.Decimal(14, 2)
   method       String
   reference    String?
-  receivedOn   DateTime @map("received_on") @db.Date
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt   @map("created_by_id")
+  receivedOn   DateTime   @map("received_on") @db.Date
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt     @map("created_by_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_payment_dealership_id_fkey")
+  ppfForm      PpfForm    @relation(fields: [ppfFormId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ppf_payment_ppf_form_id_fkey")
 
   @@index([ppfFormId], map: "ppf_payment_ppf_form_id_index")
   @@map("ppf_payment")
@@ -2430,29 +2474,32 @@ model PpfPayment {
 
 /// The salesperson's commission on one PPF voucher, made when the car is delivered to the customer (its month is the delivery's).
 model PpfCommission {
-  id              BigInt    @id @default(autoincrement())
-  dealershipId    BigInt    @map("dealership_id")
-  ppfFormId       BigInt    @unique(map: "ppf_commission_ppf_form_id_unique") @map("ppf_form_id")
-  formNo          String    @map("form_no")
-  salespersonName String?   @map("salesperson_name")
-  salespersonId   BigInt?   @map("salesperson_id")
-  deliveredOn     DateTime  @map("delivered_on") @db.Date
+  id                    BigInt                 @id @default(autoincrement())
+  dealershipId          BigInt                 @map("dealership_id")
+  ppfFormId             BigInt                 @unique(map: "ppf_commission_ppf_form_id_unique") @map("ppf_form_id")
+  formNo                String                 @map("form_no")
+  salespersonName       String?                @map("salesperson_name")
+  salespersonId         BigInt?                @map("salesperson_id")
+  deliveredOn           DateTime               @map("delivered_on") @db.Date
   /// old | new: the rates it was worked out with
-  structure       String
-  discount        Decimal   @db.Decimal(14, 2)
-  amount          Decimal   @db.Decimal(14, 2)
+  structure             String
+  discount              Decimal                @db.Decimal(14, 2)
+  amount                Decimal                @db.Decimal(14, 2)
   /// unpaid | paid
-  status          String    @default("unpaid")
-  paidOn          DateTime? @map("paid_on") @db.Date
-  paidMethod      String?   @map("paid_method")
-  paidReference   String?   @map("paid_reference")
-  paidById        BigInt?   @map("paid_by_id")
+  status                String                 @default("unpaid")
+  paidOn                DateTime?              @map("paid_on") @db.Date
+  paidMethod            String?                @map("paid_method")
+  paidReference         String?                @map("paid_reference")
+  paidById              BigInt?                @map("paid_by_id")
   /// individual | bulk | reconciliation
-  paidSource      String?   @map("paid_source")
+  paidSource            String?                @map("paid_source")
   /// Why someone should check this record.
-  reviewNote      String?   @map("review_note")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  reviewNote            String?                @map("review_note")
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  dealership            Dealership             @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_commission_dealership_id_fkey")
+  ppfForm               PpfForm                @relation(fields: [ppfFormId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_commission_ppf_form_id_fkey")
+  ppfCommissionPayments PpfCommissionPayment[]
 
   @@index([dealershipId, deliveredOn], map: "ppf_commission_dealership_id_delivered_on_index")
   @@map("ppf_commission")
@@ -2461,24 +2508,26 @@ model PpfCommission {
 
 /// Every payment of a PPF commission and every reversal (append-only).
 model PpfCommissionPayment {
-  id              BigInt    @id @default(autoincrement())
-  dealershipId    BigInt    @map("dealership_id")
-  ppfCommissionId BigInt    @map("ppf_commission_id")
+  id              BigInt        @id @default(autoincrement())
+  dealershipId    BigInt        @map("dealership_id")
+  ppfCommissionId BigInt        @map("ppf_commission_id")
   /// paid | reversed
   action          String
   /// individual | bulk | reconciliation | reversal
   source          String
   /// The same for all the commissions paid together.
-  batchId         String?   @map("batch_id")
-  formNo          String    @map("form_no")
-  salespersonName String?   @map("salesperson_name")
-  amount          Decimal   @db.Decimal(14, 2)
-  paidOn          DateTime? @map("paid_on") @db.Date
+  batchId         String?       @map("batch_id")
+  formNo          String        @map("form_no")
+  salespersonName String?       @map("salesperson_name")
+  amount          Decimal       @db.Decimal(14, 2)
+  paidOn          DateTime?     @map("paid_on") @db.Date
   method          String?
   reference       String?
   reason          String?
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById     BigInt?   @map("created_by_id")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById     BigInt?       @map("created_by_id")
+  dealership      Dealership    @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_commission_payment_dealership_id_fkey")
+  ppfCommission   PpfCommission @relation(fields: [ppfCommissionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_commission_payment_ppf_commission_id_fkey")
 
   @@index([ppfCommissionId], map: "ppf_commission_payment_ppf_commission_id_index")
   @@index([dealershipId], map: "ppf_commission_payment_dealership_id_index")
@@ -2488,13 +2537,15 @@ model PpfCommissionPayment {
 
 /// A picture of a car on a PPF voucher (the file is in UPLOAD_DIR, not here).
 model PpfPhoto {
-  id           BigInt   @id @default(autoincrement())
-  dealershipId BigInt   @map("dealership_id")
-  ppfFormId    BigInt   @map("ppf_form_id")
+  id           BigInt     @id @default(autoincrement())
+  dealershipId BigInt     @map("dealership_id")
+  ppfFormId    BigInt     @map("ppf_form_id")
   side         String
-  fileName     String   @map("file_name")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt?  @map("created_by_id")
+  fileName     String     @map("file_name")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt?    @map("created_by_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ppf_photo_dealership_id_dealership_id_fk")
+  ppfForm      PpfForm    @relation(fields: [ppfFormId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ppf_photo_ppf_form_id_ppf_form_id_fk")
 
   @@index([ppfFormId], map: "ppf_photo_ppf_form_id_index")
   @@map("ppf_photo")
@@ -2503,21 +2554,23 @@ model PpfPhoto {
 
 /// The accessories price list of a dealership (Jetour).
 model Accessory {
-  id           BigInt   @id @default(autoincrement())
-  dealershipId BigInt   @map("dealership_id")
-  name         String
-  partNo       String?  @map("part_no")
+  id                    BigInt                @id @default(autoincrement())
+  dealershipId          BigInt                @map("dealership_id")
+  name                  String
+  partNo                String?               @map("part_no")
   /// What the dealership pays for one (only the price-list keepers see it); price is the customer price.
-  costPrice    Decimal? @map("cost_price") @db.Decimal(14, 2)
+  costPrice             Decimal?              @map("cost_price") @db.Decimal(14, 2)
   /// Pieces in hand: added when received, taken when a voucher is issued (never below 0).
-  stock        Int      @default(0)
-  price        Decimal  @db.Decimal(14, 2)
-  installation Decimal  @default(0) @db.Decimal(14, 2)
-  isActive     Boolean  @default(true) @map("is_active")
-  sortOrder    Int      @default(0) @map("sort_order")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  updatedById  BigInt?  @map("updated_by_id")
+  stock                 Int                   @default(0)
+  price                 Decimal               @db.Decimal(14, 2)
+  installation          Decimal               @default(0) @db.Decimal(14, 2)
+  isActive              Boolean               @default(true) @map("is_active")
+  sortOrder             Int                   @default(0) @map("sort_order")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById           BigInt?               @map("updated_by_id")
+  dealership            Dealership            @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "accessory_dealership_id_fkey")
+  accessoryStockEntries AccessoryStockEntry[]
 
   @@index([dealershipId], map: "accessory_dealership_id_index")
   @@map("accessory")
@@ -2526,10 +2579,11 @@ model Accessory {
 
 /// The commission earned on a car of a model (placeholder amounts until the real ones are set).
 model CommissionRate {
-  modelId     BigInt   @id @map("model_id")
-  amount      Decimal  @db.Decimal(14, 2)
-  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  updatedById BigInt?  @map("updated_by_id")
+  modelId      BigInt       @id @map("model_id")
+  amount       Decimal      @db.Decimal(14, 2)
+  updatedAt    DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById  BigInt?      @map("updated_by_id")
+  vehicleModel VehicleModel @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "commission_rate_model_id_fkey")
 
   @@map("commission_rate")
   @@schema("sales")
@@ -2537,21 +2591,24 @@ model CommissionRate {
 
 /// The commission on one car: earned when its vehicle invoice is received, received from the maker about a month later.
 model Commission {
-  id             BigInt    @id @default(autoincrement())
-  dealershipId   BigInt    @map("dealership_id")
-  salesOrderId   BigInt    @unique @map("sales_order_id")
-  modelId        BigInt    @map("model_id")
-  amount         Decimal   @db.Decimal(14, 2)
-  earnedOn       DateTime  @map("earned_on") @db.Date
-  dueOn          DateTime  @map("due_on") @db.Date
+  id             BigInt       @id @default(autoincrement())
+  dealershipId   BigInt       @map("dealership_id")
+  salesOrderId   BigInt       @unique @map("sales_order_id")
+  modelId        BigInt       @map("model_id")
+  amount         Decimal      @db.Decimal(14, 2)
+  earnedOn       DateTime     @map("earned_on") @db.Date
+  dueOn          DateTime     @map("due_on") @db.Date
   /// pending | received
-  status         String    @default("pending")
-  receivedOn     DateTime? @map("received_on") @db.Date
-  receivedAmount Decimal?  @map("received_amount") @db.Decimal(14, 2)
+  status         String       @default("pending")
+  receivedOn     DateTime?    @map("received_on") @db.Date
+  receivedAmount Decimal?     @map("received_amount") @db.Decimal(14, 2)
   reference      String?
-  receivedById   BigInt?   @map("received_by_id")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  receivedById   BigInt?      @map("received_by_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  dealership     Dealership   @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "commission_dealership_id_fkey")
+  salesOrder     SalesOrder   @relation(fields: [salesOrderId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "commission_sales_order_id_fkey")
+  vehicleModel   VehicleModel @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "commission_model_id_fkey")
 
   @@index([dealershipId, earnedOn], map: "commission_dealership_id_earned_on_index")
   @@map("commission")
@@ -2560,29 +2617,31 @@ model Commission {
 
 /// A cancelled order: who cancelled it and why, and the refund (the head office's cheque, received by the dealership and given to the customer).
 model OrderCancellation {
-  id                 BigInt    @id @default(autoincrement())
-  dealershipId       BigInt    @map("dealership_id")
-  salesOrderId       BigInt    @unique @map("sales_order_id")
+  id                 BigInt     @id @default(autoincrement())
+  dealershipId       BigInt     @map("dealership_id")
+  salesOrderId       BigInt     @unique @map("sales_order_id")
   /// customer | dealership | head_office
-  cancelledBy        String    @map("cancelled_by")
+  cancelledBy        String     @map("cancelled_by")
   reason             String
-  docDate            DateTime  @map("doc_date") @db.Date
-  salespersonId      BigInt?   @map("salesperson_id")
+  docDate            DateTime   @map("doc_date") @db.Date
+  salespersonId      BigInt?    @map("salesperson_id")
   remarks            String
-  refundAmount       Decimal   @default(0) @map("refund_amount") @db.Decimal(14, 2)
+  refundAmount       Decimal    @default(0) @map("refund_amount") @db.Decimal(14, 2)
   /// none (nothing to refund) | pending (waiting for the cheque) | cheque_received | given (to the customer)
-  refundStatus       String    @default("none") @map("refund_status")
-  chequeNo           String?   @map("cheque_no")
-  chequeBank         String?   @map("cheque_bank")
-  chequeReceivedOn   DateTime? @map("cheque_received_on") @db.Date
-  chequeReceivedById BigInt?   @map("cheque_received_by_id")
-  givenOn            DateTime? @map("given_on") @db.Date
-  givenById          BigInt?   @map("given_by_id")
-  givenTo            String?   @map("given_to")
-  givenNote          String?   @map("given_note")
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById        BigInt    @map("created_by_id")
-  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  refundStatus       String     @default("none") @map("refund_status")
+  chequeNo           String?    @map("cheque_no")
+  chequeBank         String?    @map("cheque_bank")
+  chequeReceivedOn   DateTime?  @map("cheque_received_on") @db.Date
+  chequeReceivedById BigInt?    @map("cheque_received_by_id")
+  givenOn            DateTime?  @map("given_on") @db.Date
+  givenById          BigInt?    @map("given_by_id")
+  givenTo            String?    @map("given_to")
+  givenNote          String?    @map("given_note")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById        BigInt     @map("created_by_id")
+  updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  dealership         Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_cancellation_dealership_id_fkey")
+  salesOrder         SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_cancellation_sales_order_id_fkey")
 
   @@index([dealershipId, createdAt], map: "order_cancellation_dealership_id_created_at_index")
   @@map("order_cancellation")
@@ -2591,15 +2650,17 @@ model OrderCancellation {
 
 /// Money received against an accessories voucher after its advance.
 model AccessoryPayment {
-  id           BigInt   @id @default(autoincrement())
-  dealershipId BigInt   @map("dealership_id")
-  voucherId    BigInt   @map("voucher_id")
-  amount       Decimal  @db.Decimal(14, 2)
-  method       String
-  reference    String?
-  receivedOn   DateTime @map("received_on") @db.Date
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt   @map("created_by_id")
+  id               BigInt           @id @default(autoincrement())
+  dealershipId     BigInt           @map("dealership_id")
+  voucherId        BigInt           @map("voucher_id")
+  amount           Decimal          @db.Decimal(14, 2)
+  method           String
+  reference        String?
+  receivedOn       DateTime         @map("received_on") @db.Date
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById      BigInt           @map("created_by_id")
+  dealership       Dealership       @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "accessory_payment_dealership_id_fkey")
+  accessoryVoucher AccessoryVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "accessory_payment_voucher_id_fkey")
 
   @@index([voucherId], map: "accessory_payment_voucher_id_index")
   @@map("accessory_payment")
@@ -2608,14 +2669,16 @@ model AccessoryPayment {
 
 /// Accessories received into stock (or a correction, negative), by the price-list keepers.
 model AccessoryStockEntry {
-  id           BigInt   @id @default(autoincrement())
-  dealershipId BigInt   @map("dealership_id")
-  accessoryId  BigInt   @map("accessory_id")
+  id           BigInt     @id @default(autoincrement())
+  dealershipId BigInt     @map("dealership_id")
+  accessoryId  BigInt     @map("accessory_id")
   quantity     Int
-  receivedOn   DateTime @map("received_on") @db.Date
+  receivedOn   DateTime   @map("received_on") @db.Date
   note         String?
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById  BigInt   @map("created_by_id")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  BigInt     @map("created_by_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "accessory_stock_entry_dealership_id_fkey")
+  accessory    Accessory  @relation(fields: [accessoryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "accessory_stock_entry_accessory_id_fkey")
 
   @@index([accessoryId], map: "accessory_stock_entry_accessory_id_index")
   @@map("accessory_stock_entry")
@@ -2624,34 +2687,36 @@ model AccessoryStockEntry {
 
 /// An accessories voucher given to a customer; its items keep the prices they were issued at.
 model AccessoryVoucher {
-  id                 BigInt   @id @default(autoincrement())
-  dealershipId       BigInt   @map("dealership_id")
+  id                 BigInt             @id @default(autoincrement())
+  dealershipId       BigInt             @map("dealership_id")
   /// estimate (a quotation: no payments, no stock taken) or voucher.
-  kind               String   @default("voucher")
+  kind               String             @default("voucher")
   /// The estimate number it had before it was converted to a voucher.
-  estimateNo         String?  @map("estimate_no")
-  voucherNo          String   @unique(map: "accessory_voucher_no_uq") @map("voucher_no")
-  voucherDate        DateTime @map("voucher_date") @db.Date
-  ownerId            BigInt   @map("owner_id")
-  customerName       String   @map("customer_name")
-  customerMobile     String   @map("customer_mobile")
-  customerEmail      String?  @map("customer_email")
-  customerCnic       String?  @map("customer_cnic")
-  customerNtn        String?  @map("customer_ntn")
-  chassisNo          String?  @map("chassis_no")
-  engineNo           String?  @map("engine_no")
-  referredBy         String?  @map("referred_by")
-  pboNo              String?  @map("pbo_no")
+  estimateNo         String?            @map("estimate_no")
+  voucherNo          String             @unique(map: "accessory_voucher_no_uq") @map("voucher_no")
+  voucherDate        DateTime           @map("voucher_date") @db.Date
+  ownerId            BigInt             @map("owner_id")
+  customerName       String             @map("customer_name")
+  customerMobile     String             @map("customer_mobile")
+  customerEmail      String?            @map("customer_email")
+  customerCnic       String?            @map("customer_cnic")
+  customerNtn        String?            @map("customer_ntn")
+  chassisNo          String?            @map("chassis_no")
+  engineNo           String?            @map("engine_no")
+  referredBy         String?            @map("referred_by")
+  pboNo              String?            @map("pbo_no")
   vehicle            String
   items              Json
-  discountPricePct   Decimal  @default(0) @map("discount_price_pct") @db.Decimal(5, 2)
-  discountInstallPct Decimal  @default(0) @map("discount_install_pct") @db.Decimal(5, 2)
-  discountAmount     Decimal  @default(0) @map("discount_amount") @db.Decimal(14, 2)
-  advance            Decimal  @default(0) @db.Decimal(14, 2)
+  discountPricePct   Decimal            @default(0) @map("discount_price_pct") @db.Decimal(5, 2)
+  discountInstallPct Decimal            @default(0) @map("discount_install_pct") @db.Decimal(5, 2)
+  discountAmount     Decimal            @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  advance            Decimal            @default(0) @db.Decimal(14, 2)
   notes              String?
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  updatedById        BigInt?  @map("updated_by_id")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedById        BigInt?            @map("updated_by_id")
+  dealership         Dealership         @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "accessory_voucher_dealership_id_fkey")
+  accessoryPayments  AccessoryPayment[]
 
   @@index([dealershipId, ownerId], map: "accessory_voucher_dealership_owner_index")
   @@map("accessory_voucher")
@@ -2661,27 +2726,31 @@ model AccessoryVoucher {
 /// An EMI (Easy Drive) plan of a model: the down payment (advance, WHT, freight, admin charges), the monthly instalment
 /// and the TPL pay orders (vehicle insurance & tracker; guarantee & cash margin).
 model EmiPlan {
-  id                 BigInt   @id @default(autoincrement())
-  dealershipId       BigInt   @map("dealership_id")
-  modelId            BigInt   @map("model_id")
+  id                 BigInt       @id @default(autoincrement())
+  dealershipId       BigInt       @map("dealership_id")
+  modelId            BigInt       @map("model_id")
   months             Int
-  exDealershipPrice  Decimal  @map("ex_dealership_price") @db.Decimal(14, 2)
-  downPaymentPct     Decimal  @map("down_payment_pct") @db.Decimal(5, 2)
-  advanceAmount      Decimal  @map("advance_amount") @db.Decimal(14, 2)
-  wht                Decimal  @default(0) @db.Decimal(14, 2)
-  freight            Decimal  @default(0) @db.Decimal(14, 2)
-  adminCharges       Decimal  @default(0) @map("admin_charges") @db.Decimal(14, 2)
-  monthlyInstallment Decimal  @map("monthly_installment") @db.Decimal(14, 2)
-  deferredAmount     Decimal  @map("deferred_amount") @db.Decimal(14, 2)
-  vehicleInsurance   Decimal  @default(0) @map("vehicle_insurance") @db.Decimal(14, 2)
-  trackerCharges     Decimal  @default(0) @map("tracker_charges") @db.Decimal(14, 2)
-  insuranceGuarantee Decimal  @default(0) @map("insurance_guarantee") @db.Decimal(14, 2)
-  cashMargin         Decimal  @default(0) @map("cash_margin") @db.Decimal(14, 2)
-  isActive           Boolean  @default(true) @map("is_active")
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById        BigInt?  @map("created_by_id")
-  updatedById        BigInt?  @map("updated_by_id")
+  exDealershipPrice  Decimal      @map("ex_dealership_price") @db.Decimal(14, 2)
+  downPaymentPct     Decimal      @map("down_payment_pct") @db.Decimal(5, 2)
+  advanceAmount      Decimal      @map("advance_amount") @db.Decimal(14, 2)
+  wht                Decimal      @default(0) @db.Decimal(14, 2)
+  freight            Decimal      @default(0) @db.Decimal(14, 2)
+  adminCharges       Decimal      @default(0) @map("admin_charges") @db.Decimal(14, 2)
+  monthlyInstallment Decimal      @map("monthly_installment") @db.Decimal(14, 2)
+  deferredAmount     Decimal      @map("deferred_amount") @db.Decimal(14, 2)
+  vehicleInsurance   Decimal      @default(0) @map("vehicle_insurance") @db.Decimal(14, 2)
+  trackerCharges     Decimal      @default(0) @map("tracker_charges") @db.Decimal(14, 2)
+  insuranceGuarantee Decimal      @default(0) @map("insurance_guarantee") @db.Decimal(14, 2)
+  cashMargin         Decimal      @default(0) @map("cash_margin") @db.Decimal(14, 2)
+  isActive           Boolean      @default(true) @map("is_active")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById        BigInt?      @map("created_by_id")
+  updatedById        BigInt?      @map("updated_by_id")
+  leads              Lead[]
+  salesOrders        SalesOrder[]
+  dealership         Dealership   @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "emi_plan_dealership_id_fkey")
+  vehicleModel       VehicleModel @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "emi_plan_model_id_fkey")
 
   @@unique([dealershipId, modelId, months], map: "emi_plan_dealership_model_months_uq")
   @@map("emi_plan")
@@ -2691,27 +2760,30 @@ model EmiPlan {
 /// On an EMI order: the two TPL pay orders (tpl_insurance, tpl_guarantee) and the instalment cheques (installment, seq 1..n).
 /// A realized cheque is also an order payment (order_payment_id), so the order's balance comes down.
 model EmiPayment {
-  id             BigInt    @id @default(autoincrement())
-  dealershipId   BigInt    @map("dealership_id")
-  salesOrderId   BigInt    @map("sales_order_id")
+  id             BigInt        @id @default(autoincrement())
+  dealershipId   BigInt        @map("dealership_id")
+  salesOrderId   BigInt        @map("sales_order_id")
   /// tpl_insurance | tpl_guarantee | installment
   kind           String
-  seq            Int       @default(1)
-  amount         Decimal   @db.Decimal(14, 2)
-  dueOn          DateTime? @map("due_on") @db.Date
+  seq            Int           @default(1)
+  amount         Decimal       @db.Decimal(14, 2)
+  dueOn          DateTime?     @map("due_on") @db.Date
   instrument     String?
   reference      String?
   bank           String?
   /// The pay order's date (TPL), or the day the cheque was realized (instalment).
-  receivedOn     DateTime? @map("received_on") @db.Date
+  receivedOn     DateTime?     @map("received_on") @db.Date
   /// pending | realized | bounced
-  status         String    @default("pending")
-  orderPaymentId BigInt?   @map("order_payment_id")
+  status         String        @default("pending")
+  orderPaymentId BigInt?       @map("order_payment_id")
   note           String?
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdById    BigInt?   @map("created_by_id")
-  updatedById    BigInt?   @map("updated_by_id")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById    BigInt?       @map("created_by_id")
+  updatedById    BigInt?       @map("updated_by_id")
+  dealership     Dealership    @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "emi_payment_dealership_id_fkey")
+  salesOrder     SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "emi_payment_sales_order_id_fkey")
+  orderPayment   OrderPayment? @relation(fields: [orderPaymentId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "emi_payment_order_payment_id_fkey")
 
   @@unique([salesOrderId, kind, seq], map: "emi_payment_order_kind_seq_uq")
   @@index([dealershipId, dueOn], map: "emi_payment_dealership_due_index")
@@ -2721,19 +2793,21 @@ model EmiPayment {
 
 /// A car in open stock swapped to another dealership (the car becomes 'transferred').
 model VehicleSwap {
-  id             BigInt    @id @default(autoincrement())
-  dealershipId   BigInt    @map("dealership_id")
-  vehicleId      BigInt    @map("vehicle_id")
-  toDealership   String    @map("to_dealership")
-  receiverName   String    @map("receiver_name")
-  receiverMobile String?   @map("receiver_mobile")
-  receiverCnic   String?   @map("receiver_cnic")
-  swappedOn      DateTime  @map("swapped_on") @db.Date
-  receivedOn     DateTime? @map("received_on") @db.Date
-  statusBefore   String?   @map("status_before")
+  id             BigInt     @id @default(autoincrement())
+  dealershipId   BigInt     @map("dealership_id")
+  vehicleId      BigInt     @map("vehicle_id")
+  toDealership   String     @map("to_dealership")
+  receiverName   String     @map("receiver_name")
+  receiverMobile String?    @map("receiver_mobile")
+  receiverCnic   String?    @map("receiver_cnic")
+  swappedOn      DateTime   @map("swapped_on") @db.Date
+  receivedOn     DateTime?  @map("received_on") @db.Date
+  statusBefore   String?    @map("status_before")
   notes          String?
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById    BigInt?   @map("created_by_id")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById    BigInt?    @map("created_by_id")
+  dealership     Dealership @relation(fields: [dealershipId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_swap_dealership_id_fkey")
+  vehicle        Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vehicle_swap_vehicle_id_fkey")
 
   @@index([dealershipId], map: "vehicle_swap_dealership_id_index")
   @@index([vehicleId], map: "vehicle_swap_vehicle_id_index")
