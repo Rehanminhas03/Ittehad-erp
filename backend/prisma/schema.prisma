@@ -1510,6 +1510,7 @@ model Lead {
   salesOrders              SalesOrder[]
 
   @@unique([dealershipId, prospectMobileNormalized], map: "lead_active_mobile_uq", where: raw("(status = ANY (ARRAY['new'::text, 'follow_up'::text, 'visited'::text, 'converted'::text, 'processing'::text]))"))
+  @@unique([dealershipId, leadNo], map: "lead_dealership_lead_no_uq", where: raw("(lead_no IS NOT NULL)"))
   @@index([branchId], map: "lead_branch_id_index")
   @@index([appointmentAt], map: "lead_appointment_at_index")
   @@index([convertedById], map: "lead_converted_by_id_index")
@@ -1517,6 +1518,7 @@ model Lead {
   @@index([customerId], map: "lead_customer_id_index")
   @@index([dealershipId, prospectMobileNormalized], map: "lead_dealership_id_prospect_mobile_normalized_index")
   @@index([dealershipId, status], map: "lead_dealership_id_status_index")
+  @@index([dealershipId, testDriveDone], map: "lead_test_drive_done_index")
   @@index([dealershipId, updatedAt], map: "lead_dealership_id_updated_at_index")
   @@index([escalatedById], map: "lead_escalated_by_id_index")
   @@index([interestedModelId], map: "lead_interested_model_id_index")
@@ -1607,6 +1609,7 @@ model PpfSlot {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   createdById    BigInt?   @map("created_by_id")
 
+  @@unique([slotDate], map: "ppf_slot_one_car_per_day", where: raw("((cancelled_at IS NULL) AND (NOT extra))"))
   @@index([dealershipId, slotDate], map: "ppf_slot_dealership_id_slot_date_index")
   @@map("ppf_slot")
   @@schema("sales")
@@ -1863,6 +1866,7 @@ model SalesOrder {
   @@index([updatedById], map: "sales_order_updated_by_id_index")
   @@index([vehicleId], map: "sales_order_vehicle_id_index")
   @@index([dealershipId, pboNo], map: "sales_order_dealership_id_pbo_no_index")
+  @@index([dealershipId, invoiceNo], map: "sales_order_invoice_no_index")
   @@index([dealershipId, clearanceStatus], map: "sales_order_dealership_id_clearance_status_index")
   @@map("sales_order")
   @@schema("sales")
