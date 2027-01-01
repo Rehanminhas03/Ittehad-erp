@@ -27,6 +27,7 @@ import {
   InspectionItemsUpdate,
   InspectionSchema,
   JobCardLineSchema,
+  PartNotIssuedSchema,
   JobCardSchema,
   VehicleScheduleEntrySchema,
   AppointmentRowSchema,
@@ -190,6 +191,19 @@ const jobCardActions = new ApiRouter('/service/job-cards', 'JobCard')
     params: IdParam,
     response: z.array(z.object({ id: z.number().int(), fullName: z.string() })),
     handler: (ctx) => svc.technicianOptions(ctx, ctx.params.id),
+  })
+  .route({
+    method: 'get',
+    path: '/:id/parts-not-issued',
+    operationId: 'listPartsNotIssued',
+    summary: 'Parts of the job card the store has not issued: it cannot be closed or invoiced while there are any',
+    permission: P.jobCardsView,
+    params: IdParam,
+    response: z.array(PartNotIssuedSchema),
+    handler: async (ctx) => {
+      await jobCards.findVisible(ctx, ctx.params.id);
+      return (await import('../parts/autoRequest')).partsNotIssued(ctx, ctx.params.id);
+    },
   })
   .route({
     method: 'post',

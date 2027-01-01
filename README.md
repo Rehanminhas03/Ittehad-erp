@@ -489,12 +489,13 @@ open → in_progress → ready → delivered        draft → submitted → appr
   - A scheduled visit gets its labour line automatically (not billable when free).
   - Technicians are chosen from the users who may work job cards at that dealership.
   - Starting work requires a technician. Completing requires every line done and no estimate awaiting approval.
+  - A job card cannot be completed, closed or invoiced, by anyone, until the store has issued all its parts, lubricants and accessories (`partsNotIssued` in `backend/src/modules/parts/autoRequest.ts`). A part that is not needed is removed from the job card, its request is cancelled, or a partly issued request is ended (`finish`).
   - Starting and completing the job card move the visit; handing the car back marks the scheduled service done.
 - **Inspection**: seeded from the configurable checklist (*Service → Inspection checklist*); each item is OK / attention / urgent.
 - **Estimates**
   - Can be pre-filled from inspection findings. Lines are priced on the server; the total is recomputed on every change.
   - Locked once submitted.
-  - Approval uses the same `ApprovalWorkflow` component as sales orders. It copies the lines onto the job card, where they can't be edited any more (customer-approved).
+  - Approval uses the same `ApprovalWorkflow` component as sales orders. It copies the lines onto the job card, where they can't be edited any more (customer-approved), and asks the store for its parts. A part the store has issued nothing of can still be removed.
 - **Line items** (`backend/src/entity/lines.ts`, `LineItemsTable` on the frontend) are a reusable engine for document lines: estimates and job cards now, and purchase orders, goods receipts and invoices next.
 
 Seeded users for the DEV switcher (password `Demo@12345`):

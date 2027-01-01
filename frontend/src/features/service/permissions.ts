@@ -41,6 +41,9 @@ export const VISIT_TYPES = [
   { value: 'accident', label: 'Accident' },
   { value: 'inspection', label: 'Inspection only' },
 ];
+/** The types offered at check-in. The others stay known, so that earlier visits still show and filter by their type. */
+const NOT_OFFERED = ['ffs', 'sfs', 'paid_service'];
+export const NEW_VISIT_TYPES = VISIT_TYPES.filter((t) => !NOT_OFFERED.includes(t.value));
 export const visitTypeLabel = (v: string) => VISIT_TYPES.find((t) => t.value === v)?.label ?? v;
 
 export const LINE_KINDS = [

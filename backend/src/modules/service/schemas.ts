@@ -343,6 +343,10 @@ export const JobCardSchema = z.object({
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
+/** A part of the job card the store has not issued (in full): the job card cannot be closed or invoiced while there is one. */
+export const PartNotIssuedSchema = z
+  .object({ lineId: Id.nullable(), partNo: z.string().nullable(), description: z.string(), quantity: z.number(), issued: z.number(), requested: z.boolean() })
+  .openapi('PartNotIssued');
 export const JobCardUpdate = z.object({ technicianId: Id.nullish(), notes: optionalText(4000), dealershipObservation: optionalText(1000) }).partial().openapi('JobCardUpdate');
 
 const lineFields = {

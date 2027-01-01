@@ -279,6 +279,7 @@ export const jobCardLines = new LineService({
   // Customer-approved work is fixed (change it through a new estimate), and parts come from the store; the
   // scheduled service can be changed by the advisor like any other line.
   lineLocked: (l) => (l.source === 'estimate' ? 'This line comes from an approved estimate' : l.source === 'parts' ? 'Issued by the store: return the part to change it' : null),
+  lockedLineRemovable: async (ctx, line) => (await import('../parts/autoRequest')).nothingIssued(ctx, line),
   // A part, lubricant or accessory put on the job card is asked for from the store by itself.
   afterLine: async (ctx, parent, line, change) => (await import('../parts/autoRequest')).keepRequestInStep(ctx, parent, line, change),
   prepare: async (ctx: EntityCtx, parent: Row, data: Record<string, unknown>, before?: Row) => {

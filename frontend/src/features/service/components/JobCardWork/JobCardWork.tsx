@@ -18,6 +18,7 @@ import {
   type JobCardLine,
   useAddJobCardLineMutation,
   useListJobCardLinesQuery,
+  useListPartsNotIssuedQuery,
   useRemoveJobCardLineMutation,
   useSetJobCardLineDoneMutation,
   useUpdateJobCardLineMutation,
@@ -51,6 +52,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
   const { data: pendingReturns } = useListPendingPartReturnsQuery({ jobCardId: jobCard.id }, { skip: !perm.can('parts.requests.view') });
   const closed = ['completed', 'cancelled'].includes(jobCard.status);
   const canEdit = !closed && perm.canIn(P.jobCardsUpdate, jobCard.dealershipId, jobCard.branchId);
+  const { data: notIssued } = useListPartsNotIssuedQuery({ id: jobCard.id }, { skip: closed });
   const canWork = jobCard.status === 'in_progress' && perm.canIn(P.jobCardsWork, jobCard.dealershipId, jobCard.branchId);
   const withToast = async (p: Promise<unknown>) => {
     try {
@@ -107,6 +109,7 @@ export function JobCardWork({ jobCard }: { jobCard: JobCard }) {
           onUpdate={(lineId, d) => withToast(update({ id: jobCard.id, lineId, jobCardLineUpdate: toBody(d) }).unwrap())}
           onRemove={(lineId) => withToast(remove({ id: jobCard.id, lineId }).unwrap())}
           lineLocked={(l) => (l.source === 'estimate' ? 'Approved by the customer' : l.source === 'parts' ? 'Issued by the store' : null)}
+          lockedRemovable={(l) => l.source === 'estimate' && !!notIssued?.some((p) => p.lineId === l.id && p.issued === 0)}
           rowNote={(l) => (
             <>
               {l.source === 'estimate' && 'From approved estimate'}

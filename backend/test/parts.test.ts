@@ -257,6 +257,148 @@ describe('parts requests from the workshop', () => {
     expect(await lines()).toEqual([['lubricant', 'OIL-5W30', '5.00'], ['lubricant', 'OIL-5W30', '1.00'], ['part', 'BP-FRONT', '1.00']]);
   });
 
+  describe('a job card is not closed or invoiced before the store has issued its parts', () => {
+    const CLOSER = [
+      ...ADVISOR, 'service.job_cards.close', 'service.job_cards.work', 'service.estimates.view', 'service.estimates.create', 'service.estimates.update', 'service.estimates.submit', 'service.estimates.approve',
+      'parts.requests.cancel', 'accounts.invoices.view', 'accounts.invoices.create', 'accounts.invoices.issue',
+    ];
+    async function open() {
+      const s = await setup();
+      await receiveAll(s, await approvedPo(s, [{ partNo: 'OIL-5W30', quantity: '10', unitPrice: '100' }, { partNo: 'BP-FRONT', quantity: '5', unitPrice: '9000' }]), { 'OIL-5W30': '10', 'BP-FRONT': '5' }).expect(201);
+      const u = await createUser([{ permissions: CLOSER, dealershipId: s.d.id }]);
+      const id = await jobCardFor(s);
+      const post = (url: string, body: object, who: { token: string } = u) => api.post(url).set(bearer(who.token)).send(body);
+      const card = `/api/service/job-cards/${id}`;
+      return {
+        s, u, id, card, post,
+        add: (body: object) => post(`${card}/lines`, { kind: 'part', description: 'A part', quantity: '1', unitPrice: '100', ...body }),
+        act: (action: string) => post(`${card}/transitions`, { action }),
+        waiting: async () => (await api.get(`${card}/parts-not-issued`).set(bearer(u.token)).expect(200)).body as { description: string; quantity: number; issued: number; requested: boolean }[],
+        requests: () => owner.db.partsRequest.findMany({ where: { jobCardId: id }, include: { partsRequestLines: true }, orderBy: { id: 'asc' } }),
+        issue: async (requestId: number, lineId: number, quantity: string) => post(`/api/parts/requests/${requestId}/issue`, { lines: [{ lineId, quantity }] }, s.store).expect(200),
+        lines: async () => (await api.get(`${card}/lines`).set(bearer(u.token))).body as { id: number; partNo: string; quantity: string; amount: string; source: string }[],
+      };
+    }
+
+    it('refuses before and after a part issue, and closes once everything is issued', async () => {
+      const t = await open();
+      await t.add({ kind: 'labour', description: 'Oil change' }).expect(201);
+      await t.add({ partNo: 'OIL-5W30', quantity: '5' }).expect(201);
+      const refused = await t.act('close');
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.message).toMatch(/A part \(0 of 5 issued\)/);
+      const [req] = await t.requests();
+      await t.issue(req!.id, req!.partsRequestLines[0]!.id, '2');
+      expect(await t.waiting()).toMatchObject([{ quantity: 5, issued: 2, requested: true }]);
+      expect((await t.act('close')).status).toBe(409);
+      expect((await owner.db.jobCard.findFirst({ where: { id: t.id } }))!.status).toBe('open');
+      await t.issue(req!.id, req!.partsRequestLines[0]!.id, '3');
+      expect(await t.waiting()).toEqual([]);
+      expect((await t.act('close')).status).toBe(200);
+      const inv = await owner.db.invoice.findFirst({ where: { sourceType: 'job_card', sourceId: t.id } });
+      expect(inv?.status).toBe('draft');
+    });
+
+    it('the technician cannot complete it, and Accounts can neither make nor issue its invoice', async () => {
+      const t = await open();
+      await t.add({ partNo: 'BP-FRONT' }).expect(201);
+      await owner.db.jobCardLine.updateMany({ where: { jobCardId: t.id }, data: { status: 'done' } });
+      await owner.db.jobCard.update({ where: { id: t.id }, data: { status: 'in_progress' } });
+      const done = await t.act('complete');
+      expect(done.status).toBe(409);
+      expect(done.body.error.message).toMatch(/has not issued/);
+      // Completed some other way (an old record): still no invoice.
+      await owner.db.jobCard.update({ where: { id: t.id }, data: { status: 'completed' } });
+      const made = await t.post('/api/accounts/invoices', { sourceType: 'job_card', sourceId: t.id });
+      expect(made.status).toBe(409);
+      expect(made.body.error.message).toMatch(/has not issued/);
+      await owner.db.jobCardLine.updateMany({ where: { jobCardId: t.id }, data: { source: 'parts' } });
+      await owner.db.partsRequest.updateMany({ where: { jobCardId: t.id }, data: { status: 'cancelled' } });
+      const draft = await t.post('/api/accounts/invoices', { sourceType: 'job_card', sourceId: t.id }).expect(201);
+      await owner.db.partsRequest.updateMany({ where: { jobCardId: t.id }, data: { status: 'open' } });
+      const issued = await t.post(`/api/accounts/invoices/${draft.body.id}/transitions`, { action: 'issue' });
+      expect(issued.status).toBe(409);
+      expect(issued.body.error.message).toMatch(/has not issued/);
+    });
+
+    it('labour alone closes; a request that is deleted, or a part taken off, no longer holds it', async () => {
+      const t = await open();
+      await t.add({ kind: 'labour', description: 'Wheel alignment' }).expect(201);
+      const asked = await t.post('/api/parts/requests', { jobCardId: t.id, branchId: t.s.main.id, lines: [{ partNo: 'BP-FRONT', quantity: '1' }] }).expect(201);
+      expect((await t.act('close')).status).toBe(409);
+      await t.post(`/api/parts/requests/${asked.body.id}/transitions`, { action: 'cancel', comment: 'Not needed' }).expect(200);
+      // A part with no catalogue number cannot be issued by the store.
+      const odd = await t.add({ description: 'Loose bolt' }).expect(201);
+      expect(await t.waiting()).toMatchObject([{ description: 'Loose bolt', requested: false }]);
+      expect((await t.act('close')).status).toBe(409);
+      await api.delete(`${t.card}/lines/${odd.body.id}`).set(bearer(t.u.token)).expect((r) => expect(r.status).toBeLessThan(300));
+      expect((await t.act('close')).status).toBe(200);
+    });
+
+    it('asks again on the same line after its request was deleted, and for the new part when the line changes', async () => {
+      const t = await open();
+      const line = await t.add({ partNo: 'OIL-5W30', quantity: '2' }).expect(201);
+      // Already waiting: not asked for twice.
+      expect((await t.post('/api/parts/requests', { jobCardId: t.id, branchId: t.s.main.id, lines: [{ partNo: 'OIL-5W30', quantity: '2' }] })).status).toBe(422);
+      const [first] = await t.requests();
+      await t.post(`/api/parts/requests/${first!.id}/transitions`, { action: 'cancel', comment: 'Mistake' }).expect(200);
+      expect(await t.waiting()).toMatchObject([{ quantity: 2, issued: 0, requested: false }]);
+      await t.post('/api/parts/requests', { jobCardId: t.id, branchId: t.s.main.id, lines: [{ partNo: 'OIL-5W30', quantity: '2' }] }).expect(201);
+      expect((await t.requests())[1]!.partsRequestLines[0]!.jobCardLineId).toBe(line.body.id);
+
+      await api.patch(`${t.card}/lines/${line.body.id}`).set(bearer(t.u.token)).send({ partNo: 'BP-FRONT', quantity: '1' }).expect(200);
+      const live = (await t.requests()).filter((r) => r.status === 'open');
+      expect(live.flatMap((r) => r.partsRequestLines.map((l) => l.partNo))).toEqual(['BP-FRONT']);
+      await t.issue(live[0]!.id, live[0]!.partsRequestLines[0]!.id, '1');
+      expect((await t.lines()).map((l) => [l.partNo, l.quantity])).toEqual([['BP-FRONT', '1.00']]);
+      expect((await t.act('close')).status).toBe(200);
+    });
+
+    it('a request partly issued is ended when the rest is not needed; only what was issued is charged', async () => {
+      const t = await open();
+      await t.add({ partNo: 'OIL-5W30', quantity: '5' }).expect(201);
+      const [req] = await t.requests();
+      await t.issue(req!.id, req!.partsRequestLines[0]!.id, '2');
+      const end = (comment?: string) => t.post(`/api/parts/requests/${req!.id}/transitions`, { action: 'finish', comment });
+      expect((await end()).status).toBe(422);
+      expect((await end('Two were enough')).body.status).toBe('issued');
+      expect((await t.lines()).map((l) => [l.quantity, l.amount])).toEqual([['2.00', '200.00']]);
+      expect((await t.act('close')).status).toBe(200);
+    });
+
+    it('ending a request does not let a part through that was never issued', async () => {
+      const t = await open();
+      await t.add({ partNo: 'OIL-5W30', quantity: '1' }).expect(201);
+      const pads = await t.add({ partNo: 'BP-FRONT', quantity: '1' }).expect(201);
+      const [req] = await t.requests();
+      await t.issue(req!.id, req!.partsRequestLines.find((l) => l.partNo === 'OIL-5W30')!.id, '1');
+      await t.post(`/api/parts/requests/${req!.id}/transitions`, { action: 'finish', comment: 'No pads' }).expect(200);
+      expect(await t.waiting()).toMatchObject([{ lineId: pads.body.id, issued: 0 }]);
+      expect((await t.act('close')).status).toBe(409);
+      await api.delete(`${t.card}/lines/${pads.body.id}`).set(bearer(t.u.token));
+      expect((await t.act('close')).status).toBe(200);
+    });
+
+    it('parts of an approved estimate are asked for, issued at the agreed price, and removable only until issued', async () => {
+      const t = await open();
+      const est = await t.post(`${t.card}/estimates`, {}).expect(201);
+      const base = `/api/service/estimates/${est.body.id}`;
+      for (const l of [{ partNo: 'BP-FRONT', quantity: '2', unitPrice: '12000' }, { partNo: 'NOT-LISTED', quantity: '1', unitPrice: '50' }]) await t.post(`${base}/lines`, { kind: 'part', description: 'Agreed part', ...l }).expect(201);
+      await t.post(`${base}/transitions`, { action: 'submit' }).expect(200);
+      await t.post(`${base}/transitions`, { action: 'approve' }).expect(200);
+      expect((await t.waiting()).map((w) => w.requested)).toEqual([true, false]);
+      const [req] = await t.requests();
+      await t.issue(req!.id, req!.partsRequestLines[0]!.id, '2');
+      const [pads, unlisted] = await t.lines();
+      expect([pads!.quantity, pads!.amount]).toEqual(['2.00', '24000.00']);
+      const del = (id: number) => api.delete(`${t.card}/lines/${id}`).set(bearer(t.u.token));
+      expect((await del(pads!.id)).status).toBe(409);
+      expect((await t.act('close')).status).toBe(409);
+      expect((await del(unlisted!.id)).status).toBeLessThan(300);
+      expect((await t.act('close')).status).toBe(200);
+    });
+  });
+
   it('refuses to issue more than the store holds, changing nothing', async () => {
     const s = await setup();
     const jobCardId = await jobCardFor(s);

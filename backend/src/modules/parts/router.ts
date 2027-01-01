@@ -378,7 +378,7 @@ const requestActions = new ApiRouter('/parts/requests', 'PartsRequest')
     body: PartsRequestCreate,
     response: RequestRead,
     status: 201,
-    handler: (ctx) => svc.createPartsRequest(ctx, ctx.body),
+    handler: (ctx) => svc.createPartsRequest(ctx, ctx.body, { refuseWaiting: true }),
   })
   .route({
     method: 'get',

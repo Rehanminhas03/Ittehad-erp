@@ -7,7 +7,7 @@ import { CheckInSummary } from '../components/CheckInSummary';
 import { RegisterVehicle } from '../components/RegisterVehicle';
 import { VehicleSchedulePanel } from '../components/VehicleSchedulePanel';
 import { VisitJobCard } from '../components/VisitJobCard';
-import { P, VISIT_STATES, VISIT_TYPES, ordinal, visitTypeLabel } from '../permissions';
+import { NEW_VISIT_TYPES, P, VISIT_STATES, VISIT_TYPES, ordinal, visitTypeLabel } from '../permissions';
 import {
   type Visit,
   useCreateVisitMutation,
@@ -100,7 +100,7 @@ export const visitView: EntityViewConfig<Visit> = {
           </div>
         ),
       },
-      { name: 'visitType', label: 'Visit type', type: 'select', required: true, mode: 'create', options: VISIT_TYPES.filter((t) => t.value !== 'paid_service') },
+      { name: 'visitType', label: 'Visit type', type: 'select', required: true, mode: 'create', options: NEW_VISIT_TYPES },
       { name: 'odometerKm', label: 'Odometer (km)', type: 'number', required: true, mode: 'create' },
       {
         name: 'customerId',
@@ -122,7 +122,7 @@ export const visitView: EntityViewConfig<Visit> = {
       branchId: optionalId(),
       vehicleId: idField('Vehicle'),
       customerId: optionalId(),
-      visitType: z.enum(VISIT_TYPES.map((t) => t.value) as [string, ...string[]]),
+      visitType: z.enum(NEW_VISIT_TYPES.map((t) => t.value) as [string, ...string[]]),
       odometerKm: z.coerce.number({ error: 'Odometer is required' }).int().min(0).max(2_000_000),
       complaints: optionalText(4000),
     }),

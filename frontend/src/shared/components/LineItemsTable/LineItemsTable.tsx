@@ -46,6 +46,8 @@ export interface LineItemsTableProps<L extends DocumentLine> {
   onRemove?: (id: number) => Promise<unknown>;
   /** Per-line lock (e.g. customer-approved work); locked lines show the reason instead of actions. */
   lineLocked?: (line: L) => string | null;
+  /** A locked line that can still be removed (e.g. an approved part the store never issued). */
+  lockedRemovable?: (line: L) => boolean;
   /** Extra trailing cell per line (status, done toggle, received quantity...). */
   renderExtra?: (line: L) => ReactNode;
   extraHeader?: string;
@@ -320,9 +322,16 @@ export function LineItemsTable<L extends DocumentLine>(props: LineItemsTableProp
                 {editable && (
                   <td className="py-1.5 whitespace-nowrap text-right">
                     {locked ? (
-                      <span className="text-xs text-slate-400" title={locked}>
-                        Locked
-                      </span>
+                      <>
+                        <span className="text-xs text-slate-400" title={locked}>
+                          Locked
+                        </span>
+                        {onRemove && props.lockedRemovable?.(l) && (
+                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => onRemove(l.id))}>
+                            Remove
+                          </Button>
+                        )}
+                      </>
                     ) : (
                       <>
                         {onUpdate && (

@@ -103,6 +103,8 @@ async function fromJobCard(ctx: EntityCtx, id: number): Promise<Draft> {
   const j = await ctx.tx.jobCard.findFirst({ where: { id } });
   if (!j) throw validationError([{ in: 'body', path: 'sourceId', message: 'Job card not found' }]);
   if (j.status !== 'completed') throw conflict('Only completed job cards can be invoiced');
+  const notIssued = await (await import('../parts/autoRequest')).partsNotIssuedProblem(ctx, id);
+  if (notIssued) throw conflict(notIssued);
   const vis = await ctx.tx.visit.findFirst({ where: { id: j.visitId }, select: { customerId: true } });
   // Every line goes on the invoice: the work that is free of charge (a first or 5,000 km service) at 0, so the invoice can be 0.
   const lines = await ctx.tx.jobCardLine.findMany({ where: { jobCardId: id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });

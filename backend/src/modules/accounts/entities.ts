@@ -98,7 +98,8 @@ async function sourceProblem(ctx: EntityCtx, row: Row): Promise<string | null> {
   }
   if (row.sourceType === 'job_card') {
     const j = await ctx.tx.jobCard.findFirst({ where: { id: row.sourceId as number }, select: { status: true } });
-    return j?.status === 'completed' ? null : 'The job card is not completed';
+    if (j?.status !== 'completed') return 'The job card is not completed';
+    return (await import('../parts/autoRequest')).partsNotIssuedProblem(ctx, row.sourceId as number);
   }
   return null;
 }

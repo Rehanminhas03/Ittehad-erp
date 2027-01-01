@@ -200,6 +200,11 @@ export const visitEntity: EntityConfig = {
 // =============================================================================
 // Job cards
 // =============================================================================
+/** The store issues every part before the job card is closed: nothing is billed that was not given out. */
+async function partsProblem(ctx: EntityCtx, row: Row) {
+  return (await import('../parts/autoRequest')).partsNotIssuedProblem(ctx, row.id as number);
+}
+
 async function assertJobCardComplete(ctx: EntityCtx, row: Row): Promise<string | null> {
   const total = await ctx.tx.jobCardLine.count({ where: { jobCardId: row.id } });
   const pending = await ctx.tx.jobCardLine.count({ where: { jobCardId: row.id, status: 'pending' } });
@@ -207,7 +212,7 @@ async function assertJobCardComplete(ctx: EntityCtx, row: Row): Promise<string |
   if (pending) return `${pending} line(s) are not marked done yet`;
   const open = await ctx.tx.estimate.count({ where: { jobCardId: row.id, status: 'submitted' } });
   if (open) return 'An estimate is still waiting for approval';
-  return null;
+  return partsProblem(ctx, row);
 }
 
 /** The invoice made from a job card that is still alive (not void or cancelled). */
@@ -293,7 +298,7 @@ export const jobCardEntity: EntityConfig = {
         guard: async (ctx, row) => {
           if (!(await ctx.tx.jobCardLine.count({ where: { jobCardId: row.id } }))) return 'Add the work done before closing the job card';
           if (await ctx.tx.estimate.count({ where: { jobCardId: row.id, status: 'submitted' } })) return 'An estimate is still waiting for approval';
-          return null;
+          return partsProblem(ctx, row);
         },
         effect: async (ctx, row) => {
           const now = new Date();
@@ -469,7 +474,7 @@ export const estimateEntity: EntityConfig = {
         effect: async (ctx, row) => {
           if (!row.jobCardId) return;
           const lines = await ctx.tx.estimateLine.findMany({ where: { estimateId: row.id } });
-          const card = await ctx.tx.jobCard.findFirst({ where: { id: row.jobCardId as number }, select: { visit: { select: { freeService: true } } } });
+          const card = await ctx.tx.jobCard.findFirst({ where: { id: row.jobCardId as number }, select: { id: true, dealershipId: true, branchId: true, visit: { select: { freeService: true } } } });
           const freeVisit = !!card?.visit.freeService;
           if (lines.length) {
             await ctx.tx.jobCardLine.createMany({
@@ -489,6 +494,10 @@ export const estimateEntity: EntityConfig = {
                 estimateLineId: l.id,
               })),
             });
+            // The approved parts are asked for from the store, like the ones the advisor adds.
+            const { keepRequestInStep } = await import('../parts/autoRequest');
+            const added = await ctx.tx.jobCardLine.findMany({ where: { jobCardId: row.jobCardId as number, estimateLineId: { in: lines.map((l) => l.id) } }, orderBy: { id: 'asc' } });
+            for (const line of added) await keepRequestInStep(ctx, card as unknown as Row, line as unknown as Row, 'add');
           }
         },
       },

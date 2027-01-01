@@ -11,7 +11,7 @@ export const partsApi = enhancedApi
   .enhanceEndpoints({
     endpoints: {
       receiveStock: { invalidatesTags: ['GoodsReceipt', 'Store', ...STOCK] },
-      issueStock: { invalidatesTags: ['Store', ...STOCK] },
+      issueStock: { invalidatesTags: ['Store', 'JobCard', ...STOCK] },
       importParts: { invalidatesTags: ['Part'] },
       addPart: { invalidatesTags: ['Part', 'Store'] },
       changePart: { invalidatesTags: ['Part', 'Store'] },
@@ -19,7 +19,9 @@ export const partsApi = enhancedApi
       removePart: { invalidatesTags: ['Part', 'Store'] },
       receiveGoods: { invalidatesTags: ['PurchaseOrder', 'GoodsReceipt', ...STOCK] },
       transitionPurchaseOrder: { invalidatesTags: ['PurchaseOrder'] },
-      createPartsRequest: { invalidatesTags: ['PartsRequest'] },
+      // The job card knows which of its parts the store has still to issue.
+      createPartsRequest: { invalidatesTags: ['PartsRequest', 'JobCard'] },
+      transitionPartsRequest: { invalidatesTags: ['PartsRequest', 'JobCard', ...STOCK] },
       issueParts: { invalidatesTags: ['PartsRequest', 'JobCard', ...STOCK] },
       acceptIssuedParts: { invalidatesTags: ['PartsRequest', 'JobCard'] },
       returnParts: { invalidatesTags: ['PartsRequest', 'JobCard', ...STOCK] },

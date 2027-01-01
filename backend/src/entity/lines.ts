@@ -34,6 +34,8 @@ export interface LineConfig {
   locked?: (parent: Row) => string | null;
   /** Returns why this particular line cannot be edited/removed (e.g. customer-approved work), or null. */
   lineLocked?: (line: Row) => string | null;
+  /** A locked line that may be taken off all the same (not edited): e.g. a part the store never issued. */
+  lockedLineRemovable?: (ctx: EntityCtx, line: Row) => Promise<boolean>;
   /** Validates/derives stored fields (e.g. amount = qty x price). */
   prepare?: (ctx: EntityCtx, parent: Row, data: Record<string, unknown>, before?: Row) => Promise<Record<string, unknown>> | Record<string, unknown>;
   /** Runs after any change (e.g. recompute the parent's totals). */
@@ -100,14 +102,14 @@ export class LineService {
     return this.config.decorate ? (await this.config.decorate(ctx, [row]))[0]! : row;
   }
 
-  private async findLine(ctx: EntityCtx, parentId: number, lineId: number): Promise<Row> {
+  private async findLine(ctx: EntityCtx, parentId: number, lineId: number, toRemove = false): Promise<Row> {
     const { table, parentKey } = this.config;
     // Locked for the rest of the transaction, like the parent.
     await query(ctx.tx, sql`select 1 from ${table} where ${table.id} = ${lineId} and ${(table as unknown as Record<string, typeof table.id>)[parentKey]!} = ${parentId} for update`);
     const row = await this.lines(ctx).findFirst({ where: { id: lineId, [parentKey]: parentId } });
     if (!row) throw notFound(this.config.names.singular);
     const reason = this.config.lineLocked?.(row);
-    if (reason) throw conflict(reason);
+    if (reason && !(toRemove && (await this.config.lockedLineRemovable?.(ctx, row)))) throw conflict(reason);
     return row;
   }
 
@@ -127,7 +129,7 @@ export class LineService {
 
   async remove(ctx: EntityCtx, parentId: number, lineId: number): Promise<void> {
     const p = await this.editableParent(ctx, parentId);
-    const before = await this.findLine(ctx, parentId, lineId);
+    const before = await this.findLine(ctx, parentId, lineId, true);
     await this.lines(ctx).delete({ where: { id: lineId } });
     await this.audit(ctx, p, 'line.remove', before);
     await this.config.afterChange?.(ctx, p);

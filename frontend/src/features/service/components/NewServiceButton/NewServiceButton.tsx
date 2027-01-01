@@ -5,7 +5,7 @@ import { useGetVehicleQuery } from '@/features/crm/crmApi';
 
 import { Button, Dialog, Field, Input, Select, Spinner, Textarea } from '@/shared/components/ui';
 import { usePermission, useToast } from '@/shared/hooks';
-import { P, VISIT_TYPES } from '../../permissions';
+import { NEW_VISIT_TYPES, P } from '../../permissions';
 import { useCreateVisitMutation, useFindCheckInCustomerQuery, useListScheduleItemsQuery, useOpenJobCardMutation, usePreviewCheckInQuery } from '../../serviceApi';
 import { serviceOptionLabel } from '../../lib/serviceLabels';
 import { apiErrorMessage } from '@/shared/lib';
@@ -248,7 +248,7 @@ export function NewServiceButton() {
           </div>
           <Field label="Visit type" htmlFor="ns-type" required>
             <Select id="ns-type" value={visitType} onChange={(e) => setVisitType(e.target.value)}>
-              {VISIT_TYPES.filter((t) => t.value !== 'paid_service' && (t.value !== 'scheduled' || !vehicleId || hasScheduled)).map((t) => (
+              {NEW_VISIT_TYPES.filter((t) => t.value !== 'scheduled' || !vehicleId || hasScheduled).map((t) => (
                 <option key={t.value} value={t.value}>
                   {t.label}
                 </option>

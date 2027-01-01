@@ -158,6 +158,15 @@ const injectedRtkApi = api
         }),
         providesTags: ["JobCard"],
       }),
+      listPartsNotIssued: build.query<
+        ListPartsNotIssuedApiResponse,
+        ListPartsNotIssuedApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/service/job-cards/${queryArg.id}/parts-not-issued`,
+        }),
+        providesTags: ["JobCard"],
+      }),
       setJobCardLineDone: build.mutation<
         SetJobCardLineDoneApiResponse,
         SetJobCardLineDoneApiArg
@@ -745,6 +754,11 @@ export type ListJobCardTechniciansApiResponse = /** status 200 Success */ {
 export type ListJobCardTechniciansApiArg = {
   id: number;
 };
+export type ListPartsNotIssuedApiResponse =
+  /** status 200 Success */ PartNotIssued[];
+export type ListPartsNotIssuedApiArg = {
+  id: number;
+};
 export type SetJobCardLineDoneApiResponse = /** status 200 Success */ {
   id: number;
   jobCardId: number;
@@ -1329,6 +1343,14 @@ export type AddServiceToJobCard = {
   notes?: string | null;
   sendToStore?: boolean;
 };
+export type PartNotIssued = {
+  lineId: number | null;
+  partNo: string | null;
+  description: string;
+  quantity: number;
+  issued: number;
+  requested: boolean;
+};
 export type InspectionItem = {
   id: number;
   area: string;
@@ -1742,6 +1764,8 @@ export const {
   useAddServiceToJobCardMutation,
   useListJobCardTechniciansQuery,
   useLazyListJobCardTechniciansQuery,
+  useListPartsNotIssuedQuery,
+  useLazyListPartsNotIssuedQuery,
   useSetJobCardLineDoneMutation,
   useGetJobCardInspectionQuery,
   useLazyGetJobCardInspectionQuery,

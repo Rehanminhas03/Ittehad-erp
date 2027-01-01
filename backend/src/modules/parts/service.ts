@@ -11,6 +11,7 @@ import { type PageQuery, offsetOf } from '../../lib/pagination';
 import type { z } from '../../lib/zod';
 import { DocType, nextDocumentNumber } from '../core/documents';
 import { branch as branchTable, user } from '../core/models';
+import { assertNotWaiting, lineToFill } from './autoRequest';
 import { jobCards } from '../service/entities';
 import {
   adjustments,
@@ -283,8 +284,8 @@ export async function listMovements(ctx: EntityCtx, q: PageQuery, f: z.output<ty
 // =============================================================================
 // Parts requests: workshop asks, parts desk issues onto the job card
 // =============================================================================
-export async function createPartsRequest(ctx: EntityCtx, input: z.output<typeof PartsRequestCreate>) {
-  const jc = await jobCards.findVisible(ctx, input.jobCardId);
+export async function createPartsRequest(ctx: EntityCtx, input: z.output<typeof PartsRequestCreate>, opts: { refuseWaiting?: boolean } = {}) {
+  const jc = await jobCards.findVisible(ctx, input.jobCardId, { lock: true });
   const target = { dealershipId: jc.dealershipId as number, branchId: input.branchId };
   if (!ctx.access.canIn(P.requestsCreate, { dealershipId: target.dealershipId, branchId: (jc.branchId as number | null) ?? null })) throw forbidden();
   if (!['open', 'in_progress'].includes(jc.status as string)) throw conflict(`This job card is ${jc.status}`);
@@ -296,6 +297,8 @@ export async function createPartsRequest(ctx: EntityCtx, input: z.output<typeof 
   if (new Set(resolved.map((r) => r.part.id)).size !== resolved.length) {
     throw validationError([{ in: 'body', path: 'lines', message: 'Each part once per request' }]);
   }
+  // Asked for by itself when it was put on the job card: asking again would charge the customer twice.
+  if (opts.refuseWaiting) for (const r of resolved) await assertNotWaiting(ctx, jc.id as number, { kind: 'part', partNo: r.part.partNo });
   const req = await ctx.tx.partsRequest.create({
     data: {
       ...target,
@@ -307,8 +310,10 @@ export async function createPartsRequest(ctx: EntityCtx, input: z.output<typeof 
       updatedById: ctx.access.userId,
     },
   });
+  const fills = new Map<number, number | null>();
+  for (const r of resolved) fills.set(r.part.id, await lineToFill(ctx, jc.id as number, r.part.partNo));
   await ctx.tx.partsRequestLine.createMany({
-    data: resolved.map((r) => ({ dealershipId: target.dealershipId, partsRequestId: req!.id, partId: r.part.id, partNo: r.part.partNo, description: r.part.description, quantity: r.quantity, discountPercent: r.discountPercent ?? '0' })),
+    data: resolved.map((r) => ({ jobCardLineId: fills.get(r.part.id) ?? null, dealershipId: target.dealershipId, partsRequestId: req!.id, partId: r.part.id, partNo: r.part.partNo, description: r.part.description, quantity: r.quantity, discountPercent: r.discountPercent ?? '0' })),
   });
   await ctx.audit({ entityType: 'parts.parts_request', entityId: req!.id, action: 'create', ...target, changes: input });
   return partsRequests.get(ctx, req!.id);
@@ -434,10 +439,12 @@ export async function issueParts(ctx: EntityCtx, requestId: number, input: z.out
     // On the job card at the price without tax: the 18% is added once, when it is billed.
     const net = priceWithoutTax(p!.sellingPrice.toString());
     let jobCardLineId = rl.jobCardLineId;
-    if (jobCardLineId) {
+    const own = jobCardLineId ? await ctx.tx.jobCardLine.findFirst({ where: { id: jobCardLineId }, select: { unitPrice: true, discountPercent: true } }) : null;
+    if (jobCardLineId && own) {
+      // The line keeps the price it was agreed at (the invoice bills that price).
       await ctx.tx.jobCardLine.updateMany({
         where: { id: jobCardLineId },
-        data: { quantity: issued, amount: lessPercent(lineAmount(net, issued), rl.discountPercent.toString()) },
+        data: { quantity: issued, amount: lessPercent(lineAmount(own.unitPrice.toString(), issued), own.discountPercent.toString()) },
       });
     } else {
       const created = await ctx.tx.jobCardLine.create({

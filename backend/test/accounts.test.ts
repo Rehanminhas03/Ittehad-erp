@@ -51,7 +51,7 @@ async function completedJobCard(s: S, customerId: number) {
   });
   await owner.db.jobCardLine.createMany({ data: [
     { dealershipId: s.d.id, jobCardId: jc!.id, kind: 'labour', description: 'Brake service', quantity: '1.5', unitPrice: '3000.00', amount: '4500.00', status: 'done' },
-    { dealershipId: s.d.id, jobCardId: jc!.id, kind: 'part', description: 'Front brake pads', partNo: 'BP-FRONT', quantity: '1', unitPrice: '14500.00', amount: '14500.00', status: 'done' },
+    { dealershipId: s.d.id, jobCardId: jc!.id, kind: 'part', description: 'Front brake pads', partNo: 'BP-FRONT', quantity: '1', unitPrice: '14500.00', amount: '14500.00', status: 'done', source: 'parts' },
     { dealershipId: s.d.id, jobCardId: jc!.id, kind: 'labour', description: 'Free wash', quantity: '1', unitPrice: '500.00', amount: '500.00', billable: false, status: 'done' },
   ] });
   return jc!.id;

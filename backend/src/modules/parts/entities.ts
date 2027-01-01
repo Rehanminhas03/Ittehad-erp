@@ -289,6 +289,16 @@ export const partsRequestEntity: EntityConfig = {
     ],
     transitions: [
       { action: 'cancel', label: 'Cancel request', from: ['open'], to: 'cancelled', permission: P.requestsCancel, requiresComment: true },
+      // Part of it was issued and the rest is not coming (or not needed): only what was issued stays on the job card.
+      {
+        action: 'finish',
+        label: 'End the request: the rest is not needed',
+        from: ['partially_issued'],
+        to: 'issued',
+        permission: P.requestsCancel,
+        requiresComment: true,
+        guard: (_ctx, row) => (row.kind === 'return' ? 'This is a return' : null),
+      },
       // A return the workshop sent: the parts desk checks the parts and accepts them back into stock.
       {
         action: 'accept_return',

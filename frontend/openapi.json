@@ -20910,6 +20910,41 @@
           "scheduleItemId"
         ]
       },
+      "PartNotIssued": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "partNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "issued": {
+            "type": "number"
+          },
+          "requested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lineId",
+          "partNo",
+          "description",
+          "quantity",
+          "issued",
+          "requested"
+        ]
+      },
       "InspectionItem": {
         "type": "object",
         "properties": {
@@ -63817,6 +63852,78 @@
                       "id",
                       "fullName"
                     ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/service/job-cards/{id}/parts-not-issued": {
+      "get": {
+        "operationId": "listPartsNotIssued",
+        "summary": "Parts of the job card the store has not issued: it cannot be closed or invoiced while there are any",
+        "description": "Requires: service.job_cards.view",
+        "tags": [
+          "JobCard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartNotIssued"
                   }
                 }
               }
