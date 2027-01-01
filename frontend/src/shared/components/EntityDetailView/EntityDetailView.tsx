@@ -20,6 +20,11 @@ export function EntityDetailView<T extends { id: number }>({ config }: { config:
   if (isError || !row) return <ErrorState message={apiErrorMessage(error)} onRetry={refetch} />;
 
   const editable = !!config.form && canEditRow(config, perm, row);
+  const edit = editable && (
+    <Link to={`${config.basePath}/${row.id}/edit`} className="flex flex-col">
+      <Button variant="secondary">Edit</Button>
+    </Link>
+  );
   return (
     <div>
       <PageHeader
@@ -29,10 +34,13 @@ export function EntityDetailView<T extends { id: number }>({ config }: { config:
         actions={
           <>
             {config.detail.actions?.(row, perm)}
-            {editable && (
-              <Link to={`${config.basePath}/${row.id}/edit`}>
-                <Button variant="secondary">Edit</Button>
-              </Link>
+            {config.detail.aboveEdit ? (
+              <div className="flex shrink-0 flex-col gap-2">
+                {config.detail.aboveEdit(row)}
+                {edit}
+              </div>
+            ) : (
+              edit
             )}
           </>
         }

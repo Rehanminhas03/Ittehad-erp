@@ -200,6 +200,8 @@ export interface EntityViewConfig<T extends { id: number }> {
     subtitle?: (row: T) => ReactNode;
     /** Extra buttons next to the title (beside Edit), e.g. a shortcut to a section below. */
     actions?: (row: T, perm: PermissionApi) => ReactNode;
+    /** A button above Edit, at the right of the title. */
+    aboveEdit?: (row: T) => ReactNode;
     fields: DisplayField<T>[];
     /** Extra sections below the fields (e.g. related records). */
     sections?: (row: T) => ReactNode;

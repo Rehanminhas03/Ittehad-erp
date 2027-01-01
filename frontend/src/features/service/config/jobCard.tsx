@@ -5,6 +5,7 @@ import { StatusBadge } from '@/shared/components/ui';
 import { dealershipFilter, type EntityViewConfig, mono, muted, optionalId, optionalText, statusFilter, strong } from '@/shared/entity';
 import { formatDateTime } from '@/shared/lib';
 import { CloseJobCard } from '../components/CloseJobCard';
+import { CsiFormButton } from '../components/CsiForm';
 import { JobCardActions } from '../components/JobCardActions';
 import { JobCardEstimates } from '../components/JobCardEstimates';
 import { JobCardSummary } from '../components/JobCardSummary';
@@ -48,6 +49,7 @@ export const jobCardView: EntityViewConfig<JobCard> = {
     title: (j) => j.jobCardNo,
     subtitle: (j) => [j.customerName, j.vehicleLabel, j.visitNo].filter(Boolean).join(' · '),
     actions: (j) => <JobCardActions jobCard={j} />,
+    aboveEdit: (j) => <CsiFormButton jobCard={j} />,
     fields: [
       { label: 'Customer', value: (j) => j.customerName },
       { label: 'Vehicle', value: (j) => j.vehicleLabel },
