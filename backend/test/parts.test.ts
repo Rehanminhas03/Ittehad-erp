@@ -227,6 +227,36 @@ describe('parts requests from the workshop', () => {
     ]);
   });
 
+  it('bills a part once: oil under lubricants, and no second line from the advisor or the store', async () => {
+    const s = await setup();
+    await receiveAll(s, await approvedPo(s, [{ partNo: 'OIL-5W30', quantity: '10', unitPrice: '100' }, { partNo: 'BP-FRONT', quantity: '5', unitPrice: '9000' }]), { 'OIL-5W30': '10', 'BP-FRONT': '5' }).expect(201);
+    const jobCardId = await jobCardFor(s);
+    const add = (body: object) => api.post(`/api/service/job-cards/${jobCardId}/lines`).set(bearer(s.advisor.token)).send({ description: 'Engine oil', quantity: '5', unitPrice: '100', ...body });
+    const direct = (partNo: string) => api.post('/api/parts/store/issue').set(bearer(s.store.token)).send({ dealershipId: s.d.id, branchId: s.main.id, jobCardId, lines: [{ partNo, quantity: '1' }] });
+    const lines = async () => ((await api.get(`/api/service/job-cards/${jobCardId}/lines`).set(bearer(s.advisor.token))).body as { kind: string; partNo: string; quantity: string }[]).filter((l) => l.partNo).map((l) => [l.kind, l.partNo, l.quantity]);
+
+    // Chosen as "part" in the list: the catalogue says it is oil. Changing it to a part does not stick either.
+    const oil = await add({ kind: 'part', partNo: 'OIL-5W30' });
+    expect(oil.status).toBe(201);
+    expect(oil.body.kind).toBe('lubricant');
+    expect((await api.patch(`/api/service/job-cards/${jobCardId}/lines/${oil.body.id}`).set(bearer(s.advisor.token)).send({ kind: 'part' })).body.kind).toBe('lubricant');
+    // Added twice, or issued by the store outside the request: refused.
+    expect((await add({ kind: 'lubricant', partNo: 'oil-5w30' })).status).toBe(422);
+    expect((await direct('OIL-5W30')).status).toBe(422);
+
+    const req = await owner.db.partsRequest.findFirst({ where: { jobCardId } });
+    const rl = await owner.db.partsRequestLine.findFirst({ where: { partsRequestId: req!.id } });
+    await api.post(`/api/parts/requests/${req!.id}/issue`).set(bearer(s.store.token)).send({ lines: [{ lineId: rl!.id, quantity: '5' }] }).expect(200);
+    expect((await direct('OIL-5W30')).status).toBe(422);
+    expect(await lines()).toEqual([['lubricant', 'OIL-5W30', '5.00']]);
+    expect((await onHand(s.main.id, 'OIL-5W30')).qty).toBe('5.00');
+
+    // More of it is asked for by the advisor; a part nobody asked for is still issued directly.
+    await add({ kind: 'lubricant', partNo: 'OIL-5W30', quantity: '1' }).expect(201);
+    expect((await direct('BP-FRONT')).status).toBeLessThan(300);
+    expect(await lines()).toEqual([['lubricant', 'OIL-5W30', '5.00'], ['lubricant', 'OIL-5W30', '1.00'], ['part', 'BP-FRONT', '1.00']]);
+  });
+
   it('refuses to issue more than the store holds, changing nothing', async () => {
     const s = await setup();
     const jobCardId = await jobCardFor(s);

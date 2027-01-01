@@ -199,6 +199,7 @@ export const PaymentAllocationSchema = z
     paymentNo: z.string(),
     paymentDate: z.string(),
     paymentStatus: z.enum(['posted', 'void']),
+    method: z.enum(PAYMENT_METHODS),
     invoiceId: Id,
     invoiceNo: z.string(),
     amount: z.string(),

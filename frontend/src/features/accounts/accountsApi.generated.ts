@@ -778,6 +778,7 @@ export type PaymentAllocation = {
   paymentNo: string;
   paymentDate: string;
   paymentStatus: "posted" | "void";
+  method: "cash" | "bank_transfer" | "cheque" | "card";
   invoiceId: number;
   invoiceNo: string;
   amount: string;

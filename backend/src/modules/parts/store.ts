@@ -17,6 +17,7 @@ import { branch as branchTable, user } from '../core/models';
 import { normalizeMobile } from '../master/normalize';
 import { inventoryTransaction, legacySale, part, stockItem } from './models';
 import { normalizePartNo } from './entities';
+import { assertNotOnRequest } from './autoRequest';
 import { partLineKind } from './lubricant';
 import { PartsPerm as P } from './permissions';
 import type { AssignModelsBody, DirectIssueBody, InventoryQuery, ManagePartCreate, ManagePartUpdate, PartPrefixQuery, PriceChangeBody, SaleReportQuery, EarlierSalesQuery, StockSettingsBody } from './schemas';
@@ -326,8 +327,11 @@ export async function issueDirect(ctx: EntityCtx, input: z.output<typeof DirectI
   // The job card's own lines first, so a return can never take back more than was issued to it.
   if (jc) {
     for (const [i, l] of lines.entries()) {
+      if (out) {
+        await assertNotOnRequest(ctx, Number(jc.id), l.part, `lines.${i}.partNo`);
+        continue;
+      }
       const existing = await ctx.tx.jobCardLine.findFirst({ where: { jobCardId: jc.id, partNo: l.part.partNo, source: 'parts' } });
-      if (out) continue;
       const have = existing ? Number(existing.quantity) : 0;
       if (Number(l.quantity) > have) throw validationError([{ in: 'body', path: `lines.${i}.quantity`, message: `Only ${have} of ${l.part.partNo} were issued to ${jc.jobCardNo}` }]);
     }

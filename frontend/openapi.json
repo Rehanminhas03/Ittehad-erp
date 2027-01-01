@@ -96,6 +96,15 @@
               "void"
             ]
           },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank_transfer",
+              "cheque",
+              "card"
+            ]
+          },
           "invoiceId": {
             "type": "integer",
             "minimum": 0,
@@ -114,6 +123,7 @@
           "paymentNo",
           "paymentDate",
           "paymentStatus",
+          "method",
           "invoiceId",
           "invoiceNo",
           "amount"

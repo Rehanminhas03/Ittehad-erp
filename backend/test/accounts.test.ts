@@ -272,7 +272,7 @@ describe('payments', () => {
 
     const applied = await api.post(`/api/accounts/payments/${deposit.body.id}/allocations`).set(as(s.accountant)).send({ invoiceId: inv.id, amount: '3000' });
     expect(applied.status).toBe(200);
-    expect(applied.body).toEqual([{ id: expect.any(Number), paymentId: deposit.body.id, paymentNo: deposit.body.paymentNo, paymentDate: deposit.body.paymentDate, paymentStatus: 'posted', invoiceId: inv.id, invoiceNo: inv.invoiceNo, amount: '3000.00' }]);
+    expect(applied.body).toEqual([{ id: expect.any(Number), paymentId: deposit.body.id, paymentNo: deposit.body.paymentNo, paymentDate: deposit.body.paymentDate, paymentStatus: 'posted', method: 'cash', invoiceId: inv.id, invoiceNo: inv.invoiceNo, amount: '3000.00' }]);
     expect((await api.get(`/api/accounts/invoices/${inv.id}`).set(as(s.accountant))).body).toMatchObject({ status: 'paid', amountPaid: '3000.00' });
     // The deposit's own receivables posting already covered this; matching it to an invoice posts nothing new.
     expect(await trialBalance(s)).toEqual(before);

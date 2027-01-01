@@ -153,6 +153,18 @@ export const roNumber = (jobCardNo: string | null | undefined) => {
   const s = jobCardNo ?? '';
   return /-(\d{4}-\d{4})$/.exec(s)?.[1] ?? s.split('-').pop() ?? '';
 };
+/** A mobile number as 0333-1212123, however it was typed (03331212123, +92 333 1212123); any other number (a landline) as written. */
+export const mobileNo = (v: string | null | undefined) => {
+  const s = (v ?? '').trim();
+  const m = /^(?:0092|92|0)?(3\d{2})(\d{7})$/.exec(s.replace(/[\s()+-]/g, ''));
+  return m ? `0${m[1]}-${m[2]}` : s;
+};
+/** A registration number with a dash between its letters and digits: CCB37 or "CCB 37" prints as CCB-37; any other form as written. */
+export const regNo = (v: string | null | undefined) => {
+  const s = (v ?? '').trim();
+  const m = /^([a-z]+)[\s-]*(\d+)$/i.exec(s);
+  return m ? `${m[1]!.toUpperCase()}-${m[2]}` : s;
+};
 export const shortDate =(v: string | Date) => new Date(v).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 
 export function writer(doc: jsPDF) {
@@ -168,16 +180,17 @@ export type Writer = ReturnType<typeof writer>;
 /** A service of the schedule ("2nd service (5,000 km)"): always its own row, even when it is free, never folded into the included text. */
 export const isScheduledServiceName = (d: string) => /^\d+(st|nd|rd|th) service\b/i.test(d.trim());
 
-/** "Included in the service: a • b • c" for the checks and work a service includes (no charge), or '' when there are none. */
+/** "a • b • c" for the checks and work a service includes (no charge), or '' when there are none. */
 export function includedText(items: string[]): string {
   const names = [...new Set(items.map((i) => i.replace(/\s*\(free of charge\)\s*$/i, '').replace(/\s*\(included\)\s*$/i, '').trim()).filter(Boolean))];
-  return names.length ? `Included in the service: ${names.join(' • ')}` : '';
+  return names.length ? names.join(' • ') : '';
 }
 
 /** The checks and work a service includes (no charge): one line of text under the services, not a row each with zeros. Returns the next y. */
 export function drawIncluded(doc: jsPDF, y: number, items: string[]): number {
-  const included = includedText(items);
-  if (!included) return y;
+  const names = includedText(items);
+  if (!names) return y;
+  const included = `Included in the service: ${names}`;
   const text = writer(doc);
   const lines = doc.splitTextToSize(included, W - 2) as string[];
   lines.forEach((l, i) => text(l, M + 1, y + i * 4.2, { size: 8.6, color: [70, 70, 70] }));
@@ -216,27 +229,31 @@ export interface Col {
 
 /**
  * A bordered table with a grey header row; returns the y under it. `rows` are plain cells (the first column wraps).
- * `size` is the font size of the cells (8.5); `sub` gives a row a second, smaller grey text under its first cell.
+ * `size` is the font size of the cells (8.5) and `headerSize` of the header row (8.5); `sub` gives a row a second, smaller grey text under its first cell.
  */
-export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], opts: { pageTop?: number; bottom?: number; size?: number; sub?: (string | undefined)[]; /** Long text in the left-aligned columns goes on more lines (the first column always does). */ wrap?: boolean } = {}): number {
+export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], opts: { pageTop?: number; bottom?: number; size?: number; headerSize?: number; sub?: (string | undefined)[]; /** Long text in the left-aligned columns goes on more lines (the first column always does). */ wrap?: boolean } = {}): number {
   const text = writer(doc);
   const bottom = opts.bottom ?? 280;
   const top = opts.pageTop ?? 16;
   const size = opts.size ?? 8.5;
+  const headerSize = opts.headerSize ?? 8.5;
+  const headerH = (headerSize / 8.5) * 6;
+  // The space in a cell shrinks with the table.
+  const pad = (headerSize / 8.5) * 1.6;
   const lineH = size * 0.46;
-  const subSize = size - 2;
+  const subSize = size - 0.5;
   const subLineH = subSize * 0.46;
   doc.setDrawColor(150, 150, 150);
   doc.setLineWidth(0.2);
   const header = () => {
     doc.setFillColor(238, 238, 238);
-    doc.rect(M, y, W, 6, 'FD');
+    doc.rect(M, y, W, headerH, 'FD');
     let x = M;
     for (const c of cols) {
-      text(c.h, c.a === 'right' ? x + c.w - 1.5 : c.a === 'center' ? x + c.w / 2 : x + 1.5, y + 4.2, { bold: true, size: 8.5, align: c.a });
+      text(c.h, c.a === 'right' ? x + c.w - 1.5 : c.a === 'center' ? x + c.w / 2 : x + 1.5, y + headerH * 0.7, { bold: true, size: headerSize, align: c.a });
       x += c.w;
     }
-    y += 6;
+    y += headerH;
   };
   header();
   rows.forEach((r, k) => {
@@ -248,7 +265,7 @@ export function drawTable(doc: jsPDF, y: number, cols: Col[], rows: string[][], 
     const second = subText ? (doc.splitTextToSize(subText, cols[0]!.w - 3) as string[]) : [];
     doc.setFontSize(size);
     const cells = cols.map((c, i) => (opts.wrap && i > 0 && c.a === 'left' ? (doc.splitTextToSize(r[i] ?? '', c.w - 3) as string[]) : [r[i] ?? '']));
-    const h = Math.max(size * 0.61, Math.max(...cells.map((c) => c.length)) * lineH + (opts.wrap ? 1.6 : 0), first.length * lineH + (second.length ? second.length * subLineH + 0.8 : 0) + 1.6);
+    const h = Math.max(size * 0.61, Math.max(...cells.map((c) => c.length)) * lineH + (opts.wrap ? pad : 0), first.length * lineH + (second.length ? second.length * subLineH + 0.8 : 0) + pad);
     if (y + h > bottom) {
       doc.addPage();
       y = top;

@@ -1,6 +1,6 @@
 import type { Customer, Vehicle } from '@/features/crm/crmApi';
 import {
-  carName, drawTable, drawVehicleChecklist, drawWorkshopLetterhead, fieldGrid, includedText, isScheduledServiceName, loadSignatureFont, M, money as fmt, PERIODIC_NOTE, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
+  carName, drawTable, drawVehicleChecklist, drawWorkshopLetterhead, fieldGrid, includedText, isScheduledServiceName, loadSignatureFont, M, mobileNo, money as fmt, PERIODIC_NOTE, regNo, repairOrderTerms, roNumber, rs, shortDate, W, type WorkshopBrand, writer } from '@/features/sales/documents/workshopPdf';
 import type { JobCard, JobCardLine, Visit } from '../../serviceApi';
 import { jobCardServiceName } from '../../lib/serviceLabels';
 
@@ -158,10 +158,10 @@ export async function buildRepairOrderPdf(d: { jobCard: JobCard; visit: Visit; l
   const work = WORK_TYPE[visit.visitType] ?? visitTypeText(visit.visitType);
   y = fieldGrid(doc, y, [
     // Columns: RO Type, Customer Name, Make Model, Color | Mobile, VIN, Engine No, Reg. No | Date, Work Type, ODOM-IN, ODOM-OUT.
-    [['RO Type :', 'MECHANICAL'], ['Mobile :', customer?.mobile ?? vehicle?.currentOwner?.mobile ?? ''], ['Date :', shortDate(jc.createdAt)]],
+    [['RO Type :', 'MECHANICAL'], ['Mobile :', mobileNo(customer?.mobile ?? vehicle?.currentOwner?.mobile)], ['Date :', shortDate(jc.createdAt)]],
     [['Customer Name :', visit.customerName ?? ''], ['VIN :', vehicle?.vin ?? ''], ['Work Type :', work]],
     [['Make Model :', model], ['Engine No :', vehicle?.engineNo ?? ''], ['ODOM-IN :', String(visit.odometerKm)]],
-    [['Color :', vehicle?.color ?? ''], ['Reg. No :', vehicle?.registrationNo ?? ''], ['ODOM-OUT :', '—']],
+    [['Color :', vehicle?.color ?? ''], ['Reg. No :', regNo(vehicle?.registrationNo)], ['ODOM-OUT :', '—']],
     // The customer's address, under the colour.
     [['Address :', [customer?.address, customer?.city].filter(Boolean).join(', ')], null, null],
   ]);

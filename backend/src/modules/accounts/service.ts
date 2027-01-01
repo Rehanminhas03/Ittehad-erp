@@ -219,6 +219,7 @@ interface AllocationRow {
   paymentNo: string;
   paymentDate: string;
   paymentStatus: string;
+  method: string;
   invoiceId: number;
   invoiceNo: string;
   amount: string;
@@ -228,7 +229,7 @@ function allocations(ctx: EntityCtx, where: SQL) {
   return query<AllocationRow>(
     ctx.tx,
     sql`select ${paymentAllocation.id} as "id", ${paymentAllocation.paymentId} as "paymentId", ${payment.paymentNo} as "paymentNo",
-               ${payment.paymentDate}::text as "paymentDate", ${payment.status} as "paymentStatus",
+               ${payment.paymentDate}::text as "paymentDate", ${payment.status} as "paymentStatus", ${payment.method} as "method",
                ${paymentAllocation.invoiceId} as "invoiceId", ${invoice.invoiceNo} as "invoiceNo", ${paymentAllocation.amount}::text as "amount"
         from ${paymentAllocation}
         inner join ${payment} on ${payment.id} = ${paymentAllocation.paymentId}

@@ -283,6 +283,9 @@ export const jobCardLines = new LineService({
   afterLine: async (ctx, parent, line, change) => (await import('../parts/autoRequest')).keepRequestInStep(ctx, parent, line, change),
   prepare: async (ctx: EntityCtx, parent: Row, data: Record<string, unknown>, before?: Row) => {
     const out: Record<string, unknown> = priceLine(ctx, parent, data);
+    const { assertNotWaiting, catalogueKind } = await import('../parts/autoRequest');
+    out.kind = await catalogueKind(ctx, data);
+    if (!before) await assertNotWaiting(ctx, parent.id as number, data);
     // What the service includes: a list, or none (the service's own list). An unset list is left alone.
     if (out.includes === null || out.includes === undefined) {
       if (before?.includes != null && out.includes === null) out.includes = Prisma.DbNull;
@@ -528,6 +531,6 @@ export const estimateLines = new LineService({
   maxLines: 200,
   sortKey: 'sortOrder',
   locked: (p) => (p.status !== 'draft' ? 'Only draft estimates can be changed' : null),
-  prepare: priceLine,
+  prepare: async (ctx, parent, data) => ({ ...priceLine(ctx, parent, data), kind: await (await import('../parts/autoRequest')).catalogueKind(ctx, data) }),
   afterChange: recomputeEstimateTotal,
 });
