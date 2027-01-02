@@ -415,6 +415,10 @@ export type CreateInvoiceFromSourceApiResponse = /** status 201 Success */ {
   kind: "vehicle_sale" | "service" | "parts_sale";
   customerId: number;
   customerName?: string | null;
+  roType?: string | null;
+  registrationNo?: string | null;
+  roStartedAt?: string | null;
+  roClosedAt?: string | null;
   sourceType: string;
   sourceId: number;
   sourceNo: string | null;
@@ -462,6 +466,10 @@ export type SetInvoiceCreditApiResponse = /** status 200 Success */ {
   kind: "vehicle_sale" | "service" | "parts_sale";
   customerId: number;
   customerName?: string | null;
+  roType?: string | null;
+  registrationNo?: string | null;
+  roStartedAt?: string | null;
+  roClosedAt?: string | null;
   sourceType: string;
   sourceId: number;
   sourceNo: string | null;
@@ -749,6 +757,10 @@ export type Invoice = {
   kind: "vehicle_sale" | "service" | "parts_sale";
   customerId: number;
   customerName?: string | null;
+  roType?: string | null;
+  registrationNo?: string | null;
+  roStartedAt?: string | null;
+  roClosedAt?: string | null;
   sourceType: string;
   sourceId: number;
   sourceNo: string | null;

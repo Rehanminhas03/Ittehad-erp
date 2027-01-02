@@ -1,17 +1,19 @@
 import { useSearchParams } from 'react-router';
 import { Select } from '@/shared/components/ui';
 import { usePermission } from '@/shared/hooks';
+import { useDefaultDealership } from './useDefaultDealership';
 
 /**
  * The dealership a report is for, kept in the URL (`?dealershipId=`), defaulting to the first
- * dealership where the user holds `permission`. Returns the id and a ready-made picker.
+ * dealership where the user holds `permission`: the one chosen in the left menu, else Jetour. Returns the id and a ready-made picker.
  */
 export function useDealershipParam(permission: string) {
   const perm = usePermission();
   const [params, setParams] = useSearchParams();
   const options = perm.dealershipsFor(permission);
+  const fallback = useDefaultDealership(options);
   const fromUrl = Number(params.get('dealershipId'));
-  const dealershipId = options.some((d) => d.id === fromUrl) ? fromUrl : (options[0]?.id ?? null);
+  const dealershipId = options.some((d) => d.id === fromUrl) ? fromUrl : fallback;
   const picker =
     options.length > 1 ? (
       <Select

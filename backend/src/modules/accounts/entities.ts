@@ -208,7 +208,28 @@ export const invoiceEntity: EntityConfig = {
       if (row.status !== 'draft') throw conflict('Only draft invoices can be edited');
       return patch;
     },
-    decorate: (ctx, rows) => withNames(ctx.tx, rows, { customerName: { key: 'customerId', source: CUSTOMER_NAME } }),
+    decorate: async (ctx, rows) => {
+      const named = await withNames(ctx.tx, rows, { customerName: { key: 'customerId', source: CUSTOMER_NAME } });
+      // Service invoices: the repair order (job card) they bill, for the RO columns of the list.
+      const ids = [...new Set(rows.filter((r) => r.sourceType === 'job_card').map((r) => Number(r.sourceId)))];
+      if (!ids.length) return named;
+      const cards = await ctx.tx.jobCard.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, createdAt: true, startedAt: true, completedAt: true, visit: { select: { visitType: true, arrivedAt: true } }, vehicle: { select: { registrationNo: true } } },
+      });
+      const by = new Map(cards.map((c) => [Number(c.id), c]));
+      return named.map((r) => {
+        const c = r.sourceType === 'job_card' ? by.get(Number(r.sourceId)) : undefined;
+        if (!c) return r;
+        return {
+          ...r,
+          roType: c.visit.visitType,
+          registrationNo: c.vehicle.registrationNo,
+          roStartedAt: c.startedAt ?? c.createdAt,
+          roClosedAt: c.completedAt,
+        };
+      });
+    },
   },
 };
 

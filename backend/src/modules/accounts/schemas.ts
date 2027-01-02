@@ -99,6 +99,11 @@ export const InvoiceSchema = z.object({
   kind: z.enum(INVOICE_KINDS),
   customerId: Id,
   customerName: z.string().nullable().optional(),
+  /** Service invoices: the repair order's type (the visit type), the car's registration, and when the RO was started and closed. */
+  roType: z.string().nullable().optional(),
+  registrationNo: z.string().nullable().optional(),
+  roStartedAt: Timestamp.nullable().optional(),
+  roClosedAt: Timestamp.nullable().optional(),
   sourceType: z.string(),
   sourceId: Id,
   sourceNo: z.string().nullable(),

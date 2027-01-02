@@ -4,6 +4,7 @@ import { Button, Field, Input, PageHeader, Section, Select } from '@/shared/comp
 import { usePermission, useToast } from '@/shared/hooks';
 import { cn, formatMoney } from '@/shared/lib';
 import { useListAccountsQuery, usePostManualJournalMutation } from '../../accountsApi';
+import { useDefaultDealership } from '../../hooks';
 import { P } from '../../permissions';
 
 interface Row {
@@ -28,7 +29,7 @@ export default function NewJournalPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const dealerships = perm.dealershipsFor(P.journalsPost);
-  const [dealershipId, setDealershipId] = useState(dealerships[0]?.id ?? 0);
+  const [dealershipId, setDealershipId] = useState(useDefaultDealership(dealerships) ?? 0);
   const [entryDate, setEntryDate] = useState(today());
   const [memo, setMemo] = useState('');
   const [rows, setRows] = useState<Row[]>([blank(), blank()]);

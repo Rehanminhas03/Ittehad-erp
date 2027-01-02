@@ -6,6 +6,7 @@ import { Button, Field, Input, PageHeader, Section, Select, Textarea } from '@/s
 import { usePermission, useToast } from '@/shared/hooks';
 import { formatDate, formatMoney } from '@/shared/lib';
 import { type PaymentCreate, useCreatePaymentMutation, useListInvoicesQuery } from '../../accountsApi';
+import { useDefaultDealership } from '../../hooks';
 import { P, PAYMENT_METHODS } from '../../permissions';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -22,7 +23,8 @@ export default function RecordPaymentPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const dealerships = perm.dealershipsFor(P.paymentsCreate);
-  const [dealershipId, setDealershipId] = useState(Number(params.get('dealershipId')) || dealerships[0]?.id || 0);
+  const preferred = useDefaultDealership(dealerships);
+  const [dealershipId, setDealershipId] = useState(Number(params.get('dealershipId')) || preferred || 0);
   const [direction, setDirection] = useState<PaymentCreate['direction']>(params.get('direction') === 'disbursement' ? 'disbursement' : 'receipt');
   const [customerId, setCustomerId] = useState<number | ''>(Number(params.get('customerId')) || '');
   const [supplierId, setSupplierId] = useState(params.get('supplierId') ?? '');

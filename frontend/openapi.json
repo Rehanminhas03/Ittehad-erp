@@ -1227,6 +1227,24 @@
             "type": "string",
             "nullable": true
           },
+          "roType": {
+            "type": "string",
+            "nullable": true
+          },
+          "registrationNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "roStartedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "roClosedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
           "sourceType": {
             "type": "string"
           },
@@ -22634,6 +22652,24 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "roType": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "registrationNo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "roStartedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
+                    },
+                    "roClosedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
+                    },
                     "sourceType": {
                       "type": "string"
                     },
@@ -23075,6 +23111,24 @@
                     "customerName": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "roType": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "registrationNo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "roStartedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
+                    },
+                    "roClosedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
                     },
                     "sourceType": {
                       "type": "string"

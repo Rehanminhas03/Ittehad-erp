@@ -276,6 +276,58 @@ function StoreActions() {
   );
 }
 
+/** The accounts team's shortcuts: each tile opens a page of the accounts portal straight from the dashboard. */
+function AccountsShortcuts() {
+  const perm = usePermission();
+  const groups: { title: string; links: { to: string; label: string; hint: string; any: readonly string[] }[] }[] = [
+    {
+      title: 'Your shortcuts',
+      links: [
+        { to: '/accounts/invoices', label: 'Invoices', hint: 'Service, parts and vehicle invoices', any: ['accounts.invoices.view'] },
+        { to: '/service/job-cards', label: 'Job cards', hint: 'Repair orders of the workshop', any: ['service.job_cards.view'] },
+        { to: '/accounts/payments', label: 'Payments', hint: 'Receipts and payments made', any: ['accounts.payments.view'] },
+        { to: '/accounts/payments/new', label: 'Record payment', hint: 'Money received or paid', any: ['accounts.payments.create'] },
+        { to: '/accounts/journals/new', label: 'Journal entry', hint: 'Post a manual journal', any: ['accounts.journals.post'] },
+        { to: '/sales/ppf-commission', label: 'PPF commission', hint: 'Commission earned and paid', any: ['sales.ppf_commission.pay', 'sales.ppf.view_all'] },
+        { to: '/accounts/invoices?sourceType=counter_sale', label: 'Counter sale invoices', hint: 'Parts sold over the counter', any: ['accounts.invoices.view'] },
+        { to: '/parts/purchase-orders', label: 'Purchase orders', hint: 'Parts ordered from suppliers', any: ['parts.purchase_orders.view'] },
+        { to: '/parts/suppliers', label: 'Suppliers', hint: 'Who the parts are bought from', any: ['parts.suppliers.view'] },
+      ],
+    },
+    {
+      title: 'Reports and masters',
+      links: [
+        { to: '/accounts/reports/receivables', label: 'Receivables', hint: 'What customers owe, by age', any: ['accounts.reports.view'] },
+        { to: '/accounts/reports/payables', label: 'Payables', hint: 'What is owed to suppliers', any: ['accounts.reports.view'] },
+        { to: '/accounts/reports/trial-balance', label: 'Trial balance', hint: 'Every account, debit and credit', any: ['accounts.reports.view'] },
+        { to: '/accounts/journals', label: 'Journal', hint: 'Every posted entry', any: ['accounts.journals.view'] },
+        { to: '/accounts/chart', label: 'Chart of accounts', hint: 'The accounts of the books', any: ['accounts.chart.view'] },
+      ],
+    },
+  ];
+  return (
+    <div className="space-y-4">
+      {groups.map((g) => {
+        const links = g.links.filter((l) => perm.can(l.any));
+        if (!links.length) return null;
+        return (
+          <section key={g.title}>
+            <h2 className="mb-2 text-sm font-semibold text-slate-700">{g.title}</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {links.map((l) => (
+                <Link key={l.to} to={l.to} className="rounded-xl bg-white/80 px-4 py-3 shadow-sm ring-1 ring-slate-200 transition hover:bg-white hover:ring-brand-300">
+                  <span className="block text-sm font-semibold text-slate-900">{l.label}</span>
+                  <span className="block text-xs text-slate-500">{l.hint}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Every open job card of the workshop: the store clicks one to allocate the parts it needs. */
 /** The job cards being worked on (open or in progress), for the service advisor: click one to open it. */
 function OpenJobCards() {
@@ -389,6 +441,7 @@ function RecentActivity() {
 
 
 export const WIDGETS: WidgetDef[] = [
+  { id: 'accounts-shortcuts', module: 'accounts', any: ['accounts.journals.post'], span: 3, render: () => <AccountsShortcuts /> },
   { id: 'invoices-draft', module: 'accounts', any: ['accounts.invoices.issue'], render: () => <DraftInvoicesKpi /> },
   { id: 'invoices-unpaid', module: 'accounts', any: ['accounts.invoices.view'], render: () => <UnpaidInvoicesKpi /> },
   { id: 'store-actions', module: 'parts', any: ['parts.issues.create', 'parts.receipts.create'], span: 3, render: () => <StoreActions /> },

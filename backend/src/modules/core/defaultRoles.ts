@@ -200,6 +200,6 @@ export const DEFAULT_ROLES: readonly RoleTemplate[] = [
   {
     name: 'Accountant',
     description: 'Invoices, payments and the general ledger. Approves the store\'s purchase orders. Marks the salespeople\'s PPF commission as paid.',
-    patterns: ['core.dealerships.view', 'core.branches.view', 'core.entities.view', 'master.customers.view', 'parts.suppliers.view', 'parts.purchase_orders.view', 'parts.purchase_orders.approve', 'accounts.*', 'reports.accounts.*', 'sales.ppf_commission.pay'],
+    patterns: ['core.dealerships.view', 'core.branches.view', 'core.entities.view', 'master.customers.view', 'parts.suppliers.view', 'parts.purchase_orders.view', 'parts.purchase_orders.approve', 'accounts.*', 'reports.accounts.*', 'sales.ppf_commission.pay', 'service.job_cards.view'],
   },
 ];

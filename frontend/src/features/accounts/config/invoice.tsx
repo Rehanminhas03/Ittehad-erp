@@ -13,6 +13,7 @@ import {
   useUpdateInvoiceMutation,
 } from '../accountsApi';
 import { GatePassButton } from '@/features/service/components/GatePass';
+import { visitTypeLabel } from '@/features/service/permissions';
 import { CustomerPaid } from '../components/CustomerPaid';
 import { InvoiceLines } from '../components/InvoiceLines';
 import { InvoicePrintButton } from '../components/InvoicePrint';
@@ -27,6 +28,21 @@ const KINDS = [
 ];
 const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k;
 const outstanding = (i: Invoice) => Number(i.totalAmount) - Number(i.amountPaid);
+/** "2 min ago", "1 hour ago", "3 days ago": how long ago the repair order was closed. */
+const ago = (at: string | null | undefined) => {
+  if (!at) return null;
+  const min = Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 60000));
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d} day${d === 1 ? '' : 's'} ago`;
+  const m = Math.floor(d / 30);
+  if (m < 12) return `${m} month${m === 1 ? '' : 's'} ago`;
+  const y = Math.floor(d / 365);
+  return `${y} year${y === 1 ? '' : 's'} ago`;
+};
 const overdue = (i: Invoice) => ['issued', 'partially_paid'].includes(i.status) && i.dueDate < new Date().toISOString().slice(0, 10);
 
 /**
@@ -54,17 +70,6 @@ export const invoiceView: EntityViewConfig<Invoice> = {
     columns: [
       { key: 'invoiceNo', header: 'Invoice', sortKey: 'invoiceNo', render: (i) => mono(i.invoiceNo) },
       { key: 'customerName', header: 'Customer', render: (i) => strong(i.customerName) },
-      { key: 'sourceNo', header: 'For', render: (i) => muted(i.sourceNo) },
-      { key: 'invoiceDate', header: 'Date', sortKey: 'invoiceDate', render: (i) => formatDate(i.invoiceDate) },
-      { key: 'createdAt', header: 'Entered (date and time)', sortKey: 'createdAt', render: (i) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDateTime(i.createdAt)}</span> },
-      {
-        key: 'dueDate',
-        header: 'Due',
-        sortKey: 'dueDate',
-        render: (i) => <span className={overdue(i) ? 'font-medium text-red-600' : undefined}>{formatDate(i.dueDate)}</span>,
-      },
-      { key: 'totalAmount', header: 'Total', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (i) => formatMoney(i.totalAmount) },
-      { key: 'balance', header: 'Balance', className: 'text-right tabular-nums', render: (i) => (outstanding(i) > 0 && !['void', 'cancelled'].includes(i.status) ? formatMoney(outstanding(i)) : muted('—')) },
       { key: 'status', header: 'Status', sortKey: 'status', render: (i) => (
           <span className="flex flex-wrap items-center gap-1">
             <StatusBadge status={i.status} />
@@ -72,6 +77,32 @@ export const invoiceView: EntityViewConfig<Invoice> = {
           </span>
         ),
       },
+      { key: 'roType', header: 'RO type', render: (i) => (i.roType ? <Badge>{visitTypeLabel(i.roType)}</Badge> : muted(kindLabel(i.kind))) },
+      { key: 'registrationNo', header: 'Registration no', render: (i) => (i.registrationNo ? <span className="whitespace-nowrap">{i.registrationNo}</span> : muted('—')) },
+      { key: 'roStartedAt', header: 'Start date', render: (i) => (i.roStartedAt ? <span className="whitespace-nowrap">{formatDate(i.roStartedAt)}</span> : muted('—')) },
+      { key: 'totalAmount', header: 'Total', sortKey: 'totalAmount', className: 'text-right tabular-nums', render: (i) => formatMoney(i.totalAmount) },
+      { key: 'balance', header: 'Balance', className: 'text-right tabular-nums', render: (i) => (outstanding(i) > 0 && !['void', 'cancelled'].includes(i.status) ? formatMoney(outstanding(i)) : muted('—')) },
+      { key: 'sourceNo', header: 'Job card / order', render: (i) => muted(i.sourceNo) },
+      {
+        key: 'roClosedAt',
+        header: 'RO closed',
+        render: (i) =>
+          i.roClosedAt ? (
+            <span className="whitespace-nowrap text-xs text-slate-500" title={formatDateTime(i.roClosedAt)}>
+              {ago(i.roClosedAt)}
+            </span>
+          ) : (
+            muted('—')
+          ),
+      },
+      { key: 'invoiceDate', header: 'Date', sortKey: 'invoiceDate', render: (i) => formatDate(i.invoiceDate) },
+      {
+        key: 'dueDate',
+        header: 'Due',
+        sortKey: 'dueDate',
+        render: (i) => <span className={overdue(i) ? 'font-medium text-red-600' : undefined}>{formatDate(i.dueDate)}</span>,
+      },
+      { key: 'createdAt', header: 'Entered (date and time)', sortKey: 'createdAt', render: (i) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDateTime(i.createdAt)}</span> },
       { key: 'print', header: '', className: 'w-10 text-right', render: (i) => <InvoicePrintButton invoice={i} /> },
     ],
   },
